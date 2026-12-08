@@ -4,7 +4,7 @@
 [![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B-orange?logo=swift&style=flat-square)](https://swift.org/)
 [![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-purple?style=flat-square)](https://developer.apple.com/xcode/swiftui/)
 [![SwiftData](https://img.shields.io/badge/Storage-SwiftData-green?style=flat-square)](https://developer.apple.com/documentation/swiftdata)
-[![Version](https://img.shields.io/badge/Version-1.9-teal?style=flat-square)](Info.plist)
+[![Version](https://img.shields.io/badge/Version-2.0-teal?style=flat-square)](Info.plist)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 
 Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSammler** ist eine native, moderne und gamifizierte iOS-App zum Spotten von DB-Zügen, ICE-Baureihen, Regionalverkehr-Triebzügen, Triebzugnummern (Tz), seltenen Sonderzügen (wie dem Regenbogen- oder Europa-ICE) – inklusive interaktivem **DB-Bingo** für unterwegs.
@@ -60,6 +60,9 @@ trainsammler/
 │   ├── QuickSpotViewModel.swift           // Bahnsteig-Workflow, Tz-Bonus & Feedback
 │   ├── BingoViewModel.swift               // Gewichtete Brett-Generierung & Option-A1-Logbuch
 │   └── StatsViewModel.swift               // Gamification-Engine, Meilensteine & UserRank
+├── Assets.xcassets/
+│   └── BingoCatalog.dataset/
+│       └── incidents.json                 // Offline-Bingo-Katalog (240 Felder & Quellen)
 ├── Views/
 │   ├── ContentView.swift                  // Root TabView Navigation (5 Tabs)
 │   ├── QuickSpotView.swift                // High-Speed Bahnsteig-Erfassung mit Live-Kamera
@@ -71,12 +74,17 @@ trainsammler/
 │   ├── PhotoPreviewSheet.swift            // Vollbild-Foto-Lightbox mit Pinch-to-Zoom & Share
 │   ├── StatsView.swift                    // Gamification-Dashboard, Meilensteine & Bingo-Bilanz
 │   ├── SettingsView.swift                 // Datenschutz (DSGVO), JSON-Backup & Bildnachweise
+│   ├── DesignSystem/
+│   │   ├── AppTheme.swift                 // Semantische Farbrollen (Light/Dark), Abstände & Radien
+│   │   └── DesignComponents.swift         // Karten, Progress-Bars, Badges, Toasts & Button-Styles
 │   └── Components/
 │       ├── RarityBadgeView.swift          // Seltenheits-Badges mit Glow & Animation
 │       ├── TrainImageView.swift           // Native Bildkomponente mit Silhouette-Modus
-│       ├── CameraPickerView.swift         // Native UIImagePickerController Live-Kamera
-│       └── ShareCardRenderer.swift        // ImageRenderer-Karten für Bingo & Sichtungen
+│       ├── CameraPickerView.swift         // Native UIImagePickerController Live-Kamera & Foto-Loader
+│       └── ShareCardRenderer.swift        // Lazy ImageRenderer-Karten für Bingo & Sichtungen
 └── scripts/
+    ├── bingo-check/
+    │   └── main.swift                     // Katalog- & Brettgenerator-Verifikation (6.000 Bretter)
     ├── curate_train_images.py             // Wikimedia Commons Kuratierung & Metadaten
     ├── download_train_images.py           // Asset-Download & Vorbereitung
     ├── generate_curated_data.py           // Code-Generator für Fotokatalog

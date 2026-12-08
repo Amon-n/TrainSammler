@@ -76,7 +76,7 @@ public enum BackupService {
         spottings: [SpottedTrain],
         archivedBingos: [BingoGame]
     ) throws -> Data {
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.9"
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0"
 
         let spottingDTOs = spottings.map { spot in
             SpottingBackupDTO(
