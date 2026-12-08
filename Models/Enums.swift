@@ -2,12 +2,21 @@ import Foundation
 import SwiftUI
 
 // MARK: - Rarity Tier
-public enum RarityTier: String, Codable, CaseIterable, Comparable {
+public enum RarityTier: String, Codable, CaseIterable, Comparable, Sendable {
     case common = "Common"
     case uncommon = "Uncommon"
     case rare = "Rare"
     case legendary = "Legendary"
     
+    public var displayName: String {
+        switch self {
+        case .common: return "Häufig"
+        case .uncommon: return "Besonders"
+        case .rare: return "Selten"
+        case .legendary: return "Legendär"
+        }
+    }
+
     public var points: Int {
         switch self {
         case .common: return 100
@@ -19,10 +28,10 @@ public enum RarityTier: String, Codable, CaseIterable, Comparable {
     
     public var color: Color {
         switch self {
-        case .common: return Color.gray
-        case .uncommon: return Color.teal
-        case .rare: return Color.indigo
-        case .legendary: return Color.orange
+        case .common: return .secondary
+        case .uncommon: return AppTheme.uncommon
+        case .rare: return AppTheme.rare
+        case .legendary: return AppTheme.gold
         }
     }
     
@@ -41,7 +50,7 @@ public enum RarityTier: String, Codable, CaseIterable, Comparable {
 }
 
 // MARK: - Train Category
-public enum TrainCategory: String, Codable, CaseIterable {
+public enum TrainCategory: String, Codable, CaseIterable, Sendable {
     case highSpeed = "Fernverkehr (ICE/IC)"
     case regional = "Regionalverkehr"
     case special = "Sonder- & Testzüge"
@@ -51,6 +60,14 @@ public enum TrainCategory: String, Codable, CaseIterable {
         case .highSpeed: return "tram.fill"
         case .regional: return "tram"
         case .special: return "star.circle.fill"
+        }
+    }
+
+    public var shortLabel: String {
+        switch self {
+        case .highSpeed: return "Fernverkehr"
+        case .regional: return "Regional"
+        case .special: return "Sonderzüge"
         }
     }
 }

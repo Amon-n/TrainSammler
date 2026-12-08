@@ -14,11 +14,11 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 ## ✨ Features
 
 - ⚡ **Schnell-Sichtung am Bahnsteig:** Dynamische 1-Tap-Schnellauswahl (deine zuletzt gesichteten Baureihen + Klassiker), automatischer GPS-Standort-Stamp via CoreLocation (oder manuelle Eingabe im Tiefbahnhof), **Live-Kamera & Mediathek** mit automatischer Bildkomprimierung sowie optimierter Einhand-Bedienung.
-- 🎲 **DB-Bingo mit Wahrscheinlichkeits-Engine:**
-  - **155+ kuratierte Bahn-Momente:** Keine trivialen 100%-Selbstverständlichkeiten mehr, sondern echte Beobachtungen und unterhaltsame Bahn-Klassiker in 4 Stufen: *Alltag (65–90 %)*, *Häufig (35–60 %)*, *Gelegentlich (12–32 %)* und *Selten / Jackpot (< 10 %)*.
-  - **Anti-Cluster-Mix & garantierte Highlights:** Jedes Spielfeld (3×3, 4×4, 5×5) erhält in beiden Modi (*Alltagsnah* & *Chaos-Mix*) einen ausgewogenen Mix mit garantierten High-Level-Highlights, die gleichmäßig über Zeilen und Spalten verteilt werden.
+- 🎲 **DB-Bingo für ICE- und IC-Fahrten:**
+  - **240 Felder in acht Themen:** Jedes Feld hat eine Trefferregel. Zu den 20 seltenen Feldern enthält der Offline-Katalog eine Quelle.
+  - **Alltagsnah und Chaos-Mix:** Auf jedem Brett ist eine Linie aus Alltagsfeldern und häufigen Beobachtungen möglich. Beim Ziehen werden die letzten drei Bretter berücksichtigt.
   - **Logbuch-Speicherung nur auf Wunsch:** Laufende Runden bleiben während der Fahrt erhalten, landen aber erst dann im Logbuch, wenn du aktiv *„Fahrt im Logbuch speichern“* wählst – inklusive Schutzabfrage vor versehentlichem Verwerfen beim Größenwechsel.
-  - **Einzel-Feld-Tausch & Details:** Halte ein beliebiges Feld gedrückt, um Wahrscheinlichkeit und Kategorie zu sehen oder es gegen ein anderes Ereignis derselben Seltenheitsstufe auszutauschen.
+  - **Einzel-Feld-Tausch & Details:** Halte ein beliebiges Feld gedrückt, um Trefferregel und Seltenheit zu sehen oder es gegen ein anderes Ereignis derselben Seltenheitsstufe auszutauschen.
   - **Visuelle Share-Cards:** Teile gewonnene Bingo-Karten und Zugsichtungen direkt als gerenderte Bild-Karte (`ImageRenderer`).
 - 🗂️ **Train-Dex (34 Baureihen):** Vollständiger Katalog über Fernverkehr (ICE 1 bis ICE 3neo, ICE L, ICE T, IC 1/2, ÖBB Railjet, SBB Giruno, Siemens Vectron, Nightjet), Regionalverkehr (FLIRT, Talent 2, Desiro HC, Mireo, Twindexx, KISS, LINT, ET 423/425) sowie Test- und Sonderzüge (ICE S, advanced TrainLab, Regenbogen-ICE, Europa-ICE, BRD-ICE, Female ICE) inklusive **Triebzugnummern-Sammlung**.
 - 📸 **Multi-Bildergalerie & Eigene Fotos:**
@@ -50,7 +50,7 @@ trainsammler/
 │   ├── TrainModel+Identification.swift    // Spotter-Guide, Galerie-Katalog & Lizenzen
 │   ├── SpottedTrain.swift                 // SwiftData Schema für Sichtungen & Fotos
 │   ├── BingoGame.swift                    // SwiftData Schema für Bingo-Runden & Felder
-│   └── BingoItem.swift                    // Wahrscheinlichkeits-Stufen & Vorfalls-Katalog
+│   └── BingoItem.swift                    // Seltenheitsstufen & Brettgenerator
 ├── Services/
 │   ├── LocationManager.swift              // CoreLocation Service mit async Reverse-Geocoding
 │   ├── DataSeeder.swift                   // Lokales Catalog-Seeding (34 Züge) & Bildmapping

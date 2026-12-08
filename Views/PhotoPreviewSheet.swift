@@ -102,6 +102,7 @@ public struct PhotoPreviewSheet: View {
                 }
                 .padding(16)
                 .background(.ultraThinMaterial)
+                .background(Color.black.opacity(0.45))
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -116,6 +117,7 @@ public struct PhotoPreviewSheet: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
                         }
+                        .accessibilityLabel("Foto teilen")
                     }
                 }
 
@@ -128,6 +130,7 @@ public struct PhotoPreviewSheet: View {
                             .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(.white)
                     }
+                    .accessibilityLabel("Vorschau schließen")
                 }
             }
         }

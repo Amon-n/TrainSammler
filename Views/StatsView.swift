@@ -21,8 +21,7 @@ public struct StatsView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
-
+                VStack(spacing: AppTheme.Spacing.lg) {
                     // 1. Hero Score Banner mit Rang & Fortschritt
                     scoreHeroCard
 
@@ -46,19 +45,20 @@ public struct StatsView: View {
                     // 7. Seltenheits-Verteilung
                     rarityDistributionSection
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.horizontal, AppTheme.Spacing.md)
+                .padding(.vertical, AppTheme.Spacing.sm)
             }
             .navigationTitle("Spotter-Statistiken")
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(AppTheme.canvas)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingSettings = true
                     } label: {
                         Image(systemName: "gearshape.fill")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
+                    .accessibilityLabel("Einstellungen öffnen")
                 }
             }
             .sheet(isPresented: $showingSettings) {
@@ -70,106 +70,95 @@ public struct StatsView: View {
     // MARK: - Components
 
     private var scoreHeroCard: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: AppTheme.Spacing.sm) {
             HStack {
                 Label(stats.userRank.rawValue, systemImage: stats.userRank.icon)
-                    .font(.caption.weight(.heavy))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(.white.opacity(0.2))
-                    .clipShape(Capsule())
+                    .background(.white.opacity(0.18), in: Capsule())
 
                 Spacer()
 
                 Text("LEVEL \(stats.level)")
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .font(.caption2.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.88))
                     .tracking(1)
             }
 
             VStack(spacing: 2) {
                 Text("\(stats.totalScore)")
-                    .font(.system(size: 52, weight: .heavy, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(.system(size: 48, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(.white)
 
                 Text("BAHN-PUNKTE (XP)")
                     .font(.caption2.weight(.bold))
-                    .foregroundColor(.white.opacity(0.85))
-                    .tracking(1.5)
+                    .foregroundStyle(.white.opacity(0.86))
+                    .tracking(1.4)
             }
             .padding(.vertical, 2)
 
             if let nextRank = stats.userRank.nextRank, let missing = stats.pointsToNextRank {
-                VStack(spacing: 5) {
-                    ProgressView(value: stats.rankProgress, total: 1.0)
-                        .tint(.white)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(Capsule())
+                VStack(spacing: 6) {
+                    AppProgressBar(
+                        progress: stats.rankProgress,
+                        tint: .white,
+                        trackColor: .white.opacity(0.24),
+                        height: 7
+                    )
 
                     HStack {
                         Text("Nächster Rang: \(nextRank.rawValue)")
                         Spacer()
                         Text("noch \(missing) XP")
+                            .monospacedDigit()
                     }
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(.white.opacity(0.9))
                 }
             }
 
-            Divider().background(.white.opacity(0.25))
+            Divider().overlay(.white.opacity(0.25))
 
             HStack {
                 Label("\(stats.totalSpottings) Sichtungen", systemImage: "eye.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.95))
-
                 Spacer()
-
                 Label("\(stats.uniqueTzCount) Tz", systemImage: "number.square.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.95))
-
                 Spacer()
-
                 Label("\(stats.uniqueTrainsSpotted) / \(stats.totalTrainsInCatalog)", systemImage: "checkmark.seal.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.95))
             }
+            .font(.footnote.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(.white.opacity(0.95))
         }
-        .padding(20)
-        .background(
-            LinearGradient(
-                colors: [Color.orange, Color.red.opacity(0.9)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: Color.orange.opacity(0.3), radius: 12, y: 6)
+        .padding(AppTheme.Spacing.lg)
+        .background(AppTheme.brandHeroGradient)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.hero + 2, style: .continuous))
+        .shadow(color: AppTheme.brand.opacity(0.24), radius: 12, y: 6)
     }
 
     private func rarestCatchShowcase(spotted: SpottedTrain, train: TrainModel) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-
-            // Header Bar
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: "trophy.fill")
-                        .foregroundStyle(.yellow)
+                        .foregroundStyle(AppTheme.gold)
                     Text("SELTENSTER FUND")
-                        .font(.caption2.weight(.heavy))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
-                        .tracking(1)
+                        .tracking(0.8)
                 }
                 Spacer()
-                RarityBadgeView(rarity: train.rarity, style: .glowing)
+                RarityBadgeView(rarity: train.rarity, style: train.rarity == .legendary ? .glowing : .standard)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, AppTheme.Spacing.md)
             .padding(.top, 14)
             .padding(.bottom, 10)
 
-            // Large Hero Image (bevorzugt eigenes Beweisfoto des Nutzers)
             ZStack(alignment: .bottomLeading) {
                 if let photoData = spotted.photoData,
                    let uiImage = ImageCompressor.thumbnail(id: spotted.id, data: photoData, maxPixelSize: 800) ?? UIImage(data: photoData) {
@@ -180,12 +169,7 @@ public struct StatsView: View {
                         .frame(maxWidth: .infinity)
                         .clipped()
 
-                    Label("Dein Foto", systemImage: "camera.fill")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.yellow, in: Capsule())
+                    UserPhotoBadge(text: "Dein Foto")
                         .padding(10)
                 } else {
                     TrainImageView(assetName: train.assetName)
@@ -195,10 +179,9 @@ public struct StatsView: View {
                 }
             }
 
-            // Details Footer
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("\(train.seriesCode) - \(train.commercialName)")
+                    Text("\(train.seriesCode) · \(train.commercialName)")
                         .font(.headline.weight(.bold))
                     Spacer()
                     if let tz = spotted.tzNumber {
@@ -209,128 +192,133 @@ public struct StatsView: View {
                 }
 
                 if let location = spotted.stationOrLocationName {
-                    HStack(spacing: 4) {
-                        Image(systemName: "location.fill")
-                            .font(.caption2)
-                        Text(location)
-                            .font(.caption)
-                    }
-                    .foregroundStyle(.secondary)
+                    Label(location, systemImage: "location.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(14)
         }
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(train.rarity.color.opacity(0.4), lineWidth: 1.5)
+        .appCard(
+            radius: AppTheme.Radius.hero,
+            padding: 0,
+            borderColor: train.rarity.color.opacity(0.38),
+            lineWidth: 1.5
         )
-        .shadow(color: train.rarity.color.opacity(0.18), radius: 12, y: 6)
     }
 
     private var overallProgressCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let isComplete = stats.remainingTrains == 0 && stats.totalTrainsInCatalog > 0
+        return VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
             HStack {
                 Text("Gesamt-Katalog")
                     .font(.headline)
                 Spacer()
                 Text(String(format: "%.1f %%", stats.completionPercentage))
-                    .font(.headline.weight(.heavy))
-                    .foregroundStyle(.primary)
+                    .font(.headline.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(isComplete ? AppTheme.success : AppTheme.brand)
             }
 
-            ProgressView(value: stats.completionPercentage, total: 100.0)
-                .tint(.accentColor)
-                .scaleEffect(x: 1, y: 2.2, anchor: .center)
-                .clipShape(Capsule())
+            AppProgressBar(
+                progress: stats.completionPercentage / 100.0,
+                tint: isComplete ? AppTheme.success : AppTheme.brand,
+                height: 8
+            )
 
             Text(
-                stats.remainingTrains == 0
-                    ? "Glückwunsch! Du hast alle Baureihen im Katalog entdeckt! 🎉"
+                isComplete
+                    ? "Glückwunsch! Du hast alle Baureihen im Katalog entdeckt."
                     : "Entdecke noch \(stats.remainingTrains) Baureihen zur Vervollständigung."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
+            .monospacedDigit()
         }
-        .padding(18)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .appCard(radius: 18, padding: 18)
     }
 
     private var bingoOverviewCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
             HStack {
                 Label("DB-Bingo Bilanz", systemImage: "checkerboard.rectangle")
                     .font(.headline)
                 Spacer()
-                Text("+\(stats.bingoScore) XP")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Color.orange)
+                XPBadgePill(xp: stats.bingoScore)
             }
 
             HStack(spacing: 10) {
-                BingoStatPill(
+                MetricTileView(
                     title: "Fahrten",
                     value: "\(stats.completedBingoTrips)",
-                    icon: "flag.checkered",
-                    color: .blue
+                    systemImage: "flag.checkered",
+                    tint: AppTheme.brand
                 )
-                BingoStatPill(
+                MetricTileView(
                     title: "Bingos",
                     value: "\(stats.achievedBingos)",
-                    icon: "trophy.fill",
-                    color: .yellow
+                    systemImage: "trophy.fill",
+                    tint: AppTheme.gold
                 )
-                BingoStatPill(
+                MetricTileView(
                     title: "Vorfälle",
                     value: "\(stats.totalBingoIncidents)",
-                    icon: "checkmark.seal.fill",
-                    color: .green
+                    systemImage: "checkmark.seal.fill",
+                    tint: AppTheme.success
                 )
             }
         }
-        .padding(16)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .appCard(radius: 18, padding: AppTheme.Spacing.md)
     }
 
     private var achievementsSection: some View {
         let unlockedCount = stats.achievements.filter(\.isUnlocked).count
+        let nearestAchievementID = stats.achievements
+            .filter { !$0.isUnlocked && $0.progress > 0 }
+            .max(by: { $0.progress < $1.progress })?
+            .id
 
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Meilensteine")
-                    .font(.headline)
-                Spacer()
-                Text("\(unlockedCount) / \(stats.achievements.count) erreicht")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
-            }
+        return VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            SectionHeaderView(
+                title: "Meilensteine",
+                trailing: "\(unlockedCount) / \(stats.achievements.count) erreicht"
+            )
             .padding(.horizontal, 4)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: AppTheme.Spacing.sm), GridItem(.flexible(), spacing: AppTheme.Spacing.sm)], spacing: AppTheme.Spacing.sm) {
                 ForEach(stats.achievements) { achievement in
-                    VStack(alignment: .leading, spacing: 8) {
+                    let isUnlocked = achievement.isUnlocked
+                    let isNearest = achievement.id == nearestAchievementID
+                    let iconTint = isUnlocked ? AppTheme.gold : AppTheme.brand
+
+                    VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
                         HStack {
                             Image(systemName: achievement.icon)
                                 .font(.subheadline.weight(.bold))
-                                .foregroundStyle(achievement.isUnlocked ? .white : achievement.color)
+                                .foregroundStyle(isUnlocked ? .white : iconTint)
                                 .frame(width: 30, height: 30)
                                 .background(
-                                    achievement.isUnlocked ? achievement.color : achievement.color.opacity(0.14),
+                                    isUnlocked ? AppTheme.goldFill : iconTint.opacity(0.12),
                                     in: Circle()
                                 )
 
                             Spacer()
 
-                            if achievement.isUnlocked {
+                            if isUnlocked {
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.subheadline)
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(AppTheme.success)
+                            } else if isNearest {
+                                Text("Fast da")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(AppTheme.brand)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(AppTheme.brand.opacity(0.12), in: Capsule())
                             } else {
                                 Text("\(min(achievement.currentValue, achievement.targetValue))/\(achievement.targetValue)")
                                     .font(.caption2.weight(.bold))
+                                    .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -345,16 +333,18 @@ public struct StatsView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
 
-                        ProgressView(value: achievement.progress, total: 1.0)
-                            .tint(achievement.isUnlocked ? .green : achievement.color)
+                        AppProgressBar(
+                            progress: achievement.progress,
+                            tint: isUnlocked ? AppTheme.success : AppTheme.brand,
+                            height: 5
+                        )
                     }
-                    .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(achievement.isUnlocked ? achievement.color.opacity(0.35) : Color.clear, lineWidth: 1)
+                    .appCard(
+                        radius: 14,
+                        padding: AppTheme.Spacing.sm,
+                        borderColor: isUnlocked ? AppTheme.success.opacity(0.32) : (isNearest ? AppTheme.brand.opacity(0.3) : AppTheme.borderSubtle),
+                        lineWidth: 1
                     )
                 }
             }
@@ -362,41 +352,42 @@ public struct StatsView: View {
     }
 
     private var categoryProgressSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Fortschritt nach Kategorien")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            SectionHeaderView(title: "Fortschritt nach Kategorien")
                 .padding(.horizontal, 4)
 
             ForEach(stats.categoryProgress) { cat in
-                VStack(alignment: .leading, spacing: 8) {
+                let isDone = cat.totalCount > 0 && cat.spottedCount == cat.totalCount
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
                     HStack {
                         Label(cat.category.rawValue, systemImage: cat.category.icon)
                             .font(.subheadline.weight(.medium))
                         Spacer()
                         Text("\(cat.spottedCount) / \(cat.totalCount)")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .foregroundStyle(isDone ? AppTheme.success : .secondary)
                     }
 
-                    ProgressView(value: cat.percentage, total: 100.0)
-                        .tint(cat.percentage == 100 ? .green : .accentColor)
+                    AppProgressBar(
+                        progress: cat.percentage / 100.0,
+                        tint: isDone ? AppTheme.success : AppTheme.brand,
+                        height: 6
+                    )
                 }
-                .padding(14)
-                .background(Color(uiColor: .secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .appCard(radius: 14, padding: 14)
             }
         }
     }
 
     private var rarityDistributionSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Seltenheits-Verteilung")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            SectionHeaderView(title: "Seltenheits-Verteilung")
                 .padding(.horizontal, 4)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: AppTheme.Spacing.sm), GridItem(.flexible(), spacing: AppTheme.Spacing.sm)], spacing: AppTheme.Spacing.sm) {
                 ForEach(stats.rarityCounts) { item in
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
                         HStack {
                             RarityBadgeView(rarity: item.rarity, style: .minimal)
                             Spacer()
@@ -404,16 +395,15 @@ public struct StatsView: View {
 
                         Text("\(item.count)")
                             .font(.title.weight(.heavy))
+                            .monospacedDigit()
                             .foregroundStyle(.primary)
 
-                        Text("x gesichtet")
+                        Text("× gesichtet")
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
-                    .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .appCard(radius: 14, padding: 14)
                 }
             }
         }

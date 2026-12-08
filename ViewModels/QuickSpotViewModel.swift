@@ -41,17 +41,6 @@ public final class QuickSpotViewModel {
         locationManager.requestLocation()
     }
     
-    public func loadSelectedPhoto() async {
-        guard let item = selectedPhotoItem else { return }
-        do {
-            if let data = try await item.loadTransferable(type: Data.self) {
-                self.photoData = ImageCompressor.compress(imageData: data) ?? data
-            }
-        } catch {
-            print("Fehler beim Laden des Bildes: \(error.localizedDescription)")
-        }
-    }
-
     public func saveSpotting(context: ModelContext) -> Bool {
         guard let train = selectedTrainModel else {
             errorMessage = "Bitte wähle eine Baureihe aus."
@@ -59,7 +48,8 @@ public final class QuickSpotViewModel {
         }
         
         isSaving = true
-        let coordinate = locationManager.lastLocation?.coordinate
+        let coordinate = customStationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? locationManager.lastLocation?.coordinate : nil
         
         // Erstfund-Erkennung (2x XP Bonus) + neuer Triebzug-Bonus (+25 XP) analog zum StatsCalculator
         let wasAlreadySpotted = train.isSpotted
@@ -97,7 +87,7 @@ public final class QuickSpotViewModel {
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(.success)
             
-            // Textfelder & Foto leeren, aber TrainModel für Toast-Referenz merken
+            selectedTrainModel = nil
             tzNumber = ""
             notes = ""
             photoData = nil
@@ -107,10 +97,10 @@ public final class QuickSpotViewModel {
             showSuccessToast = true
             isSaving = false
             
-            // Nach kurzer Verzögerung Formular komplett frei machen
             locationManager.requestLocation()
             return true
         } catch {
+            context.rollback()
             errorMessage = "Fehler beim Speichern: \(error.localizedDescription)"
             isSaving = false
             return false

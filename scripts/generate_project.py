@@ -31,6 +31,8 @@ files = [
     "Views/SpottedHistoryView.swift",
     "Views/StatsView.swift",
     "Views/SettingsView.swift",
+    "Views/DesignSystem/AppTheme.swift",
+    "Views/DesignSystem/DesignComponents.swift",
     "Views/Components/RarityBadgeView.swift",
     "Views/Components/TrainImageView.swift",
     "Views/Components/CameraPickerView.swift",

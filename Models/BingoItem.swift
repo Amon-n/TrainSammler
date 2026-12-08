@@ -1,11 +1,16 @@
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 public enum BingoRarity: String, Codable, CaseIterable, Sendable {
-    case everyday // Sehr häufig / Alltag (~65–90% Wahrscheinlichkeit)
-    case common   // Häufig / Typisch DB (~35–60% Wahrscheinlichkeit)
-    case uncommon // Gelegentlich (~10–30% Wahrscheinlichkeit)
-    case rare     // Selten / Kuriosität (<10% Wahrscheinlichkeit)
+    case everyday
+    case common
+    case uncommon
+    case rare
 
     public var displayName: String {
         switch self {
@@ -22,10 +27,37 @@ public enum BingoRarity: String, Codable, CaseIterable, Sendable {
 
     public var badgeColor: Color {
         switch self {
-        case .everyday: return .green
-        case .common: return .blue
-        case .uncommon: return .orange
-        case .rare: return .purple
+        case .everyday: return .secondary
+        case .common:
+            #if canImport(UIKit)
+            return Color(uiColor: UIColor {
+                $0.userInterfaceStyle == .dark
+                    ? UIColor(red: 0.34, green: 0.74, blue: 0.85, alpha: 1.0)
+                    : UIColor(red: 0.12, green: 0.45, blue: 0.56, alpha: 1.0)
+            })
+            #else
+            return Color(red: 0.12, green: 0.45, blue: 0.56)
+            #endif
+        case .uncommon:
+            #if canImport(UIKit)
+            return Color(uiColor: UIColor {
+                $0.userInterfaceStyle == .dark
+                    ? UIColor(red: 0.58, green: 0.57, blue: 0.96, alpha: 1.0)
+                    : UIColor(red: 0.34, green: 0.33, blue: 0.78, alpha: 1.0)
+            })
+            #else
+            return Color(red: 0.34, green: 0.33, blue: 0.78)
+            #endif
+        case .rare:
+            #if canImport(UIKit)
+            return Color(uiColor: UIColor {
+                $0.userInterfaceStyle == .dark
+                    ? UIColor(red: 0.94, green: 0.72, blue: 0.20, alpha: 1.0)
+                    : UIColor(red: 0.60, green: 0.38, blue: 0.00, alpha: 1.0)
+            })
+            #else
+            return Color(red: 0.60, green: 0.38, blue: 0.00)
+            #endif
         }
     }
 
@@ -37,1369 +69,99 @@ public enum BingoRarity: String, Codable, CaseIterable, Sendable {
         case .rare: return 90
         }
     }
-
-    public var defaultLikelihood: Int {
-        switch self {
-        case .everyday: return 75
-        case .common: return 45
-        case .uncommon: return 18
-        case .rare: return 5
-        }
-    }
 }
 
-public struct BingoIncident: Identifiable, Sendable {
+public struct BingoIncident: Identifiable, Decodable, Sendable {
+    public struct Source: Decodable, Sendable {
+        public let kind: String
+        public let url: URL
+    }
+
     public let id: String
     public let text: String
+    public let rule: String
     public let iconName: String
     public let rarity: BingoRarity
     public let category: String
-    /// Geschätzte Auftretenswahrscheinlichkeit pro Fahrt in Prozent (1–95)
-    public let likelihoodPercent: Int
-    /// Optionale Gruppe, damit sich sehr ähnliche Felder nicht auf kleinen Brettern doppeln
     public let exclusivityGroup: String?
-
-    public init(
-        id: String,
-        text: String,
-        iconName: String,
-        rarity: BingoRarity,
-        category: String,
-        likelihoodPercent: Int? = nil,
-        exclusivityGroup: String? = nil
-    ) {
-        self.id = id
-        self.text = text
-        self.iconName = iconName
-        self.rarity = rarity
-        self.category = category
-        self.likelihoodPercent = likelihoodPercent ?? rarity.defaultLikelihood
-        self.exclusivityGroup = exclusivityGroup
-    }
+    public let source: Source?
 }
 
-public struct BingoCatalog {
-    public static let incidents: [BingoIncident] = [
-        // =========================================================================
-        // MARK: - 1. SEHR HÄUFIG / ALLTAG (Everyday, 60–85% Wahrscheinlichkeit)
-        // Solide Basis für machbare Reihen, aber keine 100%-Selbstläufer wie
-        // automatische Standard-Bandansagen („Nächster Halt“ / „Ausstieg links“).
-        // =========================================================================
+public enum BingoCatalog {
+    public static let incidents: [BingoIncident] = {
+        guard let data = NSDataAsset(name: "BingoCatalog")?.data else {
+            preconditionFailure("BingoCatalog fehlt im Asset-Katalog")
+        }
+        do {
+            return try JSONDecoder().decode([BingoIncident].self, from: data)
+        } catch {
+            preconditionFailure("Ungültiger Bingo-Katalog: \(error)")
+        }
+    }()
+}
 
-        // --- Verspätung & Fahrplan (Alltag) ---
-        BingoIncident(
-            id: "delay_5_min",
-            text: "Mind. 5 Min. Verspätung",
-            iconName: "clock.badge.exclamationmark",
-            rarity: .everyday,
-            category: "Verspätung",
-            likelihoodPercent: 78,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "delay_10_min",
-            text: "Mind. 10 Min. Verspätung",
-            iconName: "clock.arrow.circlepath",
-            rarity: .everyday,
-            category: "Verspätung",
-            likelihoodPercent: 65,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "punctual_start",
-            text: "Pünktliche Abfahrt",
-            iconName: "checkmark.circle",
-            rarity: .everyday,
-            category: "Fahrplan",
-            likelihoodPercent: 70
-        ),
-        BingoIncident(
-            id: "longer_station_dwell",
-            text: "Längerer Halt am Bahnhof",
-            iconName: "timer",
-            rarity: .everyday,
-            category: "Verspätung",
-            likelihoodPercent: 76
-        ),
-        BingoIncident(
-            id: "red_time_in_app",
-            text: "Rote Zeit im DB Navigator",
-            iconName: "exclamationmark.circle",
-            rarity: .everyday,
-            category: "Verspätung",
-            likelihoodPercent: 80
-        ),
-        BingoIncident(
-            id: "stop_before_station",
-            text: "Schleichfahrt vorm Bahnhof",
-            iconName: "tortoise",
-            rarity: .everyday,
-            category: "Betrieb",
-            likelihoodPercent: 78
-        ),
-        BingoIncident(
-            id: "ticket_check_normal",
-            text: "Fahrkartenkontrolle",
-            iconName: "qrcode.viewfinder",
-            rarity: .everyday,
-            category: "Service",
-            likelihoodPercent: 75
-        ),
+struct BingoBoardGenerator {
+    let catalog: [BingoIncident]
+    let recentIDs: Set<String>
 
-        // --- Typische Beobachtungen im Wagen & am Gleis (Alltag) ---
-        BingoIncident(
-            id: "seat_free_question",
-            text: "„Ist hier noch frei?“",
-            iconName: "bubble.left.and.bubble.right.fill",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 82
-        ),
-        BingoIncident(
-            id: "backpack_on_seat",
-            text: "Tasche auf dem Nebensitz",
-            iconName: "bag.fill",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 84
-        ),
-        BingoIncident(
-            id: "sleeping_passenger",
-            text: "Schlafender Mitreisender",
-            iconName: "zzz",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 74
-        ),
-        BingoIncident(
-            id: "bakery_bag_snack",
-            text: "Bäcker-Tüte ausgepackt",
-            iconName: "takeoutbag.and.cup.and.straw.fill",
-            rarity: .everyday,
-            category: "Verpflegung",
-            likelihoodPercent: 78
-        ),
-        BingoIncident(
-            id: "searching_seat_number",
-            text: "Suche nach Sitzplatznummer",
-            iconName: "magnifyingglass",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 80
-        ),
-        BingoIncident(
-            id: "scrolling_ticket_qr",
-            text: "Hektische Ticket-Suche",
-            iconName: "qrcode",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 72
-        ),
-        BingoIncident(
-            id: "standing_up_too_early",
-            text: "Viel zu früh an der Tür",
-            iconName: "figure.stand",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 82
-        ),
-        BingoIncident(
-            id: "door_button_pressed_early",
-            text: "Türknopf zu früh gedrückt",
-            iconName: "hand.point.up.left.fill",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 78
-        ),
-        BingoIncident(
-            id: "yellow_bauzug_parked",
-            text: "Gelber Bauzug am Gleis",
-            iconName: "wrench.and.screwdriver.fill",
-            rarity: .everyday,
-            category: "Strecke",
-            likelihoodPercent: 72
-        ),
-        BingoIncident(
-            id: "s_bahn_parallel_drive",
-            text: "Parallelfahrt mit S-Bahn/RB",
-            iconName: "tram",
-            rarity: .everyday,
-            category: "Strecke",
-            likelihoodPercent: 68
-        ),
-        BingoIncident(
-            id: "mobile_dead_zone",
-            text: "Funkloch unterwegs",
-            iconName: "antenna.radiowaves.left.and.right.slash",
-            rarity: .everyday,
-            category: "Technik",
-            likelihoodPercent: 82
-        ),
-        BingoIncident(
-            id: "freight_train_seen",
-            text: "Güterzug gesichtet",
-            iconName: "shippingbox.fill",
-            rarity: .everyday,
-            category: "Strecke",
-            likelihoodPercent: 76
-        ),
-        BingoIncident(
-            id: "tunnel_ear_pressure",
-            text: "Ohrendruck im Tunnel",
-            iconName: "ear.fill",
-            rarity: .everyday,
-            category: "Strecke",
-            likelihoodPercent: 70
-        ),
-        BingoIncident(
-            id: "platform_crowd_one_door",
-            text: "Stau vor einer Einstiegstür",
-            iconName: "person.3.sequence.fill",
-            rarity: .everyday,
-            category: "Bahnhof",
-            likelihoodPercent: 78
-        ),
-        BingoIncident(
-            id: "pigeon_on_platform",
-            text: "Taube auf dem Bahnsteig",
-            iconName: "bird.fill",
-            rarity: .everyday,
-            category: "Bahnhof",
-            likelihoodPercent: 72
-        ),
-        BingoIncident(
-            id: "commuter_door_sprint",
-            text: "Laufschritt am Bahnsteig",
-            iconName: "figure.run",
-            rarity: .everyday,
-            category: "Bahnhof",
-            likelihoodPercent: 76
-        ),
-        BingoIncident(
-            id: "bike_or_stroller_boarded",
-            text: "Fahrrad / Kinderwagen an Bord",
-            iconName: "bicycle",
-            rarity: .everyday,
-            category: "Wagen",
-            likelihoodPercent: 72
-        ),
-        BingoIncident(
-            id: "aisle_blocked_suitcases",
-            text: "Koffer blockiert den Gang",
-            iconName: "suitcase.fill",
-            rarity: .everyday,
-            category: "Komfort",
-            likelihoodPercent: 70
-        ),
-        BingoIncident(
-            id: "overhead_rack_full",
-            text: "Gepäckablage komplett voll",
-            iconName: "tray.full.fill",
-            rarity: .everyday,
-            category: "Komfort",
-            likelihoodPercent: 68
-        ),
-        BingoIncident(
-            id: "wrong_direction_seat",
-            text: "Sitzplatz rückwärts",
-            iconName: "arrow.uturn.left.circle",
-            rarity: .everyday,
-            category: "Komfort",
-            likelihoodPercent: 66
-        ),
-        BingoIncident(
-            id: "backpack_hit_aisle",
-            text: "Rucksack streift Sitzlehne",
-            iconName: "figure.walk.arrival",
-            rarity: .everyday,
-            category: "Fahrgäste",
-            likelihoodPercent: 68
-        ),
+    func quotas(size: Int, chaos: Bool) -> [Int] {
+        switch (size, chaos) {
+        case (3, false): return [3, 3, 2, 1]
+        case (3, true):  return [2, 3, 3, 1]
+        case (4, false): return [6, 6, 3, 1]
+        case (4, true):  return [4, 6, 4, 2]
+        case (5, false): return [8, 9, 5, 2]
+        case (5, true):  return [6, 8, 7, 3]
+        default: preconditionFailure("Unbekannte Brettgröße")
+        }
+    }
 
-        // =========================================================================
-        // MARK: - 2. HÄUFIG / TYPISCH DB (Common, 35–60% Wahrscheinlichkeit)
-        // =========================================================================
+    func choose(from candidates: [BingoIncident]) -> BingoIncident? {
+        candidates.filter { !recentIDs.contains($0.id) }.randomElement() ?? candidates.randomElement()
+    }
 
-        // --- Verspätung & Betrieb (Häufig) ---
-        BingoIncident(
-            id: "delay_15_min",
-            text: "Mind. 15 Min. Verspätung",
-            iconName: "clock.badge.exclamationmark.fill",
-            rarity: .common,
-            category: "Verspätung",
-            likelihoodPercent: 52,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "delay_20_min",
-            text: "Mind. 20 Min. Verspätung",
-            iconName: "hourglass.bottomhalf.filled",
-            rarity: .common,
-            category: "Verspätung",
-            likelihoodPercent: 42,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "prev_delay",
-            text: "„Aus vorheriger Fahrt“",
-            iconName: "clock.badge.exclamationmark",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 55
-        ),
-        BingoIncident(
-            id: "delay_creeping_up",
-            text: "Verspätung steigt um +5 Min.",
-            iconName: "hourglass",
-            rarity: .common,
-            category: "Verspätung",
-            likelihoodPercent: 58,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "delay_made_up",
-            text: "Einige Minuten aufgeholt",
-            iconName: "gauge.with.dots.needle.67percent",
-            rarity: .common,
-            category: "Verspätung",
-            likelihoodPercent: 50
-        ),
-        BingoIncident(
-            id: "stop_open_track",
-            text: "Halt auf freier Strecke",
-            iconName: "pause.circle",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 54
-        ),
-        BingoIncident(
-            id: "track_occupied_wait",
-            text: "Einfahrtgleis noch belegt",
-            iconName: "octagon",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 56
-        ),
-        BingoIncident(
-            id: "waiting_for_other_train",
-            text: "„Verzögerung im Betrieb“",
-            iconName: "gearshape.2",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 60
-        ),
-        BingoIncident(
-            id: "passed_by_ice",
-            text: "Überholung durch anderen Zug",
-            iconName: "hare.fill",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 42
-        ),
-        BingoIncident(
-            id: "waiting_single_track",
-            text: "Warten auf Gegenzug",
-            iconName: "arrow.left.arrow.right.circle",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 44
-        ),
-        BingoIncident(
-            id: "waiting_for_passengers",
-            text: "Warten auf Anschlussgäste",
-            iconName: "person.2.badge.gearshape.fill",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 45
-        ),
-        BingoIncident(
-            id: "tight_transfer_run",
-            text: "Umsteigezeit unter 5 Min.",
-            iconName: "figure.run.circle",
-            rarity: .common,
-            category: "Fahrplan",
-            likelihoodPercent: 48
-        ),
-        BingoIncident(
-            id: "abrupt_braking",
-            text: "Ruckartiges Abbremsen",
-            iconName: "brakesignal",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 52
-        ),
+    func replacement(for rarity: BingoRarity, excluding ids: Set<String>, titles: Set<String>,
+                     groups: Set<String>, otherThemes: Set<String>, size: Int) -> BingoIncident? {
+        let allowed = catalog.filter { item in
+            item.rarity == rarity && !ids.contains(item.id) && !titles.contains(item.text)
+                && item.exclusivityGroup.map(groups.contains) != true
+        }
+        let diverse = otherThemes.count < size + 1 ? allowed.filter { !otherThemes.contains($0.category) } : []
+        return choose(from: diverse.isEmpty ? allowed : diverse)
+    }
 
-        // --- Bahnhof, Wagen & Infrastruktur (Häufig) ---
-        BingoIncident(
-            id: "track_change",
-            text: "Gleiswechsel am Bahnhof",
-            iconName: "arrow.triangle.swap",
-            rarity: .common,
-            category: "Bahnhof",
-            likelihoodPercent: 48
-        ),
-        BingoIncident(
-            id: "reverse_order",
-            text: "Geänderte Wagenreihung",
-            iconName: "arrow.left.arrow.right",
-            rarity: .common,
-            category: "Wagen",
-            likelihoodPercent: 45
-        ),
-        BingoIncident(
-            id: "wrong_sector_stop",
-            text: "Wagen hält in anderem Sektor",
-            iconName: "signpost.right.fill",
-            rarity: .common,
-            category: "Bahnhof",
-            likelihoodPercent: 55
-        ),
-        BingoIncident(
-            id: "smoker_pause_platform",
-            text: "Kurze Raucherpause am Gleis",
-            iconName: "smoke",
-            rarity: .common,
-            category: "Bahnhof",
-            likelihoodPercent: 58
-        ),
-        BingoIncident(
-            id: "escalator_broken",
-            text: "Rolltreppe / Aufzug defekt",
-            iconName: "stairs",
-            rarity: .common,
-            category: "Bahnhof",
-            likelihoodPercent: 50
-        ),
-        BingoIncident(
-            id: "slow_down_construction",
-            text: "Langsamfahrt an Baustelle",
-            iconName: "cone.fill",
-            rarity: .common,
-            category: "Infrastruktur",
-            likelihoodPercent: 56
-        ),
-        BingoIncident(
-            id: "signal_fault",
-            text: "Signal- oder Weichenstörung",
-            iconName: "trafficlight.fill",
-            rarity: .common,
-            category: "Infrastruktur",
-            likelihoodPercent: 40
-        ),
-        BingoIncident(
-            id: "app_vs_platform_mismatch",
-            text: "App & Anzeige widersprechen",
-            iconName: "arrow.up.and.down.and.sparkles",
-            rarity: .common,
-            category: "Technik",
-            likelihoodPercent: 48
-        ),
+    func board(size: Int, chaos: Bool) -> [BingoIncident?] {
+        var selected: [BingoIncident] = []
+        var themes = Set<String>()
+        var groups = Set<String>()
+        // Draw the smallest pool first. Reserve distinct themes while building the board.
+        for (rarity, count) in zip(BingoRarity.allCases, quotas(size: size, chaos: chaos)).reversed() {
+            var pool = catalog.filter { $0.rarity == rarity }
+            for _ in 0..<count {
+                let allowed = pool.filter { $0.exclusivityGroup.map(groups.contains) != true }
+                let diverse = themes.count < size + 1 ? allowed.filter { !themes.contains($0.category) } : []
+                guard let next = choose(from: diverse.isEmpty ? allowed : diverse) else {
+                    preconditionFailure("Nicht genügend Felder für \(rarity)")
+                }
+                selected.append(next)
+                themes.insert(next.category)
+                if let group = next.exclusivityGroup { groups.insert(group) }
+                pool.removeAll { $0.id == next.id }
+            }
+        }
 
-        // --- Technik & Komfort (Häufig) ---
-        BingoIncident(
-            id: "wifi_portal_only",
-            text: "Zug-WLAN lahmt oder hakt",
-            iconName: "wifi.exclamationmark",
-            rarity: .common,
-            category: "Technik",
-            likelihoodPercent: 60
-        ),
-        BingoIncident(
-            id: "no_reservation_system",
-            text: "Anzeige: „ggf. reserviert“",
-            iconName: "tag.slash.fill",
-            rarity: .common,
-            category: "Technik",
-            likelihoodPercent: 46
-        ),
-        BingoIncident(
-            id: "wc_occupied_wait",
-            text: "Schlange vor dem Zug-WC",
-            iconName: "person.line.dotted.person.fill",
-            rarity: .common,
-            category: "Komfort",
-            likelihoodPercent: 58,
-            exclusivityGroup: "wc_status"
-        ),
-        BingoIncident(
-            id: "one_wc_locked",
-            text: "Ein WC im Wagen gesperrt",
-            iconName: "lock.fill",
-            rarity: .common,
-            category: "Komfort",
-            likelihoodPercent: 48,
-            exclusivityGroup: "wc_status"
-        ),
-        BingoIncident(
-            id: "door_between_coaches_stuck",
-            text: "Zwischentür öffnet ständig",
-            iconName: "door.sliding.left.hand.closed",
-            rarity: .common,
-            category: "Technik",
-            likelihoodPercent: 52
-        ),
-        BingoIncident(
-            id: "speaker_crackling",
-            text: "Lautsprecher rauscht / leise",
-            iconName: "waveform.badge.exclamationmark",
-            rarity: .common,
-            category: "Ansage",
-            likelihoodPercent: 50
-        ),
-        BingoIncident(
-            id: "no_power_plug",
-            text: "Steckdose ohne Strom",
-            iconName: "bolt.slash.fill",
-            rarity: .common,
-            category: "Technik",
-            likelihoodPercent: 38
-        ),
-        BingoIncident(
-            id: "ac_drafty",
-            text: "Klimaanlage zieht spürbar",
-            iconName: "snowflake",
-            rarity: .common,
-            category: "Komfort",
-            likelihoodPercent: 46
-        ),
-        BingoIncident(
-            id: "trash_overflow",
-            text: "Platz-Mülleimer randvoll",
-            iconName: "trash.fill",
-            rarity: .common,
-            category: "Komfort",
-            likelihoodPercent: 50
-        ),
-
-        // --- Mitreisende & Atmosphäre (Häufig) ---
-        BingoIncident(
-            id: "loud_phone_call",
-            text: "Lautes Telefonat im Wagen",
-            iconName: "phone.arrow.up.right.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 60
-        ),
-        BingoIncident(
-            id: "phone_call_drops_tunnel",
-            text: "Telefonat bricht im Tunnel ab",
-            iconName: "phone.down.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 54
-        ),
-        BingoIncident(
-            id: "seat_taken",
-            text: "Diskussion um Sitzplatz",
-            iconName: "chair.lounge.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 48
-        ),
-        BingoIncident(
-            id: "tiktok_speaker",
-            text: "Videos ohne Kopfhörer",
-            iconName: "speaker.wave.3.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 45
-        ),
-        BingoIncident(
-            id: "quiet_zone_talking",
-            text: "Gespräche im Ruhebereich",
-            iconName: "speaker.slash.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 52
-        ),
-        BingoIncident(
-            id: "smell_of_food",
-            text: "Kräftiger Essensduft im Zug",
-            iconName: "fork.knife",
-            rarity: .common,
-            category: "Verpflegung",
-            likelihoodPercent: 48
-        ),
-        BingoIncident(
-            id: "crying_or_laughing_kid",
-            text: "Kind weint oder lacht laut",
-            iconName: "figure.and.child.holdinghands",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 52
-        ),
-        BingoIncident(
-            id: "school_or_travel_group",
-            text: "Reisegruppe / Schulklasse",
-            iconName: "person.3.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 44
-        ),
-        BingoIncident(
-            id: "dog_on_train",
-            text: "Hund fährt im Wagen mit",
-            iconName: "pawprint.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 45
-        ),
-        BingoIncident(
-            id: "beer_opened_sound",
-            text: "Feierabend-Getränk zischt",
-            iconName: "mug.fill",
-            rarity: .common,
-            category: "Verpflegung",
-            likelihoodPercent: 46
-        ),
-        BingoIncident(
-            id: "wrong_coach_walkthrough",
-            text: "Rollkoffer-Zug durchs Abteil",
-            iconName: "figure.walk.motion",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 58
-        ),
-        BingoIncident(
-            id: "delay_8_min",
-            text: "5 bis 10 Min. Verspätung",
-            iconName: "clock.badge",
-            rarity: .common,
-            category: "Verspätung",
-            likelihoodPercent: 58,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "delay_25_min",
-            text: "Mind. 25 Min. Verspätung",
-            iconName: "clock.badge.exclamationmark",
-            rarity: .common,
-            category: "Verspätung",
-            likelihoodPercent: 35,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "table_neighbor_laptop_elbow",
-            text: "Kampf um die Armlehne",
-            iconName: "person.2.fill",
-            rarity: .common,
-            category: "Komfort",
-            likelihoodPercent: 52
-        ),
-        BingoIncident(
-            id: "shoes_taken_off",
-            text: "Schuhe im Abteil ausgezogen",
-            iconName: "shoe.2.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 40
-        ),
-        BingoIncident(
-            id: "tupperware_meal",
-            text: "Tupperdose wird geöffnet",
-            iconName: "takeoutbag.and.cup.and.straw",
-            rarity: .common,
-            category: "Verpflegung",
-            likelihoodPercent: 54
-        ),
-        BingoIncident(
-            id: "headphone_bleed",
-            text: "Laute Kopfhörer-Musik hörbar",
-            iconName: "ear.badge.waveform",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 50
-        ),
-        BingoIncident(
-            id: "video_call_on_train",
-            text: "Video-Call / Meeting im Zug",
-            iconName: "video.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 46
-        ),
-        BingoIncident(
-            id: "card_game_table",
-            text: "Kartenspiel am Vierertisch",
-            iconName: "suit.spade.fill",
-            rarity: .common,
-            category: "Fahrgäste",
-            likelihoodPercent: 38
-        ),
-        BingoIncident(
-            id: "curve_squeal",
-            text: "Kurvenquietschen der Räder",
-            iconName: "waveform.path.ecg",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 58
-        ),
-        BingoIncident(
-            id: "horn_honk_track",
-            text: "Lokführer hupt (Makrofon)",
-            iconName: "speaker.wave.3",
-            rarity: .common,
-            category: "Betrieb",
-            likelihoodPercent: 44
-        ),
-        BingoIncident(
-            id: "neutral_section_power_dip",
-            text: "Kurzer Lüftungs-Aussetzer",
-            iconName: "bolt.circle",
-            rarity: .common,
-            category: "Technik",
-            likelihoodPercent: 48
-        ),
-        BingoIncident(
-            id: "pillar_window_seat",
-            text: "Wandfensterplatz erwischt",
-            iconName: "rectangle.split.2x1.slash",
-            rarity: .common,
-            category: "Komfort",
-            likelihoodPercent: 42
-        ),
-        BingoIncident(
-            id: "station_bakery_sprint",
-            text: "Schneller Kauf beim Bäcker",
-            iconName: "bag.badge.plus",
-            rarity: .common,
-            category: "Bahnhof",
-            likelihoodPercent: 50
-        ),
-        BingoIncident(
-            id: "security_walkthrough",
-            text: "DB-Sicherheit läuft vorbei",
-            iconName: "shield.fill",
-            rarity: .common,
-            category: "Service",
-            likelihoodPercent: 40
-        ),
-        BingoIncident(
-            id: "seat_reservation_last_minute",
-            text: "Anzeige: „ggf. freigeben“",
-            iconName: "tag",
-            rarity: .common,
-            category: "Technik",
-            likelihoodPercent: 48
-        ),
-        BingoIncident(
-            id: "conductor_helps_connection",
-            text: "Umsteigetipp vom Personal",
-            iconName: "person.wave.2.fill",
-            rarity: .common,
-            category: "Service",
-            likelihoodPercent: 45
-        ),
-
-        // =========================================================================
-        // MARK: - 3. GELEGENTLICH / UNGEWÖHNLICH (Uncommon, 12–32% Wahrscheinlichkeit)
-        // =========================================================================
-
-        // --- Verspätung & Betrieb (Gelegentlich) ---
-        BingoIncident(
-            id: "delay_30_min",
-            text: "Mind. 30 Min. Verspätung",
-            iconName: "clock.badge.xmark",
-            rarity: .uncommon,
-            category: "Verspätung",
-            likelihoodPercent: 26,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "delay_45_min",
-            text: "Mind. 45 Min. Verspätung",
-            iconName: "exclamationmark.triangle.fill",
-            rarity: .uncommon,
-            category: "Verspätung",
-            likelihoodPercent: 18,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "connection_missed",
-            text: "Anschlusszug verpasst",
-            iconName: "figure.run",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 25
-        ),
-        BingoIncident(
-            id: "zugbindung_lifted",
-            text: "Zugbindung aufgehoben",
-            iconName: "ticket",
-            rarity: .uncommon,
-            category: "Service",
-            likelihoodPercent: 26
-        ),
-        BingoIncident(
-            id: "waiting_at_signal",
-            text: "Halt vorm Zielbahnhof",
-            iconName: "pause.circle.fill",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 32
-        ),
-        BingoIncident(
-            id: "people_on_track",
-            text: "„Personen im Gleis“",
-            iconName: "figure.walk.diamond.fill",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 20
-        ),
-        BingoIncident(
-            id: "police_operation_delay",
-            text: "Polizei- / Notarzteinsatz",
-            iconName: "light.beacon.max.fill",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 18
-        ),
-        BingoIncident(
-            id: "delay_recovery_speed",
-            text: "Über 10 Min. aufgeholt",
-            iconName: "arrow.right.to.line.compact",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "train_coupling_station",
-            text: "Zug wird geteilt / gekuppelt",
-            iconName: "link",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 24
-        ),
-        BingoIncident(
-            id: "waiting_for_crew",
-            text: "Warten auf Zugpersonal",
-            iconName: "person.badge.clock.fill",
-            rarity: .uncommon,
-            category: "Personal",
-            likelihoodPercent: 20
-        ),
-        BingoIncident(
-            id: "skip_intermediate_stop",
-            text: "Zwischenhalt entfällt",
-            iconName: "forward.end.fill",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 14
-        ),
-        BingoIncident(
-            id: "bus_sev",
-            text: "Schienenersatzverkehr (SEV)",
-            iconName: "bus.fill",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 18
-        ),
-
-        // --- Wagen, Technik & Bistro (Gelegentlich) ---
-        BingoIncident(
-            id: "door_defect",
-            text: "Einstiegstür defekt",
-            iconName: "door.left.hand.closed",
-            rarity: .uncommon,
-            category: "Technik",
-            likelihoodPercent: 28
-        ),
-        BingoIncident(
-            id: "coach_missing",
-            text: "Wagen oder Zugteil fehlt",
-            iconName: "train.side.rear.car",
-            rarity: .uncommon,
-            category: "Wagen",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "short_train",
-            text: "Kurzzug statt Vollzug",
-            iconName: "scissors",
-            rarity: .uncommon,
-            category: "Wagen",
-            likelihoodPercent: 24
-        ),
-        BingoIncident(
-            id: "replacement_train_ic_ice",
-            text: "Ersatzzug im Einsatz",
-            iconName: "arrow.triangle.2.circlepath",
-            rarity: .uncommon,
-            category: "Wagen",
-            likelihoodPercent: 20
-        ),
-        BingoIncident(
-            id: "no_coffee",
-            text: "Bistro-Kaffeemaschine defekt",
-            iconName: "cup.and.saucer.fill",
-            rarity: .uncommon,
-            category: "Gastronomie",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "bistro_cash_only",
-            text: "Bistro: Nur Barzahlung",
-            iconName: "banknote.fill",
-            rarity: .uncommon,
-            category: "Gastronomie",
-            likelihoodPercent: 20
-        ),
-        BingoIncident(
-            id: "bistro_food_out",
-            text: "Lieblingssnack ausverkauft",
-            iconName: "tray.and.arrow.down.fill",
-            rarity: .uncommon,
-            category: "Gastronomie",
-            likelihoodPercent: 26
-        ),
-        BingoIncident(
-            id: "toilet_defects",
-            text: "Mehrere WCs gleichzeitig zu",
-            iconName: "nosign",
-            rarity: .uncommon,
-            category: "Komfort",
-            likelihoodPercent: 24,
-            exclusivityGroup: "wc_status"
-        ),
-        BingoIncident(
-            id: "display_broken",
-            text: "Zugzielanzeiger ausgefallen",
-            iconName: "display.trianglebadge.exclamationmark",
-            rarity: .uncommon,
-            category: "Bahnhof",
-            likelihoodPercent: 25
-        ),
-        BingoIncident(
-            id: "ticket_machine_broken",
-            text: "Ticketautomat außer Betrieb",
-            iconName: "creditcard.trianglebadge.exclamationmark",
-            rarity: .uncommon,
-            category: "Bahnhof",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "freezing_ac",
-            text: "Klimaanlage: Eiskalt / Sauna",
-            iconName: "thermometer.snowflake",
-            rarity: .uncommon,
-            category: "Komfort",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "switch_defect",
-            text: "Stellwerksstörung gemeldet",
-            iconName: "point.bottomleft.forward.to.point.topright.filled.scurvepath",
-            rarity: .uncommon,
-            category: "Infrastruktur",
-            likelihoodPercent: 25
-        ),
-        BingoIncident(
-            id: "catenary_damage",
-            text: "Oberleitungsstörung",
-            iconName: "bolt.horizontal.fill",
-            rarity: .uncommon,
-            category: "Infrastruktur",
-            likelihoodPercent: 14
-        ),
-        BingoIncident(
-            id: "wagon_order_sprint",
-            text: "Sprint wegen Wagenreihung",
-            iconName: "figure.run",
-            rarity: .uncommon,
-            category: "Bahnhof",
-            likelihoodPercent: 26
-        ),
-        BingoIncident(
-            id: "seat_defective_taped",
-            text: "Sitzplatz als defekt gesperrt",
-            iconName: "xmark.seal.fill",
-            rarity: .uncommon,
-            category: "Wagen",
-            likelihoodPercent: 20
-        ),
-
-        // --- Durchsagen, Service & Mitreisende (Gelegentlich) ---
-        BingoIncident(
-            id: "senk_ju",
-            text: "„Senk ju vor träwelling…“",
-            iconName: "megaphone.fill",
-            rarity: .uncommon,
-            category: "Ansage",
-            likelihoodPercent: 25
-        ),
-        BingoIncident(
-            id: "honest_conductor",
-            text: "Humorvolle Zugchef-Ansage",
-            iconName: "quote.bubble.fill",
-            rarity: .uncommon,
-            category: "Ansage",
-            likelihoodPercent: 28
-        ),
-        BingoIncident(
-            id: "clear_door_area_call",
-            text: "„Türbereich freimachen!“",
-            iconName: "door.left.hand.open",
-            rarity: .uncommon,
-            category: "Ansage",
-            likelihoodPercent: 26
-        ),
-        BingoIncident(
-            id: "announcement_cut_off",
-            text: "Ansage bricht im Satz ab",
-            iconName: "mic.slash.fill",
-            rarity: .uncommon,
-            category: "Ansage",
-            likelihoodPercent: 24
-        ),
-        BingoIncident(
-            id: "ticket_inspector_cheer",
-            text: "Gut gelaunter Zugbegleiter",
-            iconName: "face.smiling.fill",
-            rarity: .uncommon,
-            category: "Service",
-            likelihoodPercent: 30
-        ),
-        BingoIncident(
-            id: "no_ticket_check_whole_ride",
-            text: "Ganze Fahrt ohne Kontrolle",
-            iconName: "person.badge.shield.checkmark.fill",
-            rarity: .uncommon,
-            category: "Service",
-            likelihoodPercent: 28
-        ),
-        BingoIncident(
-            id: "ticket_invalid_complaint",
-            text: "Diskussion über Ticket-Geltung",
-            iconName: "ticket.fill",
-            rarity: .uncommon,
-            category: "Service",
-            likelihoodPercent: 24
-        ),
-        BingoIncident(
-            id: "wrong_train_boarded",
-            text: "Fahrgast im falschen Zug",
-            iconName: "exclamationmark.questionmark",
-            rarity: .uncommon,
-            category: "Fahrgäste",
-            likelihoodPercent: 20
-        ),
-        BingoIncident(
-            id: "wrong_wagon_reservation",
-            text: "Falscher Tag / Zug reserviert",
-            iconName: "calendar.badge.exclamationmark",
-            rarity: .uncommon,
-            category: "Fahrgäste",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "sitting_on_floor_stairs",
-            text: "Sitzen im Gang / Türbereich",
-            iconName: "person.crop.rectangle.stack.fill",
-            rarity: .uncommon,
-            category: "Betrieb",
-            likelihoodPercent: 26
-        ),
-        BingoIncident(
-            id: "speakerphone_call",
-            text: "Telefonat auf Lautsprecher",
-            iconName: "speaker.wave.3.fill",
-            rarity: .uncommon,
-            category: "Fahrgäste",
-            likelihoodPercent: 26
-        ),
-        BingoIncident(
-            id: "egg_meatball_smell",
-            text: "Ei / Frikadelle ausgepackt",
-            iconName: "takeoutbag.and.cup.and.straw.fill",
-            rarity: .uncommon,
-            category: "Verpflegung",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "jga_party_group",
-            text: "Junggesellenabschied im Zug",
-            iconName: "party.popper",
-            rarity: .uncommon,
-            category: "Fahrgäste",
-            likelihoodPercent: 18
-        ),
-        BingoIncident(
-            id: "football_fans_boarded",
-            text: "Fußballfans im Trikot",
-            iconName: "sportscourt",
-            rarity: .uncommon,
-            category: "Fahrgäste",
-            likelihoodPercent: 25
-        ),
-        BingoIncident(
-            id: "spilled_coffee_curve",
-            text: "Getränk schwappt über",
-            iconName: "drop.triangle.fill",
-            rarity: .uncommon,
-            category: "Komfort",
-            likelihoodPercent: 22
-        ),
-        BingoIncident(
-            id: "forgotten_bag",
-            text: "Herrenloses Gepäckstück",
-            iconName: "bag.badge.questionmark",
-            rarity: .uncommon,
-            category: "Fahrgäste",
-            likelihoodPercent: 18
-        ),
-        BingoIncident(
-            id: "family_area_business",
-            text: "Laptop-Arbeit im Familienabteil",
-            iconName: "briefcase.fill",
-            rarity: .uncommon,
-            category: "Fahrgäste",
-            likelihoodPercent: 26
-        ),
-        BingoIncident(
-            id: "bike_area_overfilled",
-            text: "Radabteil voller Koffer",
-            iconName: "suitcase.cart.fill",
-            rarity: .uncommon,
-            category: "Wagen",
-            likelihoodPercent: 28
-        ),
-        BingoIncident(
-            id: "spotter_at_platform",
-            text: "Trainspotter am Bahnsteig",
-            iconName: "camera.fill",
-            rarity: .uncommon,
-            category: "Sichtung",
-            likelihoodPercent: 24
-        ),
-
-        // =========================================================================
-        // MARK: - 4. SELTEN / KURIOSITÄTEN & LEGENDEN (Rare, 3–10% Wahrscheinlichkeit)
-        // =========================================================================
-
-        BingoIncident(
-            id: "delay_60_min",
-            text: "Über 60 Min. Verspätung",
-            iconName: "eurosign.circle.fill",
-            rarity: .rare,
-            category: "Verspätung",
-            likelihoodPercent: 10,
-            exclusivityGroup: "delay_minutes"
-        ),
-        BingoIncident(
-            id: "free_chocolate",
-            text: "Gratis DB-Schokolade",
-            iconName: "gift.fill",
-            rarity: .rare,
-            category: "Service",
-            likelihoodPercent: 8
-        ),
-        BingoIncident(
-            id: "free_water",
-            text: "Gratis DB-Notfallwasser",
-            iconName: "drop.fill",
-            rarity: .rare,
-            category: "Service",
-            likelihoodPercent: 6
-        ),
-        BingoIncident(
-            id: "on_time_miracle",
-            text: "Ankunft mind. 2 Min. zu früh",
-            iconName: "star.fill",
-            rarity: .rare,
-            category: "Wunder",
-            likelihoodPercent: 9
-        ),
-        BingoIncident(
-            id: "special_rainbow_view",
-            text: "Sonder-ICE gesichtet",
-            iconName: "rainbow",
-            rarity: .rare,
-            category: "Sichtung",
-            likelihoodPercent: 8
-        ),
-        BingoIncident(
-            id: "doctor_call",
-            text: "„Arzt im Zug gesucht“",
-            iconName: "cross.case.fill",
-            rarity: .rare,
-            category: "Vorfälle",
-            likelihoodPercent: 6
-        ),
-        BingoIncident(
-            id: "train_reboot",
-            text: "Zug-Neustart im Stand",
-            iconName: "arrow.clockwise.circle.fill",
-            rarity: .rare,
-            category: "Technik",
-            likelihoodPercent: 7
-        ),
-        BingoIncident(
-            id: "double_booked_seat",
-            text: "Sitzplatz doppelt vergeben",
-            iconName: "tag.fill",
-            rarity: .rare,
-            category: "Technik",
-            likelihoodPercent: 7
-        ),
-        BingoIncident(
-            id: "lost_driver",
-            text: "Ablöse-Lokführer verspätet",
-            iconName: "person.crop.circle.badge.questionmark",
-            rarity: .rare,
-            category: "Personal",
-            likelihoodPercent: 7
-        ),
-        BingoIncident(
-            id: "driver_rhyme_farewell",
-            text: "Durchsage mit Reim / Witz",
-            iconName: "theatermasks.fill",
-            rarity: .rare,
-            category: "Ansage",
-            likelihoodPercent: 8
-        ),
-        BingoIncident(
-            id: "driver_blames_infrago",
-            text: "Personal lästert in Ansage",
-            iconName: "quote.bubble.fill",
-            rarity: .rare,
-            category: "Ansage",
-            likelihoodPercent: 7
-        ),
-        BingoIncident(
-            id: "bundesliga_announcement",
-            text: "Fußball-Ergebnis angesagt",
-            iconName: "sportscourt.fill",
-            rarity: .rare,
-            category: "Ansage",
-            likelihoodPercent: 6
-        ),
-        BingoIncident(
-            id: "first_class_upgrade",
-            text: "1. Klasse freigegeben",
-            iconName: "crown.fill",
-            rarity: .rare,
-            category: "Service",
-            likelihoodPercent: 5
-        ),
-        BingoIncident(
-            id: "stranded_nowhere",
-            text: "Zug endet vorzeitig",
-            iconName: "signpost.right.and.left.fill",
-            rarity: .rare,
-            category: "Betrieb",
-            likelihoodPercent: 6
-        ),
-        BingoIncident(
-            id: "wrong_turn",
-            text: "Spontane Streckenumleitung",
-            iconName: "arrow.uturn.backward",
-            rarity: .rare,
-            category: "Betrieb",
-            likelihoodPercent: 8
-        ),
-        BingoIncident(
-            id: "missed_scheduled_stop",
-            text: "Geplanten Halt durchgefahren",
-            iconName: "forward.frame.fill",
-            rarity: .rare,
-            category: "Betrieb",
-            likelihoodPercent: 4
-        ),
-        BingoIncident(
-            id: "animals_on_track",
-            text: "Tiere im Gleisbereich",
-            iconName: "hare",
-            rarity: .rare,
-            category: "Natur",
-            likelihoodPercent: 4
-        ),
-        BingoIncident(
-            id: "tree_on_track",
-            text: "Ast / Baum im Gleis",
-            iconName: "tree.fill",
-            rarity: .rare,
-            category: "Infrastruktur",
-            likelihoodPercent: 5
-        ),
-        BingoIncident(
-            id: "fire_alarm_smoke",
-            text: "Rauchmelder im WC ausgelöst",
-            iconName: "smoke.fill",
-            rarity: .rare,
-            category: "Vorfälle",
-            likelihoodPercent: 5
-        ),
-        BingoIncident(
-            id: "police_escorts_passenger",
-            text: "Bundespolizei begleitet Gast",
-            iconName: "shield.lefthalf.filled",
-            rarity: .rare,
-            category: "Vorfälle",
-            likelihoodPercent: 5
-        ),
-        BingoIncident(
-            id: "weird_bulky_item",
-            text: "Kurioses Sperrgepäck an Bord",
-            iconName: "shippingbox.and.arrow.backward.fill",
-            rarity: .rare,
-            category: "Fahrgäste",
-            likelihoodPercent: 8
-        ),
-        BingoIncident(
-            id: "beer_crate_party",
-            text: "Partytruppe mit Musikbox",
-            iconName: "party.popper.fill",
-            rarity: .rare,
-            category: "Fahrgäste",
-            likelihoodPercent: 9
-        ),
-        BingoIncident(
-            id: "steam_locomotive_view",
-            text: "Dampflok / Messzug gesehen",
-            iconName: "sparkles",
-            rarity: .rare,
-            category: "Sichtung",
-            likelihoodPercent: 5
-        ),
-        BingoIncident(
-            id: "emergency_braking",
-            text: "Zwangsbremsung auf Strecke",
-            iconName: "exclamationmark.octagon.fill",
-            rarity: .rare,
-            category: "Betrieb",
-            likelihoodPercent: 5
-        ),
-        BingoIncident(
-            id: "applause_on_arrival",
-            text: "Ironischer Applaus am Ziel",
-            iconName: "hands.clap.fill",
-            rarity: .rare,
-            category: "Fahrgäste",
-            likelihoodPercent: 4
-        ),
-        BingoIncident(
-            id: "child_shout_announcement",
-            text: "Kind spricht ins Bordmikro",
-            iconName: "mic.fill",
-            rarity: .rare,
-            category: "Ansage",
-            likelihoodPercent: 3
-        ),
-        BingoIncident(
-            id: "taxi_hotel_voucher",
-            text: "Taxi- oder Hotelgutschein",
-            iconName: "bed.double.fill",
-            rarity: .rare,
-            category: "Service",
-            likelihoodPercent: 4
-        ),
-        BingoIncident(
-            id: "announcement_loop_bug",
-            text: "Anzeige / Ansage in Schleife",
-            iconName: "repeat",
-            rarity: .rare,
-            category: "Technik",
-            likelihoodPercent: 6
-        )
-    ]
+        // Reserve a randomly oriented easy line before filling the remaining squares.
+        let rows = (0..<size).map { row in (0..<size).map { row * size + $0 } }
+        let columns = (0..<size).map { col in (0..<size).map { $0 * size + col } }
+        let diagonals = [(0..<size).map { $0 * (size + 1) }, (1...size).map { $0 * (size - 1) }]
+        let line = (rows + columns + diagonals).randomElement()!
+        let joker = size == 5 ? 12 : -1
+        var slots = Array<BingoIncident?>(repeating: nil, count: size * size)
+        let easy = selected.filter { $0.rarity == .everyday || $0.rarity == .common }.shuffled()
+        for (index, item) in zip(line.filter { $0 != joker }, easy) { slots[index] = item }
+        let placed = Set(slots.compactMap { $0?.id })
+        var remaining = selected.filter { !placed.contains($0.id) }.shuffled().makeIterator()
+        for i in slots.indices where i != joker && slots[i] == nil { slots[i] = remaining.next() }
+        return slots
+    }
 }

@@ -50,7 +50,14 @@ public final class SpottedTrain: Identifiable {
     
     // Berechnete Punkte für diese Sichtung basierend auf der Seltenheit des Zuges
     public var pointsEarned: Int {
-        trainModel?.rarity.points ?? 50
+        guard let trainModel else { return 50 }
+        let earlier = trainModel.spottings.filter {
+            $0.spottedAt < spottedAt || ($0.spottedAt == spottedAt && $0.id.uuidString < id.uuidString)
+        }
+        let base = trainModel.rarity.points * (earlier.isEmpty ? 2 : 1)
+        guard let number = Self.normalizedTz(tzNumber),
+              !earlier.contains(where: { Self.normalizedTz($0.tzNumber) == number }) else { return base }
+        return base + StatsCalculator.uniqueTzBonusPoints
     }
 
     /// Normalisiert eingegebene Triebzugnummern (z. B. "tz 8012" -> "8012"), damit Sammlerboni konsistent gezählt werden.

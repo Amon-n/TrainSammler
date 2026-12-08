@@ -19,6 +19,8 @@ public struct SpottedHistoryView: View {
     @State private var inspectedBingoGame: BingoGame?
     @State private var selectedPhotoSpot: SpottedTrain?
     @State private var editingSpot: SpottedTrain?
+    @State private var afterMapDismiss: (() -> Void)?
+    @State private var deleteError: String?
     @State private var selectedMapSpot: SpottedTrain?
     @State private var searchText: String = ""
 
@@ -75,7 +77,7 @@ public struct SpottedHistoryView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(AppTheme.canvas)
 
                 // Inhalt je nach gewähltem Bereich
                 Group {
@@ -88,13 +90,28 @@ public struct SpottedHistoryView: View {
             }
             .navigationTitle("Logbuch")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if selectedSection == .spottings && !spottings.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            withAnimation(AppTheme.Motion.snappy) {
+                                viewMode = (viewMode == .list) ? .map : .list
+                            }
+                        } label: {
+                            Image(systemName: viewMode == .list ? "map" : "list.bullet")
+                        }
+                        .accessibilityLabel(viewMode == .list ? "Kartenansicht öffnen" : "Listenansicht öffnen")
+                    }
+                }
+            }
             .searchable(
                 text: $searchText,
                 prompt: selectedSection == .spottings
                     ? "Nach Baureihe, Ort, Tz oder Notiz suchen..."
                     : "Nach Reise oder Vorfall suchen..."
             )
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(AppTheme.canvas)
             .sheet(item: $inspectedTrain) { train in
                 TrainDetailView(train: train)
             }
@@ -107,22 +124,24 @@ public struct SpottedHistoryView: View {
             .sheet(item: $editingSpot) { spot in
                 EditSpottingSheet(spot: spot)
             }
-            .sheet(item: $selectedMapSpot) { spot in
+            .operationError($deleteError)
+            .sheet(item: $selectedMapSpot, onDismiss: {
+                afterMapDismiss?()
+                afterMapDismiss = nil
+            }) { spot in
                 MapSpotDetailSheet(
                     spot: spot,
                     onEdit: {
+                        afterMapDismiss = { editingSpot = spot }
                         selectedMapSpot = nil
-                        editingSpot = spot
                     },
                     onOpenCatalog: {
+                        afterMapDismiss = { inspectedTrain = spot.trainModel }
                         selectedMapSpot = nil
-                        if let model = spot.trainModel {
-                            inspectedTrain = model
-                        }
                     },
                     onPreviewPhoto: {
+                        afterMapDismiss = { selectedPhotoSpot = spot }
                         selectedMapSpot = nil
-                        selectedPhotoSpot = spot
                     }
                 )
             }
@@ -142,15 +161,6 @@ public struct SpottedHistoryView: View {
                 ContentUnavailableView.search(text: searchText)
             } else {
                 VStack(spacing: 0) {
-                    Picker("Ansicht", selection: $viewMode) {
-                        ForEach(SpottingViewMode.allCases, id: \.self) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-
                     if viewMode == .list {
                         List {
                             ForEach(filteredSpottings) { spot in
@@ -189,14 +199,12 @@ public struct SpottedHistoryView: View {
                                         }
                                     }
 
-                                    if let cardImage = ShareCardRenderer.renderSpottingCard(spot: spot) {
-                                        ShareLink(
-                                            item: cardImage,
-                                            subject: Text("\(spot.trainModel?.seriesCode ?? "Zug") gespottet!"),
-                                            preview: SharePreview(spot.trainModel?.seriesCode ?? "Zugsichtung", image: Image(uiImage: cardImage.uiImage))
-                                        ) {
-                                            Label("Als Bild-Karte teilen", systemImage: "square.and.arrow.up")
-                                        }
+                                    ShareLink(
+                                        item: LazySpottingShareCard(spot: spot),
+                                        subject: Text("\(spot.trainModel?.seriesCode ?? "Zug") gespottet!"),
+                                        preview: SharePreview(spot.trainModel?.seriesCode ?? "Zugsichtung")
+                                    ) {
+                                        Label("Als Bild-Karte teilen", systemImage: "square.and.arrow.up")
                                     }
 
                                     Divider()
@@ -230,8 +238,8 @@ public struct SpottedHistoryView: View {
                                                 Image(systemName: "tram.fill")
                                                     .font(.caption.weight(.bold))
                                                     .padding(7)
-                                                    .background(spot.trainModel?.rarity.color ?? .accentColor)
-                                                    .foregroundColor(.white)
+                                                    .background(spot.trainModel?.rarity == .common ? AppTheme.brand : (spot.trainModel?.rarity.color ?? AppTheme.brand))
+                                                    .foregroundStyle(.white)
                                                     .clipShape(Circle())
                                                     .overlay(
                                                         Circle()
@@ -240,6 +248,7 @@ public struct SpottedHistoryView: View {
                                                     .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                                             }
                                             .buttonStyle(.plain)
+                                            .accessibilityLabel("\(spot.trainModel?.seriesCode ?? "Zug") an \(spot.stationOrLocationName ?? "Standort")")
                                         }
                                     }
                                 }
@@ -249,6 +258,7 @@ public struct SpottedHistoryView: View {
                                  ? "Keine GPS-Koordinaten vorhanden"
                                  : "\(spotsWithCoords.count) Sichtungen auf Karte")
                                 .font(.caption2.weight(.semibold))
+                                .monospacedDigit()
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(.regularMaterial, in: Capsule())
@@ -319,28 +329,35 @@ public struct SpottedHistoryView: View {
         generator.impactOccurred()
         ImageCompressor.invalidateThumbnail(id: spot.id)
         modelContext.delete(spot)
-        try? modelContext.save()
+        do { try modelContext.save() } catch {
+            modelContext.rollback()
+            deleteError = error.localizedDescription
+        }
     }
 
     private func deleteSpotting(at offsets: IndexSet) {
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.impactOccurred()
-        for index in offsets {
-            let spot = filteredSpottings[index]
+        for spot in offsets.map({ filteredSpottings[$0] }) {
             ImageCompressor.invalidateThumbnail(id: spot.id)
             modelContext.delete(spot)
         }
-        try? modelContext.save()
+        do { try modelContext.save() } catch {
+            modelContext.rollback()
+            deleteError = error.localizedDescription
+        }
     }
 
     private func deleteBingoGames(at offsets: IndexSet) {
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.impactOccurred()
-        for index in offsets {
-            let game = filteredBingoGames[index]
+        for game in offsets.map({ filteredBingoGames[$0] }) {
             modelContext.delete(game)
         }
-        try? modelContext.save()
+        do { try modelContext.save() } catch {
+            modelContext.rollback()
+            deleteError = error.localizedDescription
+        }
     }
 }
 
@@ -369,7 +386,7 @@ public struct SpottingRow: View {
 
                         Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
                             .font(.system(size: 8, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundStyle(.white)
                             .padding(3)
                             .background(Color.black.opacity(0.65))
                             .clipShape(Circle())
@@ -437,6 +454,7 @@ public struct EditSpottingSheet: View {
     @State private var notesInput: String
     @State private var spottedDate: Date
     @State private var photoData: Data?
+    @State private var formError: String?
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var showingCamera = false
     @State private var showCameraUnavailableAlert = false
@@ -514,25 +532,19 @@ public struct EditSpottingSheet: View {
                             Label("Kamera aufnehmen", systemImage: "camera.fill")
                         }
 
+                        let pickerTitle = selectedPhotoItem == nil ? "Foto aus Mediathek wählen" : "Foto lädt …"
                         PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                            Label("Foto aus Mediathek wählen", systemImage: "photo.on.rectangle")
-                        }
-                        .onChange(of: selectedPhotoItem) { _, newItem in
-                            Task {
-                                if let data = try? await newItem?.loadTransferable(type: Data.self) {
-                                    let compressed = ImageCompressor.compress(imageData: data) ?? data
-                                    await MainActor.run {
-                                        photoData = compressed
-                                    }
-                                }
-                            }
+                            Label(pickerTitle, systemImage: "photo.on.rectangle")
                         }
                     }
                 }
             }
+            .loadSpotPhoto(selection: $selectedPhotoItem, data: $photoData, error: $formError)
+            .operationError($formError)
             .scrollDismissesKeyboard(.interactively)
             .fullScreenCover(isPresented: $showingCamera) {
                 CameraPickerView { compressedData in
+                    selectedPhotoItem = nil
                     photoData = compressedData
                 }
                 .ignoresSafeArea()
@@ -552,6 +564,7 @@ public struct EditSpottingSheet: View {
                     Button("Speichern") {
                         saveChanges()
                     }
+                    .disabled(selectedPhotoItem != nil && photoData == nil)
                     .fontWeight(.semibold)
                 }
             }
@@ -571,7 +584,11 @@ public struct EditSpottingSheet: View {
         spot.photoData = photoData
 
         ImageCompressor.invalidateThumbnail(id: spot.id)
-        try? modelContext.save()
+        do { try modelContext.save() } catch {
+            modelContext.rollback()
+            formError = error.localizedDescription
+            return
+        }
 
         let generator = UINotificationFeedbackGenerator()
         generator.notificationOccurred(.success)
@@ -625,9 +642,14 @@ private struct MapSpotDetailSheet: View {
                         }
 
                         if let tz = spot.tzNumber, !tz.isEmpty {
-                            Text("Tz \(tz)")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
+                            HStack(spacing: 8) {
+                                Text("Tz \(tz)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(AppTheme.brand)
+                                XPBadgePill(xp: spot.pointsEarned)
+                            }
+                        } else {
+                            XPBadgePill(xp: spot.pointsEarned)
                         }
                     }
                 }
@@ -655,7 +677,7 @@ private struct MapSpotDetailSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
                     }
                     .buttonStyle(.plain)
 
@@ -666,14 +688,14 @@ private struct MapSpotDetailSheet: View {
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 11)
-                                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(AppTheme.brand, in: RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-            .padding(16)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .padding(AppTheme.Spacing.md)
+            .background(AppTheme.canvas)
             .navigationTitle("Sichtung auf Karte")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

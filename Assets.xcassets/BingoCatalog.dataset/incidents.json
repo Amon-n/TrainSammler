@@ -1,0 +1,2056 @@
+[
+  {
+    "id": "abschnitt-gesucht",
+    "text": "Abschnitt gesucht",
+    "rule": "Jemand schaut nach dem Abschnittsbuchstaben und läuft daraufhin weiter.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "erst-aussteigen-lassen",
+    "text": "Erst aussteigen lassen",
+    "rule": "Vor der offenen Tür bildet sich eine Gasse für Aussteigende.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "rollkoffer-im-laufschritt",
+    "text": "Rollkoffer im Laufschritt",
+    "rule": "Jemand rennt mit rollendem Koffer zum Fernzug.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "am-turknopf-zu-fruh",
+    "text": "Am Türknopf zu früh",
+    "rule": "Jemand drückt vor der Freigabe und muss noch einmal drücken.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "blick-auf-die-wagennummer",
+    "text": "Blick auf die Wagennummer",
+    "rule": "Jemand prüft direkt an der Tür die Wagennummer und geht zur nächsten.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "die-abschiedswelle",
+    "text": "Abschied durchs Fenster",
+    "rule": "Eine Person im Zug winkt jemandem draußen durch die Scheibe zu.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "zwei-koffer-eine-tur",
+    "text": "Zwei Koffer, eine Tür",
+    "rule": "Eine Person hebt zwei Rollkoffer nacheinander über die Einstiegsschwelle.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "fahrrad-am-haken",
+    "text": "Fahrrad am Einstieg",
+    "rule": "Jemand schiebt ein Fahrrad am Bahnsteig bis zur Tür mit dem Fahrradsymbol.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "gleiche-tur-andere-schlange",
+    "text": "Gleiche Tür, andere Schlange",
+    "rule": "Jemand verlässt eine Einstiegsschlange und stellt sich an einer anderen Tür an.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "gleis-auf-dem-handy",
+    "text": "Gleis auf dem Handy",
+    "rule": "Jemand zeigt einer anderen Person am Bahnsteig die Gleisangabe auf dem Handy.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "everyday",
+    "iconName": "tram"
+  },
+  {
+    "id": "der-bahnsteig-tauscht-die-seiten",
+    "text": "Der Bahnsteig tauscht die Seiten",
+    "rule": "Nach der Ansage zur umgekehrten Reihung ziehen Reisende mit Koffern in beide Richtungen.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "gleiswechsel-im-letzten-moment",
+    "text": "Gleiswechsel im letzten Moment",
+    "rule": "Das Gleis wechselt, während Reisende bereits am angekündigten Gleis warten.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram",
+    "exclusivityGroup": "Gleiswechsel"
+  },
+  {
+    "id": "rolltreppe-steht",
+    "text": "Rolltreppe steht",
+    "rule": "Reisende laufen über die stillstehende Rolltreppe zum Gleis.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "abschied-auf-der-schwelle",
+    "text": "Abschied auf der Schwelle",
+    "rule": "Jemand verabschiedet sich noch in der offenen Zugtür mit einer Umarmung.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "hund-zogert-beim-einstieg",
+    "text": "Hund zögert beim Einstieg",
+    "rule": "Ein Hund bleibt vor der Schwelle stehen und muss zum Einstieg ermuntert werden.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "kinderwagen-zu-zweit",
+    "text": "Kinderwagen zu zweit",
+    "rule": "Zwei Menschen heben gemeinsam einen Kinderwagen in den Zug.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "ein-wagen-weiter-bitte",
+    "text": "Ein Wagen weiter bitte",
+    "rule": "Personal schickt Wartende ausdrücklich zu einer anderen Einstiegstür.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "foto-mit-der-zugnase",
+    "text": "Selfie mit der Zugnase",
+    "rule": "Jemand posiert am Bahnsteig neben der Spitze eines ICE.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "kaffee-auf-den-letzten-metern",
+    "text": "Kaffee auf den letzten Metern",
+    "rule": "Jemand steigt mit einem offenen Heißgetränk ein, während das Abfahrtssignal ertönt.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "eine-tur-fur-zwei-zuge",
+    "text": "Zwei Züge an einem Gleis",
+    "rule": "Am selben Gleis zeigt der Anzeiger zwei Züge in unterschiedlichen Abschnitten an.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram"
+  },
+  {
+    "id": "zuruck-aufs-erste-gleis",
+    "text": "Zurück aufs erste Gleis",
+    "rule": "Ein angekündigter Gleiswechsel wird wieder rückgängig gemacht.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "uncommon",
+    "iconName": "tram",
+    "exclusivityGroup": "Gleiswechsel"
+  },
+  {
+    "id": "roter-teppich-fur-rollstuhle",
+    "text": "Rampe am Einstieg",
+    "rule": "Das Personal legt eine mobile Einstiegsrampe an.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "uncommon",
+    "iconName": "tram"
+  },
+  {
+    "id": "durchsage-fur-nachzugler",
+    "text": "Durchsage für Nachzügler",
+    "rule": "Vom Bahnsteiglautsprecher werden einzelne laufende Reisende direkt angesprochen.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "uncommon",
+    "iconName": "tram"
+  },
+  {
+    "id": "durch-den-nachbarwagen",
+    "text": "Durch den Nachbarwagen",
+    "rule": "Eine als defekt gekennzeichnete Außentür zwingt Wartende zum nächsten Wagen.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "uncommon",
+    "iconName": "tram"
+  },
+  {
+    "id": "warten-auf-den-zweiten-teil",
+    "text": "Warten auf den zweiten Teil",
+    "rule": "Ein Zugteil steht zur Abfahrt bereit und der andere fährt erst noch ins Gleis ein.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "uncommon",
+    "iconName": "tram"
+  },
+  {
+    "id": "bahnsteig-ohne-abschnitt",
+    "text": "Bahnsteig ohne Abschnitt",
+    "rule": "Eine Ansage weist ausdrücklich darauf hin, dass ein Wagen außerhalb der markierten Abschnitte hält.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "uncommon",
+    "iconName": "tram"
+  },
+  {
+    "id": "fensterplatz-mit-wandblick",
+    "text": "Fensterplatz mit Wandblick",
+    "rule": "Ein Fensterplatz liegt genau zwischen zwei Fenstern.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2",
+    "exclusivityGroup": "Fensterplatz"
+  },
+  {
+    "id": "ist-hier-noch-frei",
+    "text": "Ist hier noch frei?",
+    "rule": "Jemand fragt ausdrücklich, ob ein unbesetzter Platz frei ist.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "tasche-hat-fensterplatz",
+    "text": "Tasche hat Fensterplatz",
+    "rule": "Auf einem Fensterplatz steht eine Tasche, während jemand daneben sitzt.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "nummern-uber-kopf",
+    "text": "Nummern über Kopf",
+    "rule": "Jemand beugt sich unter die Gepäckablage, um die Platznummer zu lesen.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "platztausch-angeboten",
+    "text": "Platztausch angeboten",
+    "rule": "Jemand bietet von sich aus an, mit einer anderen Person den Sitz zu tauschen.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2",
+    "exclusivityGroup": "Platztausch"
+  },
+  {
+    "id": "tisch-wird-buro",
+    "text": "Tisch wird Büro",
+    "rule": "Auf einem Klapptisch stehen gleichzeitig Laptop und Arbeitsunterlagen.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "abfahrt-ruckwarts",
+    "text": "Rückwärts aus dem Bahnhof",
+    "rule": "Dein Sitz zeigt bei der Abfahrt entgegen der Fahrtrichtung.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "mantel-am-sitzhaken",
+    "text": "Mantel am Sitzhaken",
+    "rule": "Ein Mantel hängt am Kleiderhaken neben dem Sitz.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "mittelarmlehne-hoch",
+    "text": "Mittelarmlehne hoch",
+    "rule": "Zwei Sitzplätze werden durch Hochklappen der gemeinsamen Armlehne verbunden.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "vorhang-halb-zu",
+    "text": "Vorhang halb zu",
+    "rule": "Jemand zieht den Sonnenschutz nur über einen Teil des Fensters.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "everyday",
+    "iconName": "person.2"
+  },
+  {
+    "id": "richtiger-platz-falscher-wagen",
+    "text": "Richtiger Platz, falscher Wagen",
+    "rule": "Bei einem Platzkonflikt stimmen die Sitznummern überein, aber die Wagennummern unterscheiden sich.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2",
+    "exclusivityGroup": "Sitzkonflikt"
+  },
+  {
+    "id": "ab-hier-reserviert",
+    "text": "Ab hier reserviert",
+    "rule": "Beim angezeigten Beginn einer Reservierung wird der besetzte Platz geräumt.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2"
+  },
+  {
+    "id": "reservierung-beginnt-spater",
+    "text": "Reservierung beginnt später",
+    "rule": "Der Abfahrtsort auf der Reservierungsanzeige liegt noch vor dem Zug.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2"
+  },
+  {
+    "id": "bitte-am-gang",
+    "text": "Bitte am Gang",
+    "rule": "Jemand bittet ausdrücklich um einen Gangplatz.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2",
+    "exclusivityGroup": "Platztausch"
+  },
+  {
+    "id": "vierer-fur-die-familie",
+    "text": "Vierer für die Familie",
+    "rule": "Reisende tauschen Plätze, damit eine Familie zusammen am Tisch sitzen kann.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2",
+    "exclusivityGroup": "Platztausch"
+  },
+  {
+    "id": "beide-wollen-ans-fenster",
+    "text": "Beide wollen ans Fenster",
+    "rule": "Zwei zusammen Reisende verhandeln hörbar über den Fensterplatz.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2",
+    "exclusivityGroup": "Fensterplatz"
+  },
+  {
+    "id": "jacke-als-platzhalter",
+    "text": "Jacke als Platzhalter",
+    "rule": "Jemand legt eine Jacke auf einen freien Sitz und holt eine mitreisende Person dazu.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2"
+  },
+  {
+    "id": "auf-dem-klappsitz",
+    "text": "Auf dem Klappsitz",
+    "rule": "Ein aus der Wand geklappter Sitz wird tatsächlich benutzt.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2"
+  },
+  {
+    "id": "freigabe-auf-verdacht",
+    "text": "Freigabe auf Verdacht",
+    "rule": "Über einem Platz steht ausdrücklich „ggf. freigeben“.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2"
+  },
+  {
+    "id": "suche-nach-der-steckdose",
+    "text": "Suche nach der Steckdose",
+    "rule": "Eine sitzende Person tastet sichtbar unter oder zwischen den Sitzen nach Strom.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2",
+    "exclusivityGroup": "Steckdose"
+  },
+  {
+    "id": "reservierung-im-fehlenden-wagen",
+    "text": "Reservierung im fehlenden Wagen",
+    "rule": "Das Personal bestätigt, dass der Wagen einer vorgezeigten Reservierung heute fehlt.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "uncommon",
+    "iconName": "person.2"
+  },
+  {
+    "id": "reserviert-fur-gestern",
+    "text": "Reserviert für gestern",
+    "rule": "Bei der Platzsuche fällt auf, dass das Datum auf der Reservierung vorbei ist.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "uncommon",
+    "iconName": "person.2",
+    "exclusivityGroup": "Sitzkonflikt"
+  },
+  {
+    "id": "ein-platz-zwei-tickets",
+    "text": "Ein Platz, zwei Tickets",
+    "rule": "Zwei gültige Reservierungen zeigen denselben Zug, Tag, Abschnitt, Wagen und Platz.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "uncommon",
+    "iconName": "person.2",
+    "exclusivityGroup": "Sitzkonflikt"
+  },
+  {
+    "id": "sitz-auer-betrieb",
+    "text": "Sitz außer Betrieb",
+    "rule": "Ein Sitzplatz ist durch einen Zettel oder eine Abdeckung als defekt gesperrt.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "uncommon",
+    "iconName": "person.2"
+  },
+  {
+    "id": "bitte-wieder-aufrecht",
+    "text": "Bitte wieder aufrecht",
+    "rule": "Eine Person bittet jemanden vor sich, die Rückenlehne zurückzustellen.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "uncommon",
+    "iconName": "person.2"
+  },
+  {
+    "id": "vom-fenster-zum-gang-gerutscht",
+    "text": "Vom Fenster zum Gang gerutscht",
+    "rule": "Nach dem Aussteigen des Sitznachbarn zieht jemand freiwillig vom Fenster auf den Gangplatz.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "uncommon",
+    "iconName": "person.2"
+  },
+  {
+    "id": "koffer-quer-im-gang",
+    "text": "Koffer quer im Gang",
+    "rule": "Ein Rollkoffer versperrt den Gang, bis jemand ihn zur Seite dreht.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase",
+    "exclusivityGroup": "Koffer im Weg"
+  },
+  {
+    "id": "hilfe-beim-hochheben",
+    "text": "Hilfe beim Hochheben",
+    "rule": "Ein Fahrgast hilft einem anderen, Gepäck in die Ablage zu heben.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase",
+    "exclusivityGroup": "Ladehilfe"
+  },
+  {
+    "id": "backertute-raschelt",
+    "text": "Bäckertüte raschelt",
+    "rule": "Jemand holt ein Gebäckstück aus einer Papiertüte.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "nackenkissen-im-einsatz",
+    "text": "Nackenkissen im Einsatz",
+    "rule": "Ein Reisender trägt beim Sitzen ein Nackenkissen.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "buch-mit-fahrschein",
+    "text": "Lesezeichen auf Reisen",
+    "rule": "Ein Fahrgast nimmt beim Öffnen seines Buchs ein Lesezeichen heraus.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "kopfhorer-zu-zweit",
+    "text": "Kopfhörer zu zweit",
+    "rule": "Zwei Reisende teilen sich ein Paar Ohrhörer.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "spielkarten-am-vierer",
+    "text": "Spielkarten am Vierer",
+    "rule": "Auf einem Vierertisch werden Spielkarten ausgeteilt.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "koffer-unterm-sitz",
+    "text": "Koffer unterm Sitz",
+    "rule": "Ein kleines Gepäckstück wird vollständig unter einen Sitz geschoben.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "ticket-erst-mal-suchen",
+    "text": "Ticket erst mal suchen",
+    "rule": "Bei der Kontrolle durchsucht jemand mehrere Taschen nach dem Fahrschein.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "haustier-auf-reisen",
+    "text": "Haustier auf Reisen",
+    "rule": "Ein Tier schaut aus einer Transporttasche oder Box.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "everyday",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "video-ohne-kopfhorer",
+    "text": "Video ohne Kopfhörer",
+    "rule": "Der Ton eines abgespielten Videos ist mehrere Sitze entfernt zu hören.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "tagung-im-zug",
+    "text": "Tagung im Zug",
+    "rule": "Ein Fahrgast nimmt hörbar an einer Videokonferenz teil.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "tupperdose-geht-auf",
+    "text": "Tupperdose geht auf",
+    "rule": "Ein mitgebrachtes Essen wird aus einer wiederverwendbaren Dose gegessen.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "schuhe-machen-pause",
+    "text": "Schuhe machen Pause",
+    "rule": "Jemand stellt seine ausgezogenen Schuhe als Paar unter den Sitz.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "gruppe-im-trikot",
+    "text": "Gruppe im Trikot",
+    "rule": "Mindestens drei Mitreisende tragen Trikots derselben Mannschaft.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase",
+    "exclusivityGroup": "Fußball"
+  },
+  {
+    "id": "rollkoffer-rollt-allein",
+    "text": "Rollkoffer rollt allein",
+    "rule": "Ein abgestellter Koffer setzt sich durch die Zugbewegung selbst in Bewegung.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "gitarrenkoffer-an-bord",
+    "text": "Gitarrenkoffer an Bord",
+    "rule": "Jemand trägt einen erkennbaren Instrumentenkoffer in Gitarrenform durch den Wagen.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "kabelsalat-entwirrt",
+    "text": "Kabelsalat entwirrt",
+    "rule": "Jemand entknotet zwei ineinander verschlungene Kabel.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "koffer-passt-erst-gedreht",
+    "text": "Koffer passt erst gedreht",
+    "rule": "Ein Gepäckstück passt erst nach einer Vierteldrehung in die Ablage.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase",
+    "exclusivityGroup": "Ladehilfe"
+  },
+  {
+    "id": "picknick-fur-den-ganzen-tisch",
+    "text": "Picknick für den ganzen Tisch",
+    "rule": "Mindestens drei Personen teilen mitgebrachte Speisen vom selben Tisch.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "handy-unter-dem-sitz",
+    "text": "Handy unter dem Sitz",
+    "rule": "Ein heruntergefallenes Telefon wird unter einem Sitz hervorgeholt.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "uncommon",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "riesiger-blumenstrau",
+    "text": "Riesiger Blumenstrauß",
+    "rule": "Ein Blumenstrauß braucht während der Fahrt einen eigenen Stellplatz.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "uncommon",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "abteil-wird-spielbrett",
+    "text": "Abteil wird Spielbrett",
+    "rule": "Eine Reisegruppe baut ein Brettspiel mit Spielfiguren auf.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "uncommon",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "geburtstagslied-im-wagen",
+    "text": "Geburtstagslied im Wagen",
+    "rule": "Mehrere Fahrgäste singen gemeinsam für ein Geburtstagskind.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "uncommon",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "koffer-sehen-gleich-aus",
+    "text": "Koffer sehen gleich aus",
+    "rule": "Zwei Reisende vergleichen Gepäckanhänger, um gleich aussehende Koffer zu unterscheiden.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "uncommon",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "fahrradplatz-voller-koffer",
+    "text": "Fahrradplatz voller Koffer",
+    "rule": "Gepäck muss weggeräumt werden, damit ein Fahrrad an seinen Stellplatz passt.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "uncommon",
+    "iconName": "suitcase",
+    "exclusivityGroup": "Koffer im Weg"
+  },
+  {
+    "id": "nachster-halt-zweisprachig",
+    "text": "Nächster Halt zweisprachig",
+    "rule": "Derselbe Halt wird unmittelbar nacheinander auf Deutsch und Englisch angesagt.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "ausstieg-links",
+    "text": "Ausstieg links",
+    "rule": "Vor dem Halt wird ausdrücklich die linke Ausstiegsseite angesagt.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "willkommen-an-bord",
+    "text": "Willkommen an Bord",
+    "rule": "Eine persönliche Durchsage begrüßt nach der Abfahrt die neu Zugestiegenen.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "endstation-auf-der-anzeige",
+    "text": "Endstation auf der Anzeige",
+    "rule": "Der Zielbahnhof erscheint auf einem Bildschirm im Wagen.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "wagen-lauft-als-laufschrift",
+    "text": "Ziel in Laufschrift",
+    "rule": "Ein Text läuft auf der Außenanzeige über die sichtbare Breite hinaus.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "ruhebereich-am-fenster",
+    "text": "Ruhebereich am Fenster",
+    "rule": "Ein durchgestrichenes Telefon am Fenster kennzeichnet den Ruhebereich.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "anschluss-mit-gleisnummer",
+    "text": "Anschluss mit Gleisnummer",
+    "rule": "Im Wagen wird ein Anschluss mitsamt Abfahrtsgleis vorgelesen.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "uhr-springt-auf-abfahrt",
+    "text": "Uhr springt auf Abfahrt",
+    "rule": "Du siehst die Bahnhofsuhr auf die Minute der planmäßigen Abfahrt wechseln.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "zugnummer-im-display",
+    "text": "Zugnummer im Display",
+    "rule": "Die eigene Zugnummer ist auf einem Innenbildschirm zu lesen.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "bistro-wird-angekundigt",
+    "text": "Bistro wird angekündigt",
+    "rule": "In einer Durchsage lädt das Team ausdrücklich ins Bordrestaurant ein.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "everyday",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "ansage-mitten-im-satz-weg",
+    "text": "Ansage mitten im Satz weg",
+    "rule": "Eine Durchsage verstummt hörbar vor dem Ende eines Satzes.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "durchsage-frisch-angesetzt",
+    "text": "Durchsage frisch angesetzt",
+    "rule": "Die sprechende Person setzt nach einem Versprecher noch einmal von vorne an.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2",
+    "exclusivityGroup": "Durchsage korrigiert"
+  },
+  {
+    "id": "app-und-anzeige-uneins",
+    "text": "App und Anzeige uneins",
+    "rule": "Für denselben Zug stehen gleichzeitig verschiedene Gleise in App und Abfahrtstafel.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "bitte-turen-freigeben",
+    "text": "Bitte Türen freigeben",
+    "rule": "Das Personal fordert per Lautsprecher dazu auf, aus dem Türbereich zu treten.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "aus-vorheriger-fahrt",
+    "text": "Aus vorheriger Fahrt",
+    "rule": "Die Verspätung wird ausdrücklich mit der vorigen Fahrt des Zuges erklärt.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "anschlusse-folgen-spater",
+    "text": "Anschlüsse folgen später",
+    "rule": "Das Team kündigt an, Anschlussinformationen erst vor dem nächsten Halt zu geben.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "ausstiegsseite-korrigiert",
+    "text": "Ausstiegsseite korrigiert",
+    "rule": "Eine zweite Ansage korrigiert die zuvor genannte Türseite.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2",
+    "exclusivityGroup": "Durchsage korrigiert"
+  },
+  {
+    "id": "geschwindigkeit-eingeblendet",
+    "text": "Geschwindigkeit eingeblendet",
+    "rule": "Eine Anzeige im Wagen nennt die aktuelle Geschwindigkeit in km/h.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "wettergru-vom-team",
+    "text": "Wettergruß vom Team",
+    "rule": "Das Personal nennt im Gruß das Wetter am nächsten Halt.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "leise-bitte-im-ruhebereich",
+    "text": "Leise bitte im Ruhebereich",
+    "rule": "Das Team bittet per Lautsprecher ausdrücklich um Ruhe im Ruhebereich.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "anzeige-startet-neu",
+    "text": "Anzeige startet neu",
+    "rule": "Ein Fahrgastbildschirm zeigt beim Neustart ein Startlogo.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "uncommon",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "ziel-in-drei-sprachen",
+    "text": "Ziel in drei Sprachen",
+    "rule": "Derselbe Zielbahnhof wird in drei verschiedenen Sprachen angesagt.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "uncommon",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "gedicht-durchs-mikro",
+    "text": "Gedicht durchs Mikro",
+    "rule": "Eine Durchsage enthält mindestens zwei hörbar gereimte Zeilen.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "uncommon",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "ansage-aus-dem-anderen-zugteil",
+    "text": "Ansage aus dem anderen Zugteil",
+    "rule": "Das Team adressiert ausdrücklich nur Reisende im anderen Zugteil.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "uncommon",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "endstation-falsch-angezeigt",
+    "text": "Endstation falsch angezeigt",
+    "rule": "Das Personal korrigiert ausdrücklich den auf den Innenanzeigen stehenden Zielbahnhof.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "uncommon",
+    "iconName": "speaker.wave.2",
+    "exclusivityGroup": "Durchsage korrigiert"
+  },
+  {
+    "id": "standchen-vom-team",
+    "text": "Ständchen vom Team",
+    "rule": "Ein Mitglied des Zugteams singt hörbar über die Lautsprecher.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "uncommon",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "kaffee-mit-deckel",
+    "text": "Kaffee mit Deckel",
+    "rule": "Jemand trägt einen heißen Kaffee mit aufgesetztem Deckel durchs Abteil.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer",
+    "exclusivityGroup": "Kaffee"
+  },
+  {
+    "id": "speisekarte-studiert",
+    "text": "Speisekarte studiert",
+    "rule": "Eine Person blättert in einer gedruckten Bordkarte.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "tassen-klirren",
+    "text": "Tassen klirren",
+    "rule": "Aus dem Bistro ist das Aneinanderstoßen von Geschirr zu hören.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "tablett-auf-reisen",
+    "text": "Tablett auf Reisen",
+    "rule": "Ein Mitglied des Teams trägt ein Tablett durch die Verbindungstür.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer",
+    "exclusivityGroup": "Service am Sitz"
+  },
+  {
+    "id": "zucker-aus-dem-tutchen",
+    "text": "Zucker aus dem Tütchen",
+    "rule": "Jemand reißt ein einzelnes Zuckerpäckchen fürs Getränk auf.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "bistroplatz-am-fenster",
+    "text": "Bistroplatz am Fenster",
+    "rule": "Ein Gast sitzt im Bistro mit einem Getränk direkt am Fenster.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "zwei-becher-in-einer-hand",
+    "text": "Zwei Becher in einer Hand",
+    "rule": "Jemand balanciert zwei gefüllte Getränkebecher in derselben Hand.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "frage-nach-dem-bistro",
+    "text": "Frage nach dem Bistro",
+    "rule": "Du hörst jemanden nach dem Weg zum Bordrestaurant fragen.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "flasche-furs-weiterfahren",
+    "text": "Flasche fürs Weiterfahren",
+    "rule": "Jemand kauft im Bistro eine verschlossene Flasche und nimmt sie mit.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "milch-zum-kaffee",
+    "text": "Milch zum Kaffee",
+    "rule": "Zu einem frisch eingeschenkten Kaffee wird Milch nachgegossen.",
+    "category": "Bistro und Bordservice",
+    "rarity": "everyday",
+    "iconName": "cup.and.saucer",
+    "exclusivityGroup": "Kaffee"
+  },
+  {
+    "id": "schlange-bis-in-den-gang",
+    "text": "Schlange bis in den Gang",
+    "rule": "Die Warteschlange des Bistros reicht durch dessen Eingang.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "heute-nur-bar",
+    "text": "Heute nur bar",
+    "rule": "Ein Schild oder die Bedienung nennt Bargeld als einzige Zahlungsmöglichkeit.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "lieblingsgericht-ausverkauft",
+    "text": "Lieblingsgericht ausverkauft",
+    "rule": "Ein tatsächlich bestelltes Gericht ist laut Bedienung ausverkauft.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer",
+    "exclusivityGroup": "Geschlossene Küche"
+  },
+  {
+    "id": "service-direkt-am-platz",
+    "text": "Service direkt am Platz",
+    "rule": "Das Team übergibt eine Bestellung direkt an einen Sitzplatz außerhalb des Bistros.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer",
+    "exclusivityGroup": "Service am Sitz"
+  },
+  {
+    "id": "mit-eigener-tasse",
+    "text": "Mit eigener Tasse",
+    "rule": "Ein Heißgetränk wird in einen mitgebrachten Becher gefüllt.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer",
+    "exclusivityGroup": "Kaffee"
+  },
+  {
+    "id": "getrank-schwappt-uber",
+    "text": "Getränk schwappt über",
+    "rule": "Bei einer Zugbewegung läuft ein Getränk über den Rand.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "besteck-nachgeholt",
+    "text": "Besteck nachgeholt",
+    "rule": "Ein Gast kehrt für fehlendes Besteck zur Theke zurück.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "bistro-auf-der-falschen-seite",
+    "text": "Bistro auf der falschen Seite",
+    "rule": "Jemand kehrt nach dem Blick aufs Bistro-Wegweisschild die Laufrichtung um.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "zwei-gabeln-ein-kuchen",
+    "text": "Zwei Gabeln, ein Kuchen",
+    "rule": "Zwei Reisende teilen ein Stück Kuchen mit zwei Gabeln.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "trinkgeld-im-zug",
+    "text": "Trinkgeld im Zug",
+    "rule": "Ein Gast gibt bei der Bezahlung ausdrücklich Trinkgeld.",
+    "category": "Bistro und Bordservice",
+    "rarity": "common",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "kaffeemaschine-streikt",
+    "text": "Kaffeemaschine streikt",
+    "rule": "Personal oder Aushang meldet die Kaffeemaschine als defekt.",
+    "category": "Bistro und Bordservice",
+    "rarity": "uncommon",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "kuche-bleibt-kalt",
+    "text": "Küche bleibt kalt",
+    "rule": "Das Team kündigt ausdrücklich an, nur kalte Speisen anbieten zu können.",
+    "category": "Bistro und Bordservice",
+    "rarity": "uncommon",
+    "iconName": "cup.and.saucer",
+    "exclusivityGroup": "Geschlossene Küche"
+  },
+  {
+    "id": "bistro-macht-wieder-auf",
+    "text": "Bistro macht wieder auf",
+    "rule": "Während der Fahrt wird die Wiedereröffnung des zuvor geschlossenen Bistros angesagt.",
+    "category": "Bistro und Bordservice",
+    "rarity": "uncommon",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "kasse-braucht-neustart",
+    "text": "Kasse braucht Neustart",
+    "rule": "Der Verkauf pausiert, weil die Kasse neu gestartet wird.",
+    "category": "Bistro und Bordservice",
+    "rarity": "uncommon",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "letzte-runde-im-bistro",
+    "text": "Letzte Runde im Bistro",
+    "rule": "Per Ansage werden ausdrücklich letzte Bestellungen angenommen.",
+    "category": "Bistro und Bordservice",
+    "rarity": "uncommon",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "wasser-aufs-haus",
+    "text": "Wasser aufs Haus",
+    "rule": "Wegen einer Störung wird kostenlos Trinkwasser im Zug verteilt.",
+    "category": "Bistro und Bordservice",
+    "rarity": "uncommon",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "abfahrt-auf-die-minute",
+    "text": "Abfahrt auf die Minute",
+    "rule": "Der Zug setzt sich in der im Fahrplan angegebenen Minute in Bewegung.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "zwei-minuten-aufenthalt",
+    "text": "Zwei Minuten Aufenthalt",
+    "rule": "Zwischen planmäßiger Ankunft und Abfahrt eines Halts liegen genau zwei Minuten.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "fahrt-uber-die-landesgrenze",
+    "text": "Landesgrenze überquert",
+    "rule": "Die Fahrt führt zwischen zwei Halten über eine Bundeslandgrenze.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "unter-zehn-minuten-zum-umstieg",
+    "text": "Unter zehn Minuten zum Umstieg",
+    "rule": "Die angezeigte verbleibende Zeit bis zum eigenen Anschluss fällt unter zehn Minuten.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "ankunftszeit-wandert",
+    "text": "Ankunftszeit wandert",
+    "rule": "Die Prognose für deinen Ausstieg ändert sich während der Fahrt.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "halt-auf-freier-strecke",
+    "text": "Halt auf freier Strecke",
+    "rule": "Der Zug kommt außerhalb eines Bahnhofs zum vollständigen Stillstand.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock",
+    "exclusivityGroup": "Warten am Gleis"
+  },
+  {
+    "id": "langsam-in-den-bahnhof",
+    "text": "Überholt bei der Einfahrt",
+    "rule": "Ein anderer Zug überholt euch bei der Einfahrt auf einem parallelen Gleis.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock",
+    "exclusivityGroup": "Parallelfahrt"
+  },
+  {
+    "id": "gleicher-bahnsteig-zum-anschluss",
+    "text": "Gleicher Bahnsteig zum Anschluss",
+    "rule": "Dein Anschluss fährt gegenüber am selben Bahnsteig ab.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "weiter-als-der-fahrplan",
+    "text": "Zwei Hauptbahnhöfe am Stück",
+    "rule": "Die Reiseübersicht nennt zwei Hauptbahnhöfe als direkt aufeinanderfolgende Halte.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "alle-steigen-aus",
+    "text": "Alle steigen aus",
+    "rule": "Am Endbahnhof fordert das Team alle Reisenden zum Aussteigen auf.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "everyday",
+    "iconName": "clock"
+  },
+  {
+    "id": "funf-minuten-aufgeholt",
+    "text": "Fünf Minuten aufgeholt",
+    "rule": "Die Verspätung am nächsten Halt ist mindestens fünf Minuten kleiner als am letzten.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock",
+    "exclusivityGroup": "Verfrühte Ankunft"
+  },
+  {
+    "id": "anschluss-dank-anschlussverspatung",
+    "text": "Anschluss dank Anschlussverspätung",
+    "rule": "Du erreichst einen Anschluss nach dessen Planabfahrt, weil auch er verspätet ist.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock"
+  },
+  {
+    "id": "einfahrgleis-besetzt",
+    "text": "Einfahrgleis besetzt",
+    "rule": "Eine Ansage erklärt die Wartezeit mit einem noch belegten Bahnsteiggleis.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock",
+    "exclusivityGroup": "Warten am Gleis"
+  },
+  {
+    "id": "wir-warten-auf-umsteiger",
+    "text": "Wir warten auf Umsteiger",
+    "rule": "Das Team erklärt, dass die Abfahrt für Reisende aus einem anderen Zug zurückgehalten wird.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock"
+  },
+  {
+    "id": "zugbindung-aufgehoben",
+    "text": "Zugbindung aufgehoben",
+    "rule": "In deiner Reiseauskunft wird die Zugbindung für die gebuchte Verbindung aufgehoben.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock"
+  },
+  {
+    "id": "richtungswechsel-im-kopfbahnhof",
+    "text": "Richtungswechsel im Kopfbahnhof",
+    "rule": "Nach einem planmäßigen Halt fährt dein Zug in die entgegengesetzte Richtung weiter.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock"
+  },
+  {
+    "id": "fahrplan-mit-baustelle",
+    "text": "Fahrplan mit Baustelle",
+    "rule": "Die Verbindung nennt ausdrücklich einen baubedingt geänderten Fahrplan.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock"
+  },
+  {
+    "id": "ankunft-vor-plan",
+    "text": "Ankunft vor Plan",
+    "rule": "Die Türen öffnen am Ziel vor der planmäßigen Ankunftsminute.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock",
+    "exclusivityGroup": "Verfrühte Ankunft"
+  },
+  {
+    "id": "halt-auf-wunsch-des-personals",
+    "text": "Extra Halt fürs Personal",
+    "rule": "Das Team kündigt einen zusätzlichen Halt für einen Personalwechsel an.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock",
+    "exclusivityGroup": "Personalwechsel"
+  },
+  {
+    "id": "warten-auf-den-gegenzug",
+    "text": "Warten auf den Gegenzug",
+    "rule": "Das Team nennt einen entgegenkommenden Zug als Grund fürs Warten.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "common",
+    "iconName": "clock",
+    "exclusivityGroup": "Warten am Gleis"
+  },
+  {
+    "id": "umleitung-mit-aussicht",
+    "text": "Umleitung mit Aussicht",
+    "rule": "Das Team kündigt die Fahrt über eine ausdrücklich benannte Ausweichstrecke an.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "uncommon",
+    "iconName": "clock"
+  },
+  {
+    "id": "ein-halt-entfallt",
+    "text": "Ein Halt entfällt",
+    "rule": "Ein ursprünglich geplanter Zwischenhalt wird während der Fahrt abgesagt.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "uncommon",
+    "iconName": "clock"
+  },
+  {
+    "id": "fruher-feierabend-fur-den-zug",
+    "text": "Früher Feierabend für den Zug",
+    "rule": "Die Fahrt endet laut Ansage vor dem ursprünglich angezeigten Zielbahnhof.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "uncommon",
+    "iconName": "clock"
+  },
+  {
+    "id": "zusatzhalt-fur-gestrandete",
+    "text": "Zusatzhalt für Gestrandete",
+    "rule": "Der Zug hält außerplanmäßig, um Fahrgäste einer gestörten Verbindung aufzunehmen.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "uncommon",
+    "iconName": "clock"
+  },
+  {
+    "id": "bus-ubernimmt",
+    "text": "Bus übernimmt",
+    "rule": "Für einen Teil der gebuchten Fernverbindung wird ein Ersatzbus angekündigt.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "uncommon",
+    "iconName": "clock"
+  },
+  {
+    "id": "langer-als-eine-halbzeit",
+    "text": "Länger als eine Halbzeit",
+    "rule": "Die angezeigte Verspätung deines Zuges erreicht mindestens 45 Minuten.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "uncommon",
+    "iconName": "clock"
+  },
+  {
+    "id": "steckdose-unterm-doppelsitz",
+    "text": "Steckdose unterm Doppelsitz",
+    "rule": "Zwei Plätze teilen sich sichtbar eine Steckdose zwischen den Sitzen.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape",
+    "exclusivityGroup": "Steckdose"
+  },
+  {
+    "id": "leselampe-einzeln-geschaltet",
+    "text": "Leselampe einzeln geschaltet",
+    "rule": "Jemand schaltet nur die Leselampe über dem eigenen Platz ein.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "tisch-aus-der-armlehne",
+    "text": "Tisch aus der Armlehne",
+    "rule": "Ein Tisch wird aus einer Armlehne herausgeklappt.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "grunes-licht-am-wc",
+    "text": "Grünes Licht am WC",
+    "rule": "Die WC-Anzeige wechselt sichtbar von besetzt auf frei.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "ice-wlan-verbunden",
+    "text": "ICE-WLAN verbunden",
+    "rule": "Dein Gerät verbindet sich mit dem Zug-WLAN.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape",
+    "exclusivityGroup": "WLAN"
+  },
+  {
+    "id": "schiebetur-ohne-handkontakt",
+    "text": "Schiebetür ohne Handkontakt",
+    "rule": "Eine Innenraumtür öffnet auf Bewegung, ohne dass jemand sie berührt.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "spiegel-gegenuber",
+    "text": "Gepäckband am Sitz",
+    "rule": "Ein Gepäckstück ist mit einem Gurt im Gepäckregal befestigt.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "fach-fur-groen-koffer",
+    "text": "Fach für großen Koffer",
+    "rule": "Ein Koffer wird in das bodennahe Fach eines Gepäckregals geschoben.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "mulleimer-klappt-auf",
+    "text": "Mülleimer klappt auf",
+    "rule": "Ein in den Tisch oder Sitz integrierter Abfallbehälter wird geöffnet.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "rollos-auf-zwei-hohen",
+    "text": "Rollos auf zwei Höhen",
+    "rule": "An zwei benachbarten Fenstern stehen die Rollos auf deutlich unterschiedlichen Höhen.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "everyday",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "wlan-da-internet-weg",
+    "text": "WLAN da. Internet weg.",
+    "rule": "Das Telefon meldet im verbundenen Zug-WLAN ausdrücklich fehlenden Internetzugang.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape",
+    "exclusivityGroup": "WLAN"
+  },
+  {
+    "id": "eine-steckdose-ohne-strom",
+    "text": "Eine Steckdose ohne Strom",
+    "rule": "Ein Gerät lädt an einer Bordsteckdose erst nach dem Wechsel auf eine andere.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape",
+    "exclusivityGroup": "Steckdose"
+  },
+  {
+    "id": "wc-abgesperrt",
+    "text": "WC abgesperrt",
+    "rule": "Ein WC trägt einen Sperrhinweis oder eine entsprechende Anzeige.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape",
+    "exclusivityGroup": "WC-Störung"
+  },
+  {
+    "id": "tur-im-dauertakt",
+    "text": "Tür im Dauertakt",
+    "rule": "Eine Zwischentür öffnet zum zweiten Mal, obwohl niemand hindurchgeht.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "funkloch-im-tunnel",
+    "text": "Funkloch im Tunnel",
+    "rule": "Die Mobilfunkanzeige verliert im Tunnel die Verbindung und zeigt danach wieder Empfang.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "druck-auf-den-ohren",
+    "text": "Druck auf den Ohren",
+    "rule": "Bei der Tunneleinfahrt spürst du einen deutlichen Druckwechsel.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "zwei-ice-gekuppelt",
+    "text": "Zwei ICE gekuppelt",
+    "rule": "Du siehst zwei ICE-Nasen direkt an der Kupplung gegenüberstehen.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape",
+    "exclusivityGroup": "Zugteilung"
+  },
+  {
+    "id": "blick-in-den-fuhrerstand",
+    "text": "Blick in den Führerstand",
+    "rule": "Von einem Fahrgastplatz aus ist durch eine Scheibe der Führerstand zu sehen.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "doppelstock-im-fernverkehr",
+    "text": "Doppelstock im Fernverkehr",
+    "rule": "Du gehst in einem IC über eine Treppe ins obere Fahrgastdeck.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "lautsprecher-knackt",
+    "text": "Lautsprecher knackt",
+    "rule": "Vor oder nach einer Durchsage hörst du ein einzelnes deutliches Knacken.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "common",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "wc-sagt-bitte-warten",
+    "text": "WC sagt bitte warten",
+    "rule": "Eine WC-Tür gibt eine gesprochene Bedienanweisung aus.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "uncommon",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "wagen-ohne-licht",
+    "text": "Ein Wagen wird dunkel",
+    "rule": "Die Hauptbeleuchtung eines ganzen Wagens fällt während der Fahrt aus.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "uncommon",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "wlan-portal-zeigt-zugkarte",
+    "text": "WLAN-Portal zeigt Zugkarte",
+    "rule": "Im Bordportal bewegt sich die Zugposition auf einer Karte.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "uncommon",
+    "iconName": "gearshape",
+    "exclusivityGroup": "WLAN"
+  },
+  {
+    "id": "sos-fur-die-klimaanlage",
+    "text": "SOS für die Klimaanlage",
+    "rule": "Das Personal bittet wegen ausgefallener Klimaanlage zum Wagenwechsel.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "uncommon",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "zug-wird-neu-gestartet",
+    "text": "Zug wird neu gestartet",
+    "rule": "Eine Durchsage kündigt im Stand einen Neustart des gesamten Zuges an.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "uncommon",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "zugteil-wird-getrennt",
+    "text": "Zugteil wird getrennt",
+    "rule": "Bei einem planmäßigen Halt fährt der abgetrennte Zugteil eigenständig davon.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "uncommon",
+    "iconName": "gearshape",
+    "exclusivityGroup": "Zugteilung"
+  },
+  {
+    "id": "guterzug-mit-containern",
+    "text": "Güterzug mit Containern",
+    "rule": "Ein Zug mit gestapelten oder hintereinander verladenen Containern kommt in Sicht.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "windrader-am-horizont",
+    "text": "Windräder am Horizont",
+    "rule": "Mindestens drei Windräder sind gleichzeitig durchs Fenster zu sehen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "fluss-unterm-zug",
+    "text": "Fluss unterm Zug",
+    "rule": "Von einer Brücke aus siehst du unter dem Zug fließendes Wasser.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "solarfeld-am-gleis",
+    "text": "Solarfeld am Gleis",
+    "rule": "Neben der Strecke stehen mehrere Reihen Solarmodule auf freiem Gelände.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "ice-im-gegenverkehr",
+    "text": "ICE im Gegenverkehr",
+    "rule": "Ein entgegenkommender ICE ist an seiner Zugnase zu erkennen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "kirchturm-uber-den-dachern",
+    "text": "Kirchturm über den Dächern",
+    "rule": "Ein Kirchturm ragt über die Häuser einer durchfahrenen Ortschaft.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "schallschutz-mit-aussicht",
+    "text": "Schallschutz mit Aussicht",
+    "rule": "Die Landschaft erscheint durch ein durchsichtiges Stück einer Lärmschutzwand.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "bahnubergang-geschlossen",
+    "text": "Bahnübergang geschlossen",
+    "rule": "Du siehst hinter einer geschlossenen Schranke Fahrzeuge warten.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "im-tunnel-gespiegelt",
+    "text": "Im Tunnel gespiegelt",
+    "rule": "Im dunklen Tunnel wird das Spiegelbild im Zugfenster deutlicher als die Landschaft.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "radweg-neben-der-bahn",
+    "text": "Radweg neben der Bahn",
+    "rule": "Eine Person auf einem Fahrrad fährt auf einem Weg parallel zum Gleis.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "everyday",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "autozug-im-blick",
+    "text": "Autozug im Blick",
+    "rule": "Ein Güterzug transportiert sichtbar Pkw auf offenen Wagen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "lok-ganz-allein",
+    "text": "Lok ganz allein",
+    "rule": "Eine fahrende Lokomotive zieht und schiebt keine Wagen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "wasser-neben-der-strecke",
+    "text": "Schiff in Sicht",
+    "rule": "Ein Schiff oder Boot ist vom Zugfenster aus zu sehen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "gelber-bauzug",
+    "text": "Gelber Bauzug",
+    "rule": "Ein gelbes Schienenbaufahrzeug steht oder fährt auf einem Nachbargleis.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "parallelfahrt-mit-der-s-bahn",
+    "text": "Parallelfahrt mit der S-Bahn",
+    "rule": "Eine S-Bahn fährt für mehrere Sekunden sichtbar neben euch in dieselbe Richtung.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars",
+    "exclusivityGroup": "Parallelfahrt"
+  },
+  {
+    "id": "fotograf-am-gleis",
+    "text": "Fotograf am Gleis",
+    "rule": "Eine Person am Bahnsteig richtet eine Kamera auf den vorbeifahrenden Zug.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "zug-im-waschgang",
+    "text": "ICE im Abstellgleis",
+    "rule": "Ein ICE steht mit dunkler Zielanzeige abseits der Bahnsteige.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "burgruine-am-hang",
+    "text": "Burgruine am Hang",
+    "rule": "Eine Burg oder Burgruine ist vom Zugfenster aus zu erkennen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "kuhe-schauen-zu",
+    "text": "Kühe schauen zu",
+    "rule": "Eine Kuh auf einer Weide blickt in Richtung Zug.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "zwei-ebenen-schiene",
+    "text": "Zwei Ebenen Schiene",
+    "rule": "Ein anderer Zug fährt über oder unter der eigenen Strecke hindurch.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "regenbogen-am-fenster",
+    "text": "Regenbogen am Fenster",
+    "rule": "Aus dem Zug ist ein Regenbogen am Himmel erkennbar.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "uncommon",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "dampflok-unter-dampf",
+    "text": "Dampflok unter Dampf",
+    "rule": "Eine Lok mit sichtbarer Dampffahne kommt ins Blickfeld.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "uncommon",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "lok-auf-der-strae",
+    "text": "Güterwagen mit Baumstämmen",
+    "rule": "Auf einem offenen Güterwagen sind ganze Baumstämme festgezurrt.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "uncommon",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "storchennest-am-gleis",
+    "text": "Storchennest am Gleis",
+    "rule": "Ein großes Storchennest ist vom Fenster aus auf einem Mast oder Dach erkennbar.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "uncommon",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "ice-neben-ice-im-takt",
+    "text": "ICE neben ICE im Takt",
+    "rule": "Ein zweiter ICE hält auf der freien Strecke für mehrere Sekunden euer Tempo.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "uncommon",
+    "iconName": "binoculars",
+    "exclusivityGroup": "Parallelfahrt"
+  },
+  {
+    "id": "drehscheibe-entdeckt",
+    "text": "Drehscheibe entdeckt",
+    "rule": "Neben der Strecke ist eine runde Lokdrehscheibe zu erkennen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "uncommon",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "zug-fahrt-geteilt-ein",
+    "text": "Zug fährt geteilt ein",
+    "rule": "Die Bahnsteiganzeige nennt zwei verschiedene Zielbahnhöfe für deinen Zug.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "common",
+    "iconName": "tram",
+    "exclusivityGroup": "Zugteilung"
+  },
+  {
+    "id": "ruheplatz-am-lautsprecher",
+    "text": "Ruheplatz am Lautsprecher",
+    "rule": "Ein Lautsprecher sitzt unmittelbar über einem ausdrücklich als Ruhebereich markierten Sitz.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "common",
+    "iconName": "person.2"
+  },
+  {
+    "id": "sprachwechsel-bei-der-kontrolle",
+    "text": "Sprachwechsel bei der Kontrolle",
+    "rule": "Das Personal wechselt während einer Ticketkontrolle die Sprache.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "common",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "gru-an-die-stammgaste",
+    "text": "Gruß an die Stammgäste",
+    "rule": "Die Begrüßung richtet sich ausdrücklich auch an Pendler oder Stammgäste.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "common",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "lok-mit-anderem-landerlogo",
+    "text": "Lok mit anderem Länderlogo",
+    "rule": "Du siehst auf einer Lok den Namen einer ausländischen Bahngesellschaft.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "common",
+    "iconName": "binoculars"
+  },
+  {
+    "id": "zweite-abfahrtstafel-geholt",
+    "text": "Mobile Abfahrtstafel",
+    "rule": "Ein mobiles Display auf Rollen zeigt am Bahnsteig Abfahrtsinformationen.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "uncommon",
+    "iconName": "tram"
+  },
+  {
+    "id": "reservierung-auf-papier",
+    "text": "Reservierung auf Papier",
+    "rule": "Ein Papierzettel am Sitz weist die Reservierungsstrecke aus.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "uncommon",
+    "iconName": "person.2"
+  },
+  {
+    "id": "koffer-mit-ortungsalarm",
+    "text": "Koffer mit Ortungsalarm",
+    "rule": "Jemand lässt einen Gepäcktracker klingeln, um den eigenen Koffer zu finden.",
+    "category": "Mitreisende und Gepäck",
+    "rarity": "uncommon",
+    "iconName": "suitcase"
+  },
+  {
+    "id": "dank-an-die-kinder",
+    "text": "Dank an die Kinder",
+    "rule": "Eine Durchsage bedankt sich ausdrücklich bei mitreisenden Kindern.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "uncommon",
+    "iconName": "speaker.wave.2"
+  },
+  {
+    "id": "menu-von-nebenan",
+    "text": "Menü von nebenan",
+    "rule": "Im grenzüberschreitenden Zug bietet das Bistro eine Speisekarte mit zwei Währungen an.",
+    "category": "Bistro und Bordservice",
+    "rarity": "uncommon",
+    "iconName": "cup.and.saucer"
+  },
+  {
+    "id": "grenzkontrolle-im-stand",
+    "text": "Grenzkontrolle im Stand",
+    "rule": "Der Zug bleibt für eine angekündigte Grenzkontrolle stehen.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "uncommon",
+    "iconName": "clock"
+  },
+  {
+    "id": "zwei-stromsysteme",
+    "text": "Zwei Stromsysteme",
+    "rule": "Eine Ansage erklärt eine kurze Stromunterbrechung mit dem Wechsel des Stromsystems.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "uncommon",
+    "iconName": "gearshape"
+  },
+  {
+    "id": "personal-steckt-im-zug-fest",
+    "text": "Personal steckt im Zug fest",
+    "rule": "Eine Ansage erklärt, dass das erwartete Personal selbst in einem verspäteten Zug sitzt.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "rare",
+    "iconName": "clock",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.t-online.de/nachrichten/panorama/buntes-kurioses/id_101321302/ice-in-berlin-faehrt-nicht-bahn-sagt-nichts-da-uebernimmt-fahrgast.html"
+    },
+    "exclusivityGroup": "Personalwechsel"
+  },
+  {
+    "id": "umsteigen-in-den-eigenen-ice",
+    "text": "Umsteigen in den eigenen ICE",
+    "rule": "Wegen vertauschter Zugteile sollen Reisende über den Bahnsteig in die andere Hälfte desselben ICE wechseln.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "rare",
+    "iconName": "tram",
+    "source": {
+      "kind": "Anekdote",
+      "url": "https://www.travelbook.de/news/deutsche-bahn-kommentar"
+    },
+    "exclusivityGroup": "Zugteilung"
+  },
+  {
+    "id": "hat-jemand-einen-korkenzieher",
+    "text": "Hat jemand einen Korkenzieher?",
+    "rule": "Das Bordteam sucht per Durchsage einen alltäglichen Gegenstand bei den Fahrgästen.",
+    "category": "Bistro und Bordservice",
+    "rarity": "rare",
+    "iconName": "cup.and.saucer",
+    "source": {
+      "kind": "Anekdote",
+      "url": "https://www.cbf-koblenz.de/assets/php/CMS_DATA/1863/assets/witzige-durchsagen-der-deutschen-bahn-cbf-2024.pdf#page=2"
+    }
+  },
+  {
+    "id": "gutschein-furs-aussteigen",
+    "text": "Gutschein fürs Aussteigen",
+    "rule": "Das Team bietet im vollen Zug einen Gutschein für freiwillig Aussteigende an.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "rare",
+    "iconName": "tram",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.bild.de/leben-wissen/sparfochs/ice-ueberfuellt-so-erstattet-ihnen-die-bahn-30-euro-66e7f921f7fcdc35fcf30bb2"
+    }
+  },
+  {
+    "id": "halt-verpasst-zurucksetzen",
+    "text": "Halt verpasst. Zurücksetzen.",
+    "rule": "Nach einem verpassten Halt setzt der Zug zum Bahnsteig zurück.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "rare",
+    "iconName": "clock",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.fr.de/panorama/verpasst-wolfsburger-bahnhof-11020461.html"
+    },
+    "exclusivityGroup": "Halt verpasst"
+  },
+  {
+    "id": "unser-ice-hat-sich-verfahren",
+    "text": "Unser ICE hat sich verfahren",
+    "rule": "Das Team erklärt, dass der Zug auf die falsche Strecke geleitet wurde und zurückfahren muss.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "rare",
+    "iconName": "clock",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.sueddeutsche.de/panorama/deutsche-bahn-ice-verfaehrt-sich-1.1781841"
+    }
+  },
+  {
+    "id": "pizza-an-gleis-drei",
+    "text": "Pizza an den Bahnsteig",
+    "rule": "Ein Lieferdienst übergibt während des Halts eine bestellte Pizza an Mitreisende am Bahnsteig.",
+    "category": "Bistro und Bordservice",
+    "rarity": "rare",
+    "iconName": "cup.and.saucer",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.ruhr24.de/promis/video-instagram-1live-moderator-ard-wdr-malte-voelz-pizza-ard-pizzeria-dortmund-hauptbahnhof-92524195.html"
+    }
+  },
+  {
+    "id": "heiratsantrag-im-bistro",
+    "text": "Heiratsantrag im Bistro",
+    "rule": "Im Bordrestaurant macht jemand während der Fahrt einen Heiratsantrag.",
+    "category": "Bistro und Bordservice",
+    "rarity": "rare",
+    "iconName": "cup.and.saucer",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.tt.com/artikel/7678789/lokfuehrer-machte-schaffnerin-heiratsantrag-in-speisewagen"
+    }
+  },
+  {
+    "id": "einkaufshalt-fur-klopapier",
+    "text": "Einkaufshalt für Klopapier",
+    "rule": "Ein zusätzlicher Halt dient laut Team dazu, neues Toilettenpapier zu besorgen.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "rare",
+    "iconName": "gearshape",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.ndr.de/nachrichten/hamburg/ice-stoppt-fuer-toilettenpapier-in-hamburg-bergedorf%2Ctoilettenpapier-130.html"
+    }
+  },
+  {
+    "id": "ersatzzug-ohne-einziges-wc",
+    "text": "Ersatzzug ohne einziges WC",
+    "rule": "Nach einem Fahrzeugwechsel meldet das Personal alle Toiletten im Ersatzzug als defekt.",
+    "category": "Zugtechnik und Ausstattung",
+    "rarity": "rare",
+    "iconName": "gearshape",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.welt.de/vermischtes/article170677059/Strecke-Berlin-Hamburg-Und-dann-sind-im-Ersatz-IC-alle-Toiletten-defekt.html"
+    },
+    "exclusivityGroup": "WC-Störung"
+  },
+  {
+    "id": "das-mikro-war-noch-an",
+    "text": "Das Mikro war noch an",
+    "rule": "Nach einer Ansage hört der Wagen ungewollt ein privates Gespräch des Teams mit.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "rare",
+    "iconName": "speaker.wave.2",
+    "source": {
+      "kind": "Anekdote",
+      "url": "https://www.spiegel.de/reise/aktuell/zerstreutes-zugpersonal-dat-iss-jetz-peinlisch-a-769818.html"
+    }
+  },
+  {
+    "id": "bahnsteig-zu-kurz-furs-aussteigen",
+    "text": "Bahnsteig zu kurz fürs Aussteigen",
+    "rule": "Bei einem außerplanmäßigen Halt werden Reisende zum Aussteigen in die Zugmitte gebeten.",
+    "category": "Bahnsteig und Einstieg",
+    "rarity": "rare",
+    "iconName": "tram",
+    "source": {
+      "kind": "Anekdote",
+      "url": "https://www.spiegel.de/reise/aktuell/zerstreutes-zugpersonal-dat-iss-jetz-peinlisch-a-769818.html"
+    }
+  },
+  {
+    "id": "entschuldigung-fur-die-annehmlichkeiten",
+    "text": "Entschuldigung für die Annehmlichkeiten",
+    "rule": "Die englische Entschuldigung gilt hörbar der Bequemlichkeit der Reise.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "rare",
+    "iconName": "speaker.wave.2",
+    "source": {
+      "kind": "Anekdote",
+      "url": "https://www.spiegel.de/reise/aktuell/zerstreutes-zugpersonal-dat-iss-jetz-peinlisch-a-769818.html"
+    }
+  },
+  {
+    "id": "personal-kommt-per-taxi",
+    "text": "Personal kommt per Taxi",
+    "rule": "Eine Ansage erklärt, dass zurückgebliebenes Zugpersonal per Taxi nachkommt.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "rare",
+    "iconName": "clock",
+    "source": {
+      "kind": "Anekdote",
+      "url": "https://www.spiegel.de/reise/aktuell/zerstreutes-zugpersonal-dat-iss-jetz-peinlisch-a-769818.html"
+    },
+    "exclusivityGroup": "Personalwechsel"
+  },
+  {
+    "id": "fahrgast-macht-die-ansage",
+    "text": "Fahrgast macht die Ansage",
+    "rule": "Ein Mitreisender übernimmt das Bordmikrofon und informiert den Wagen über die Betriebslage.",
+    "category": "Ansagen und Anzeigen",
+    "rarity": "rare",
+    "iconName": "speaker.wave.2",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.t-online.de/nachrichten/panorama/buntes-kurioses/id_101321302/ice-in-berlin-faehrt-nicht-bahn-sagt-nichts-da-uebernimmt-fahrgast.html"
+    }
+  },
+  {
+    "id": "europa-auf-schienen",
+    "text": "Europa auf Schienen",
+    "rule": "Du siehst einen ICE mit blauem Band und Europaflagge.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "rare",
+    "iconName": "binoculars",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.miniatur-wunderland.de/news/ice-europa/"
+    },
+    "exclusivityGroup": "Sonderlackierung"
+  },
+  {
+    "id": "regenbogen-auf-der-ice-nase",
+    "text": "Regenbogen auf der ICE-Nase",
+    "rule": "Ein ICE mit einem Streifen in Regenbogenfarben kommt in Sicht.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "rare",
+    "iconName": "binoculars",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.der-kleine-ice.de/bahn-entdecker/der-ice-im-neuen-design/"
+    },
+    "exclusivityGroup": "Sonderlackierung"
+  },
+  {
+    "id": "deutschlandflagge-auf-radern",
+    "text": "Deutschlandflagge auf Rädern",
+    "rule": "Ein ICE trägt anstelle der roten Linie einen schwarz-rot-goldenen Streifen.",
+    "category": "Beobachtungen aus dem Fenster",
+    "rarity": "rare",
+    "iconName": "binoculars",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.der-kleine-ice.de/bahn-entdecker/der-ice-im-neuen-design/"
+    },
+    "exclusivityGroup": "Sonderlackierung"
+  },
+  {
+    "id": "fuballwissen-am-sitzplatz",
+    "text": "Fußballwissen am Sitzplatz",
+    "rule": "Ein Tisch im Fernzug trägt aufgedruckte Fakten zum Fußball.",
+    "category": "Sitzplatz und Reservierung",
+    "rarity": "rare",
+    "iconName": "person.2",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.deutschebahn.com/de/presse/pressestart_zentrales_uebersicht/ICE-im-Fussball-Design-ab-heute-im-Einsatz-12841954"
+    },
+    "exclusivityGroup": "Fußball"
+  },
+  {
+    "id": "gegenzug-holt-euch-zuruck",
+    "text": "Gegenzug holt euch zurück",
+    "rule": "Nach einem verpassten Halt stoppt ein Zug der Gegenrichtung extra, um Reisende zurückzubringen.",
+    "category": "Fahrt und Anschlüsse",
+    "rarity": "rare",
+    "iconName": "clock",
+    "source": {
+      "kind": "Bericht",
+      "url": "https://www.bild.de/regional/hannover/icelokfuehrer-vergisst-halt-in-wolfsburg-18930302.bild.html"
+    },
+    "exclusivityGroup": "Halt verpasst"
+  }
+]

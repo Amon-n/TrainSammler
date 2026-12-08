@@ -83,8 +83,8 @@ public enum ImageCompressor {
     /// Entfernt gecachte Thumbnails einer Sichtung nach Bildbearbeitung oder Löschung.
     @MainActor
     public static func invalidateThumbnail(id: UUID) {
-        thumbnailCache.removeObject(forKey: "\(id.uuidString)_200" as NSString)
-        thumbnailCache.removeObject(forKey: "\(id.uuidString)_240" as NSString)
-        thumbnailCache.removeObject(forKey: "\(id.uuidString)_400" as NSString)
+        for size in [160, 180, 200, 220, 240, 400, 800] {
+            thumbnailCache.removeObject(forKey: "\(id.uuidString)_\(size)" as NSString)
+        }
     }
 }

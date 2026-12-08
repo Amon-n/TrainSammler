@@ -3,7 +3,7 @@ import SwiftData
 
 public struct DataSeeder {
     @MainActor
-    public static func seedCatalogIfNeeded(context: ModelContext) {
+    public static func seedCatalogIfNeeded(context: ModelContext) throws {
         let descriptor = FetchDescriptor<TrainModel>()
         do {
             let existingTrains = try context.fetch(descriptor)
@@ -416,7 +416,8 @@ public struct DataSeeder {
                 }
             }
         } catch {
-            print("Fehler beim Seeden des Katalogs: \(error.localizedDescription)")
+            context.rollback()
+            throw error
         }
     }
 }

@@ -42,6 +42,8 @@ public struct BingoCellBackupDTO: Codable {
     public let isJoker: Bool
     public let positionIndex: Int
     public let likelihoodPercent: Int
+    public let catalogID: String?
+    public let rule: String?
     public let category: String
 }
 
@@ -108,6 +110,8 @@ public enum BackupService {
                         isJoker: cell.isJoker,
                         positionIndex: cell.positionIndex,
                         likelihoodPercent: cell.likelihoodPercent,
+                        catalogID: cell.catalogID,
+                        rule: cell.rule,
                         category: cell.category
                     )
                 }
@@ -136,34 +140,57 @@ public enum BackupService {
         decoder.dateDecodingStrategy = .iso8601
         let backup = try decoder.decode(TrainSammlerBackup.self, from: data)
 
-        let existingTrains = (try? context.fetch(FetchDescriptor<TrainModel>())) ?? []
-        let trainsBySeries = Dictionary(uniqueKeysWithValues: existingTrains.map { ($0.seriesCode, $0) })
+        guard backup.schemaVersion == 1 else {
+            throw LocalizedErrorMessage("Diese Backup-Version wird noch nicht unterstützt.")
+        }
+        for game in backup.bingoGames {
+            guard (3...5).contains(game.gridSize),
+                  game.cells.count == game.gridSize * game.gridSize,
+                  game.cells.allSatisfy({ (0..<(game.gridSize * game.gridSize)).contains($0.positionIndex) }),
+                  Set(game.cells.map(\.positionIndex)).count == game.cells.count else {
+                throw LocalizedErrorMessage("Eine Bingo-Karte in der Datei hat ein ungültiges Raster.")
+            }
+        }
+        // A failed import must never leave partially inserted rows awaiting autosave.
+        let importContext = ModelContext(context.container)
+        importContext.autosaveEnabled = false
+        let existingTrains = try importContext.fetch(FetchDescriptor<TrainModel>())
+        let trainsBySeries = Dictionary(existingTrains.map { ($0.seriesCode, $0) }, uniquingKeysWith: { first, _ in first })
 
-        let existingSpottings = (try? context.fetch(FetchDescriptor<SpottedTrain>())) ?? []
+        let existingSpottings = try importContext.fetch(FetchDescriptor<SpottedTrain>())
         var existingSpottingIDs = Set(existingSpottings.map(\.id))
 
-        let existingBingos = (try? context.fetch(FetchDescriptor<BingoGame>())) ?? []
+        let existingBingos = try importContext.fetch(FetchDescriptor<BingoGame>())
         var existingBingoIDs = Set(existingBingos.map(\.id))
 
         var importedSpottings = 0
         for dto in backup.spottings where !existingSpottingIDs.contains(dto.id) {
-            var decodedPhoto: Data? = nil
-            if let base64 = dto.photoBase64, let rawData = Data(base64Encoded: base64) {
-                decodedPhoto = ImageCompressor.compress(imageData: rawData) ?? rawData
+            let decodedPhoto = dto.photoBase64.flatMap { Data(base64Encoded: $0) }
+            if dto.photoBase64 != nil && decodedPhoto == nil {
+                throw LocalizedErrorMessage("Ein Foto im Backup konnte nicht gelesen werden.")
             }
+
+            let validCoords: (lat: Double, lon: Double)? = {
+                guard let lat = dto.latitude, let lon = dto.longitude,
+                      lat.isFinite, lon.isFinite,
+                      (-90.0...90.0).contains(lat), (-180.0...180.0).contains(lon) else {
+                    return nil
+                }
+                return (lat, lon)
+            }()
 
             let spot = SpottedTrain(
                 id: dto.id,
                 spottedAt: dto.spottedAt,
                 tzNumber: dto.tzNumber,
-                latitude: dto.latitude,
-                longitude: dto.longitude,
+                latitude: validCoords?.lat,
+                longitude: validCoords?.lon,
                 stationOrLocationName: dto.stationOrLocationName,
                 photoData: decodedPhoto,
                 notes: dto.notes,
                 trainModel: dto.trainSeriesCode.flatMap { trainsBySeries[$0] }
             )
-            context.insert(spot)
+            importContext.insert(spot)
             existingSpottingIDs.insert(dto.id)
             importedSpottings += 1
         }
@@ -180,7 +207,9 @@ public enum BackupService {
                     isJoker: cellDTO.isJoker,
                     positionIndex: cellDTO.positionIndex,
                     likelihoodPercent: cellDTO.likelihoodPercent,
-                    category: cellDTO.category
+                    category: cellDTO.category,
+                    catalogID: cellDTO.catalogID,
+                    rule: cellDTO.rule
                 )
             }
 
@@ -194,12 +223,18 @@ public enum BackupService {
                 isArchived: true,
                 cells: cells
             )
-            context.insert(game)
+            importContext.insert(game)
             existingBingoIDs.insert(dto.id)
             importedBingos += 1
         }
 
-        try context.save()
+        try importContext.save()
         return ImportSummary(importedSpottings: importedSpottings, importedBingos: importedBingos)
     }
+}
+
+
+private struct LocalizedErrorMessage: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
 }

@@ -4,6 +4,7 @@ import SwiftData
 @MainActor
 public struct TrainCatalogView: View {
     @Query(sort: \TrainModel.seriesCode) private var trains: [TrainModel]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedCategory: TrainCategory?
     @State private var onlyUnspotted: Bool = false
     @State private var sortOption: SortOption = .series
@@ -31,7 +32,11 @@ public struct TrainCatalogView: View {
     public init() {}
     
     var spottedCount: Int {
-        trains.filter { $0.isSpotted }.count
+        trains.filter(\.isSpotted).count
+    }
+
+    var unspottedCount: Int {
+        max(0, trains.count - spottedCount)
     }
     
     var filteredTrains: [TrainModel] {
@@ -68,9 +73,8 @@ public struct TrainCatalogView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
-                    
-                    // 1. Progress Banner (Sammel-Fortschritt)
+                VStack(spacing: AppTheme.Spacing.md) {
+                    // 1. Goal-Gradient Progress Banner
                     progressHeader
                     
                     // 2. Filter Chips (Kategorien & Fehlt-Filter)
@@ -80,25 +84,26 @@ public struct TrainCatalogView: View {
                     if filteredTrains.isEmpty {
                         emptyStateView
                     } else {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: AppTheme.Spacing.sm), GridItem(.flexible(), spacing: AppTheme.Spacing.sm)], spacing: AppTheme.Spacing.sm) {
                             ForEach(filteredTrains) { train in
-                                TrainCatalogCard(train: train)
-                                    .onTapGesture {
-                                        let impact = UIImpactFeedbackGenerator(style: .light)
-                                        impact.impactOccurred()
-                                        inspectedTrain = train
-                                    }
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    inspectedTrain = train
+                                } label: {
+                                    TrainCatalogCard(train: train)
+                                }
+                                .buttonStyle(ScalePressButtonStyle())
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, AppTheme.Spacing.md)
                     }
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, AppTheme.Spacing.sm)
             }
             .scrollDismissesKeyboard(.interactively)
             .searchable(text: $searchText, prompt: "Suche nach Baureihe oder Name")
             .navigationTitle("Train-Dex")
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(AppTheme.canvas)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -110,8 +115,9 @@ public struct TrainCatalogView: View {
                     } label: {
                         Image(systemName: "arrow.up.arrow.down.circle")
                             .font(.system(size: 17))
-                            .foregroundStyle(sortOption == .series ? Color.secondary : Color.accentColor)
+                            .foregroundStyle(sortOption == .series ? Color.secondary : AppTheme.brand)
                     }
+                    .accessibilityLabel("Sortierung ändern")
                 }
             }
             .sheet(item: $inspectedTrain) { train in
@@ -123,63 +129,83 @@ public struct TrainCatalogView: View {
     // MARK: - Components
     
     private var progressHeader: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("SAMMLUNG")
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(.secondary)
-                    .tracking(1.2)
-                
-                Text("\(spottedCount) von \(trains.count) Zügen entdeckt")
+        let total = trains.count
+        let progress = total > 0 ? Double(spottedCount) / Double(total) : 0
+        let remaining = unspottedCount
+        let isComplete = total > 0 && remaining == 0
+        let percentage = total > 0 ? Int((progress * 100).rounded()) : 0
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("SAMMLUNG")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .tracking(0.8)
+
+                    Text("\(spottedCount) von \(total) Zügen entdeckt")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .monospacedDigit()
+                }
+
+                Spacer()
+
+                Text("\(percentage) %")
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.primary)
+                    .monospacedDigit()
+                    .foregroundStyle(isComplete ? AppTheme.success : AppTheme.brand)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background((isComplete ? AppTheme.success : AppTheme.brand).opacity(0.12), in: Capsule())
             }
-            
-            Spacer()
-            
-            // Circular mini progress
-            ZStack {
-                Circle()
-                    .stroke(Color.secondary.opacity(0.15), lineWidth: 4)
-                Circle()
-                    .trim(from: 0, to: trains.isEmpty ? 0 : CGFloat(spottedCount) / CGFloat(trains.count))
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                
-                Text(trains.isEmpty ? "0%" : "\(Int((Double(spottedCount) / Double(trains.count)) * 100))%")
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(.primary)
-            }
-            .frame(width: 44, height: 44)
+
+            AppProgressBar(
+                progress: progress,
+                tint: isComplete ? AppTheme.success : AppTheme.brand,
+                height: 7
+            )
+
+            Text(
+                isComplete
+                    ? "Sammlung komplett! Alle Baureihen im Train-Dex entdeckt."
+                    : "Noch \(remaining) \(remaining == 1 ? "Baureihe" : "Baureihen") bis 100 %"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
         }
-        .padding(14)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .padding(.horizontal, 16)
+        .appCard(padding: 14)
+        .padding(.horizontal, AppTheme.Spacing.md)
     }
     
     private var categoryFilterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: AppTheme.Spacing.xs) {
                 // "Noch unentdeckt" Schnell-Filter
                 Button {
-                    let impact = UIImpactFeedbackGenerator(style: .light)
-                    impact.impactOccurred()
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                         onlyUnspotted.toggle()
                     }
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: onlyUnspotted ? "eye.slash.fill" : "eye.slash")
-                        Text("Fehlt mir")
+                        Text("Fehlt mir (\(unspottedCount))")
+                            .monospacedDigit()
                     }
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(onlyUnspotted ? Color.orange : Color(uiColor: .secondarySystemGroupedBackground))
-                    .foregroundColor(onlyUnspotted ? .white : .primary)
+                    .background(onlyUnspotted ? AppTheme.brand : AppTheme.surface)
+                    .foregroundStyle(onlyUnspotted ? .white : .primary)
                     .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(onlyUnspotted ? Color.clear : AppTheme.borderSubtle, lineWidth: 1)
+                    )
                 }
+                .buttonStyle(ScalePressButtonStyle())
                 
                 FilterChip(title: "Alle", isSelected: selectedCategory == nil && !onlyUnspotted) {
                     selectedCategory = nil
@@ -187,12 +213,12 @@ public struct TrainCatalogView: View {
                 }
                 
                 ForEach(TrainCategory.allCases, id: \.self) { cat in
-                    FilterChip(title: cat.rawValue, isSelected: selectedCategory == cat) {
+                    FilterChip(title: cat.shortLabel, isSelected: selectedCategory == cat) {
                         selectedCategory = cat
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, AppTheme.Spacing.md)
         }
     }
     
@@ -203,7 +229,7 @@ public struct TrainCatalogView: View {
                     .padding(.top, 40)
             } else if onlyUnspotted {
                 ContentUnavailableView(
-                    "Alle Züge entdeckt! 🎉",
+                    "Alle Züge entdeckt",
                     systemImage: "trophy.fill",
                     description: Text("Du hast in dieser Auswahl bereits jeden einzelnen Zug gespottet. Großartige Leistung!")
                 )
@@ -232,42 +258,47 @@ struct FilterChip: View {
                 .font(.subheadline.weight(.medium))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(isSelected ? Color.accentColor : Color(uiColor: .secondarySystemGroupedBackground))
-                .foregroundColor(isSelected ? .white : .primary)
+                .background(isSelected ? AppTheme.brand : AppTheme.surface)
+                .foregroundStyle(isSelected ? .white : .primary)
                 .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isSelected ? Color.clear : AppTheme.borderSubtle, lineWidth: 1)
+                )
         }
+        .buttonStyle(ScalePressButtonStyle())
     }
 }
 
-// MARK: - Premium Sammelkarte (Trading Card)
+// MARK: - Sammelkarte (Trading Card)
 struct TrainCatalogCard: View {
     let train: TrainModel
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            
-            // 1. Bild-Rahmen (16:10 Seitenverhältnis)
+            // 1. Bild-Rahmen
             ZStack(alignment: .topTrailing) {
-                TrainImageView(assetName: train.assetName, isSilhouette: !train.isSpotted)
-                    .frame(height: 115)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
+                TrainImageView(
+                    assetName: train.assetName,
+                    isSilhouette: !train.isSpotted,
+                    showSilhouetteIndicator: true
+                )
+                .frame(height: 115)
+                .frame(maxWidth: .infinity)
+                .clipped()
                 
                 // Entdeckt Badge & Kamera-Indikator
                 if train.isSpotted {
                     HStack(spacing: 4) {
                         if train.spottings.contains(where: { $0.photoData != nil }) {
-                            Image(systemName: "camera.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.black)
-                                .padding(5)
-                                .background(Color.yellow, in: Circle())
+                            UserPhotoBadge(text: nil, compact: true)
                         }
 
                         Image(systemName: "checkmark.seal.fill")
                             .font(.subheadline)
-                            .foregroundStyle(Color.green)
-                            .background(Circle().fill(.white).padding(2))
+                            .foregroundStyle(AppTheme.success)
+                            .padding(2)
+                            .background(Circle().fill(.white))
                     }
                     .padding(8)
                 }
@@ -275,9 +306,9 @@ struct TrainCatalogCard: View {
             
             // 2. Karten-Body
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
+                HStack(spacing: 4) {
                     Text(train.seriesCode)
-                        .font(.headline.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Spacer()
@@ -290,16 +321,17 @@ struct TrainCatalogCard: View {
                     .lineLimit(1)
                 
                 HStack {
-                    Text(train.category.rawValue)
+                    Text(train.category.shortLabel)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.tertiary)
                     Spacer()
                     if train.isSpotted {
-                        Text("\(train.spottings.count)× gespottet")
+                        Text("\(train.spottings.count)×")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
+                            .monospacedDigit()
+                            .foregroundStyle(AppTheme.brand)
                     } else {
-                        Text("Unentdeckt")
+                        Text("Offen")
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
@@ -308,12 +340,14 @@ struct TrainCatalogCard: View {
             }
             .padding(10)
         }
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(AppTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(train.isSpotted ? train.rarity.color.opacity(0.3) : Color.clear, lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                .strokeBorder(
+                    train.isSpotted ? train.rarity.color.opacity(0.32) : AppTheme.borderSubtle,
+                    lineWidth: train.isSpotted ? 1.25 : 1
+                )
         )
-        .shadow(color: Color.black.opacity(0.04), radius: 6, y: 3)
     }
 }

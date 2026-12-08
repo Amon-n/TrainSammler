@@ -132,7 +132,7 @@ public struct TrainStats {
 
 @MainActor
 public final class StatsCalculator {
-    public static let uniqueTzBonusPoints = 25
+    nonisolated public static let uniqueTzBonusPoints = 25
 
     public static func computeStats(
         allTrains: [TrainModel],

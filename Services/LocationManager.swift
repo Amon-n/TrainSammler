@@ -20,6 +20,9 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
     }
     
     public func requestLocation() {
+        geocoder.cancelGeocode()
+        lastLocation = nil
+        currentPlaceName = "Standort wird ermittelt..."
         isLocating = true
         let status = manager.authorizationStatus
         authorizationStatus = status
@@ -43,8 +46,8 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.authorizationStatus = status
-            if status == .authorizedWhenInUse || status == .authorizedAlways {
-                self.manager.requestLocation()
+            if status != .notDetermined {
+                self.requestLocation()
             }
         }
     }
@@ -52,16 +55,25 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
     nonisolated public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
         Task { @MainActor in
+            guard [.authorizedAlways, .authorizedWhenInUse].contains(self.manager.authorizationStatus),
+                  location.horizontalAccuracy >= 0, abs(location.timestamp.timeIntervalSinceNow) < 120 else {
+                self.isLocating = false
+                if self.lastLocation == nil && self.manager.authorizationStatus != .denied && self.manager.authorizationStatus != .restricted {
+                    self.currentPlaceName = "Standort nicht verfügbar"
+                }
+                return
+            }
             self.lastLocation = location
+            self.currentPlaceName = Self.formatCoordinate(location.coordinate)
             self.isLocating = false
             
             do {
                 let placemarks = try await self.geocoder.reverseGeocodeLocation(location)
-                if let placemark = placemarks.first {
+                if self.lastLocation === location, let placemark = placemarks.first {
                     self.currentPlaceName = Self.formatPlacemark(placemark, fallback: location)
                 }
             } catch {
-                if self.lastLocation != nil {
+                if self.lastLocation === location {
                     self.currentPlaceName = Self.formatCoordinate(location.coordinate)
                 }
             }
@@ -91,7 +103,7 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
     nonisolated public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
             self.isLocating = false
-            if self.lastLocation == nil {
+            if self.lastLocation == nil && self.manager.authorizationStatus != .denied && self.manager.authorizationStatus != .restricted {
                 self.currentPlaceName = "Standort nicht verfügbar"
             }
         }

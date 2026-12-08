@@ -35,18 +35,12 @@ public struct SettingsView: View {
                 Section {
                     HStack(spacing: 16) {
                         Image(systemName: "tram.fill")
-                            .font(.system(size: 34))
-                            .foregroundColor(.white)
+                            .font(.system(size: 32))
+                            .foregroundStyle(.white)
                             .frame(width: 64, height: 64)
-                            .background(
-                                LinearGradient(
-                                    colors: [Color.orange, Color.red],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .shadow(color: Color.red.opacity(0.3), radius: 8, y: 4)
+                            .background(AppTheme.brandHeroGradient)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
+                            .shadow(color: AppTheme.brand.opacity(0.25), radius: 8, y: 4)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("TrainSammler")
@@ -58,7 +52,7 @@ public struct SettingsView: View {
 
                             Text("Offenes Trainspotting für iOS")
                                 .font(.caption2.weight(.medium))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(AppTheme.brand)
                         }
                     }
                     .padding(.vertical, 4)
@@ -68,7 +62,7 @@ public struct SettingsView: View {
                 Section(header: Text("Datenschutz & Privatsphäre")) {
                     HStack(spacing: 12) {
                         Image(systemName: "hand.raised.fill")
-                            .foregroundColor(.green)
+                            .foregroundStyle(AppTheme.success)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("100% Offline & Privat")
@@ -82,7 +76,7 @@ public struct SettingsView: View {
 
                     HStack(spacing: 12) {
                         Image(systemName: "network.slash")
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.secondary)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Kein Tracking & keine Accounts")
@@ -100,11 +94,11 @@ public struct SettingsView: View {
                     Link(destination: URL(string: "https://github.com/Amon-n/TrainSammler")!) {
                         HStack {
                             Image(systemName: "chevron.left.forwardslash.chevron.right")
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                                 .frame(width: 24)
                             Text("Quellcode auf GitHub")
                                 .font(.subheadline)
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "arrow.up.right")
                                 .font(.caption)
@@ -117,11 +111,11 @@ public struct SettingsView: View {
                     } label: {
                         HStack {
                             Image(systemName: "photo.stack")
-                                .foregroundColor(.orange)
+                                .foregroundStyle(AppTheme.brand)
                                 .frame(width: 24)
                             Text("Bildnachweise (Wikimedia Commons)")
                                 .font(.subheadline)
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.caption)
@@ -131,7 +125,7 @@ public struct SettingsView: View {
 
                     HStack {
                         Image(systemName: "doc.plaintext")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .frame(width: 24)
                         Text("Lizenz: MIT License")
                             .font(.subheadline)
@@ -144,12 +138,22 @@ public struct SettingsView: View {
                     header: Text("Lokales Backup"),
                     footer: Text("Exportiert deine Sichtungen (inkl. Fotos) und gespeicherten Bingo-Fahrten als lokale JSON-Datei in die Dateien-App – komplett ohne Cloud-Konto.")
                 ) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "internaldrive.fill")
+                            .foregroundStyle(AppTheme.success)
+                            .frame(width: 24)
+                        Text("\(spottings.count) Sichtungen · \(archivedBingos.count) Bingo-Fahrten lokal gespeichert")
+                            .font(.caption.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+
                     Button {
                         exportBackup()
                     } label: {
                         HStack {
                             Image(systemName: "square.and.arrow.up")
-                                .foregroundColor(.accentColor)
+                                .foregroundStyle(AppTheme.brand)
                                 .frame(width: 24)
                             Text("Backup exportieren (.json)")
                                 .font(.subheadline)
@@ -168,6 +172,7 @@ public struct SettingsView: View {
                             backupStatusTitle = "Backup exportiert"
                             backupStatusMessage = "\(spottings.count) Sichtungen und \(archivedBingos.count) Bingo-Fahrten wurden lokal gesichert."
                         case .failure(let error):
+                            guard (error as NSError).code != NSUserCancelledError else { return }
                             backupStatusTitle = "Export fehlgeschlagen"
                             backupStatusMessage = error.localizedDescription
                         }
@@ -178,7 +183,7 @@ public struct SettingsView: View {
                     } label: {
                         HStack {
                             Image(systemName: "square.and.arrow.down")
-                                .foregroundColor(.accentColor)
+                                .foregroundStyle(AppTheme.brand)
                                 .frame(width: 24)
                             Text("Backup importieren…")
                                 .font(.subheadline)
@@ -308,6 +313,7 @@ public struct SettingsView: View {
                 backupStatusMessage = "Die ausgewählte Datei konnte nicht eingelesen werden: \(error.localizedDescription)"
             }
         case .failure(let error):
+            guard (error as NSError).code != NSUserCancelledError else { return }
             backupStatusTitle = "Import fehlgeschlagen"
             backupStatusMessage = error.localizedDescription
         }
@@ -320,7 +326,11 @@ public struct SettingsView: View {
             ImageCompressor.invalidateThumbnail(id: spot.id)
             modelContext.delete(spot)
         }
-        try? modelContext.save()
+        do { try modelContext.save() } catch {
+            modelContext.rollback()
+            backupStatusTitle = "Löschen fehlgeschlagen"
+            backupStatusMessage = error.localizedDescription
+        }
     }
 
     private func deleteAllArchivedBingos() {
@@ -329,7 +339,11 @@ public struct SettingsView: View {
         for game in archivedBingos {
             modelContext.delete(game)
         }
-        try? modelContext.save()
+        do { try modelContext.save() } catch {
+            modelContext.rollback()
+            backupStatusTitle = "Löschen fehlgeschlagen"
+            backupStatusMessage = error.localizedDescription
+        }
     }
 }
 
@@ -426,7 +440,7 @@ struct AttributionSheetView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
                             Image(systemName: "info.circle.fill")
-                                .foregroundColor(Color.accentColor)
+                                .foregroundStyle(AppTheme.brand)
                             Text("Open-Content Bildnachweise")
                                 .font(.subheadline.weight(.semibold))
                         }
@@ -452,10 +466,10 @@ struct AttributionSheetView: View {
                                         Spacer()
                                         Text(item.license)
                                             .font(.caption2.weight(.bold))
-                                            .foregroundStyle(Color.accentColor)
+                                            .foregroundStyle(AppTheme.brand)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
-                                            .background(Color.accentColor.opacity(0.12))
+                                            .background(AppTheme.brand.opacity(0.12))
                                             .clipShape(Capsule())
                                     }
 
@@ -468,7 +482,7 @@ struct AttributionSheetView: View {
                                             Link(destination: url) {
                                                 Image(systemName: "arrow.up.right.square")
                                                     .font(.caption)
-                                                    .foregroundStyle(Color.accentColor)
+                                                    .foregroundStyle(AppTheme.brand)
                                             }
                                         }
                                     }

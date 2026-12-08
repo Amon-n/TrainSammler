@@ -5,6 +5,7 @@ import PhotosUI
 @MainActor
 public struct QuickSpotView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \TrainModel.seriesCode) private var catalogTrains: [TrainModel]
     
     @State private var viewModel = QuickSpotViewModel()
@@ -47,45 +48,51 @@ public struct QuickSpotView: View {
         }
         return result
     }
+
+    private var previewExpectedXP: Int? {
+        guard let train = viewModel.selectedTrainModel else { return nil }
+        let base = train.isSpotted ? train.rarity.points : (train.rarity.points * 2)
+        let normalizedTz = SpottedTrain.normalizedTz(viewModel.tzNumber)
+        let existingTz = Set(train.spottings.compactMap { SpottedTrain.normalizedTz($0.tzNumber) })
+        let tzBonus = (normalizedTz != nil && !existingTz.contains(normalizedTz!)) ? StatsCalculator.uniqueTzBonusPoints : 0
+        return base + tzBonus
+    }
     
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
-                    
+                VStack(spacing: AppTheme.Spacing.lg) {
                     // 1. Live GPS Standort-Stamp
                     locationCard
                     
                     // 2. Baureihen-Auswahl mit Quick-Picks
                     trainSelectionSection
                     
-                    // 3. Triebzugnummer & Notiz
-                    detailsCard
-                    
-                    // 4. Beweisfoto (Optional)
-                    photoCard
-                    
-                    // 5. Großer Action-Button
-                    submitButton
+                    // 3. Triebzugnummer, Notiz & Beweisfoto
+                    detailsAndPhotoSection
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.horizontal, AppTheme.Spacing.md)
+                .padding(.top, AppTheme.Spacing.sm)
+                .padding(.bottom, AppTheme.Spacing.lg)
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Schnell-Sichtung")
             .navigationBarTitleDisplayMode(.inline)
             .background(
-                Color(uiColor: .systemGroupedBackground)
+                AppTheme.canvas
                     .contentShape(Rectangle())
                     .onTapGesture {
                         focusedField = nil
                     }
             )
+            .safeAreaInset(edge: .bottom) {
+                stickySubmitBar
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Fertig") { 
-                        focusedField = nil 
+                    Button("Fertig") {
+                        focusedField = nil
                     }
                     .fontWeight(.semibold)
                 }
@@ -98,6 +105,7 @@ public struct QuickSpotView: View {
             }
             .fullScreenCover(isPresented: $showingCamera) {
                 CameraPickerView { compressedData in
+                    viewModel.selectedPhotoItem = nil
                     viewModel.photoData = compressedData
                 }
                 .ignoresSafeArea()
@@ -107,11 +115,7 @@ public struct QuickSpotView: View {
             } message: {
                 Text("Auf diesem Gerät steht aktuell keine Live-Kamera zur Verfügung. Nutze stattdessen „Mediathek“.")
             }
-            .onChange(of: viewModel.selectedPhotoItem) { _, _ in
-                Task {
-                    await viewModel.loadSelectedPhoto()
-                }
-            }
+            .loadSpotPhoto(selection: $viewModel.selectedPhotoItem, data: $viewModel.photoData, error: $viewModel.errorMessage)
             .alert("Hinweis", isPresented: Binding<Bool>(
                 get: { viewModel.errorMessage != nil },
                 set: { if !$0 { viewModel.errorMessage = nil } }
@@ -141,12 +145,13 @@ public struct QuickSpotView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.showSuccessToast)
+            .animation(reduceMotion ? nil : AppTheme.Motion.snappy, value: viewModel.showSuccessToast)
             .task(id: viewModel.showSuccessToast) {
                 guard viewModel.showSuccessToast else { return }
                 let duration: Double = viewModel.isFirstCatch ? 4.5 : 3.0
                 try? await Task.sleep(for: .seconds(duration))
-                withAnimation {
+                guard !Task.isCancelled else { return }
+                withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                     viewModel.showSuccessToast = false
                 }
             }
@@ -156,16 +161,22 @@ public struct QuickSpotView: View {
     // MARK: - Subviews
     
     private var locationCard: some View {
-        HStack(spacing: 12) {
+        let isManual = !viewModel.customStationName.isEmpty
+        return HStack(spacing: AppTheme.Spacing.sm) {
             ZStack {
                 Circle()
-                    .fill(Color.accentColor.opacity(0.12))
+                    .fill(AppTheme.brand.opacity(0.12))
                     .frame(width: 36, height: 36)
                 
-                Image(systemName: "location.fill")
-                    .foregroundColor(viewModel.customStationName.isEmpty ? .accentColor : .orange)
-                    .font(.subheadline)
-                    .symbolEffect(.pulse, isActive: viewModel.locationManager.isLocating)
+                if viewModel.locationManager.isLocating && !isManual {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(AppTheme.brand)
+                } else {
+                    Image(systemName: "location.fill")
+                        .foregroundStyle(AppTheme.brand)
+                        .font(.subheadline)
+                }
             }
             
             Button {
@@ -175,20 +186,19 @@ public struct QuickSpotView: View {
                 showingStationAlert = true
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
-                        Text("STANDORT-STAMP")
-                            .font(.caption2.weight(.heavy))
+                    HStack(spacing: 6) {
+                        Text(viewModel.locationManager.isLocating && !isManual ? "GPS WIRD ERMITTELT" : "STANDORT-STAMP")
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(.secondary)
-                            .tracking(0.8)
+                            .tracking(0.6)
                         
-                        if !viewModel.customStationName.isEmpty {
+                        if isManual {
                             Text("MANUELL")
-                                .font(.system(size: 8, weight: .black))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 4)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(AppTheme.brand)
+                                .padding(.horizontal, 6)
                                 .padding(.vertical, 1)
-                                .background(Color.orange)
-                                .clipShape(Capsule())
+                                .background(AppTheme.brand.opacity(0.14), in: Capsule())
                         }
                     }
                     
@@ -205,59 +215,57 @@ public struct QuickSpotView: View {
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Standort oder Bahnhof anpassen: \(viewModel.effectiveStationName)")
             
             Spacer()
             
-            if !viewModel.customStationName.isEmpty {
+            if isManual {
                 Button {
                     viewModel.customStationName = ""
                     viewModel.locationManager.requestLocation()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(.secondary)
-                        .padding(8)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
                 }
+                .accessibilityLabel("Manuellen Standort zurücksetzen")
             } else {
                 Button {
-                    let generator = UIImpactFeedbackGenerator(style: .light)
-                    generator.impactOccurred()
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     viewModel.locationManager.requestLocation()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.caption.weight(.bold))
-                        .foregroundColor(.secondary)
-                        .padding(8)
-                        .background(Color(uiColor: .tertiarySystemGroupedBackground))
-                        .clipShape(Circle())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                        .background(AppTheme.surfaceElevated, in: Circle())
                 }
+                .accessibilityLabel("GPS-Standort aktualisieren")
             }
         }
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .appCard(padding: AppTheme.Spacing.sm)
     }
     
     private var trainSelectionSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Zug-Baureihe")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+            SectionHeaderView(
+                title: "Zug-Baureihe",
+                trailing: viewModel.selectedTrainModel == nil ? "Schnellauswahl" : nil
+            )
             
             if let selected = viewModel.selectedTrainModel {
-                // Ausgewählte Baureihe im Detail
                 Button {
-                    let impact = UIImpactFeedbackGenerator(style: .light)
-                    impact.impactOccurred()
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     showingTrainPicker = true
                 } label: {
                     HStack(spacing: 14) {
                         TrainImageView(assetName: selected.assetName)
-                            .frame(width: 100, height: 70)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .frame(width: 96, height: 68)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
                         
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack {
+                            HStack(spacing: 6) {
                                 Text(selected.seriesCode)
                                     .font(.headline.weight(.bold))
                                     .foregroundStyle(.primary)
@@ -270,93 +278,107 @@ public struct QuickSpotView: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             
-                            Text("Tippen zum Ändern")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
-                                .padding(.top, 2)
+                            HStack(spacing: 8) {
+                                Text("Tippen zum Ändern")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(AppTheme.brand)
+
+                                if !selected.isSpotted {
+                                    Text("Erstfund · 2× XP")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(AppTheme.gold)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(AppTheme.gold.opacity(0.14), in: Capsule())
+                                }
+                            }
+                            .padding(.top, 2)
                         }
                     }
-                    .padding(12)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(selected.rarity.color.opacity(0.4), lineWidth: 1.5)
+                    .appCard(
+                        radius: AppTheme.Radius.card,
+                        padding: AppTheme.Spacing.sm,
+                        borderColor: selected.rarity.color.opacity(0.45),
+                        lineWidth: 1.5
                     )
                 }
+                .buttonStyle(ScalePressButtonStyle())
             } else {
-                // Schnellauswahl Chips für Alltagszüge
                 VStack(spacing: 10) {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: AppTheme.Spacing.xs) {
                             ForEach(quickSelectTrains) { train in
                                 Button {
-                                    let impact = UIImpactFeedbackGenerator(style: .medium)
-                                    impact.impactOccurred()
+                                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                                     viewModel.selectedTrainModel = train
                                 } label: {
-                                    HStack(spacing: 8) {
+                                    HStack(spacing: AppTheme.Spacing.xs) {
                                         TrainImageView(assetName: train.assetName)
-                                            .frame(width: 38, height: 28)
-                                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                                            .frame(width: 40, height: 28)
+                                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                         
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(train.commercialName)
-                                                .font(.caption.weight(.bold))
+                                                .font(.caption.weight(.semibold))
                                                 .foregroundStyle(.primary)
+                                                .lineLimit(1)
                                             Text(train.seriesCode)
                                                 .font(.caption2)
                                                 .foregroundStyle(.secondary)
+                                                .lineLimit(1)
                                         }
                                     }
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 8)
-                                    .background(Color(uiColor: .secondarySystemGroupedBackground))
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .background(AppTheme.surface)
+                                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous)
+                                            .strokeBorder(AppTheme.borderSubtle, lineWidth: 1)
+                                    )
                                 }
+                                .buttonStyle(ScalePressButtonStyle())
                             }
                         }
                     }
                     
-                    // Haupt-Such-Button
                     Button {
-                        let impact = UIImpactFeedbackGenerator(style: .medium)
-                        impact.impactOccurred()
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         showingTrainPicker = true
                     } label: {
-                        HStack {
-                            Image(systemName: "magnifyingglass.circle.fill")
-                                .font(.title3)
-                                .foregroundStyle(Color.accentColor)
-                            Text("Alle Baureihen durchsuchen...")
-                                .font(.body.weight(.semibold))
+                        HStack(spacing: AppTheme.Spacing.sm) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppTheme.brand)
+                                .frame(width: 28, height: 28)
+                                .background(AppTheme.brand.opacity(0.12), in: Circle())
+                            Text("Alle Baureihen durchsuchen …")
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
-                        .padding(14)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .appCard(padding: 14)
                     }
+                    .buttonStyle(ScalePressButtonStyle())
                 }
             }
         }
     }
     
-    private var detailsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Details")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+    private var detailsAndPhotoSection: some View {
+        let pickerTitle = viewModel.selectedPhotoItem == nil ? "Mediathek" : "Foto lädt …"
+        return VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+            SectionHeaderView(title: "Details & Foto", trailing: "Optional")
             
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
+                HStack(spacing: AppTheme.Spacing.sm) {
                     Text("Tz-Nr.")
-                        .font(.subheadline.weight(.bold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 50, alignment: .leading)
+                        .frame(width: 52, alignment: .leading)
                     
                     TextField("z.B. 304 oder 8012", text: $viewModel.tzNumber)
                         .font(.body)
@@ -372,17 +394,18 @@ public struct QuickSpotView: View {
                             viewModel.tzNumber = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
+                        .accessibilityLabel("Triebzugnummer löschen")
                     }
                 }
                 .padding(14)
                 
                 Divider().padding(.leading, 14)
                 
-                HStack(spacing: 12) {
+                HStack(spacing: AppTheme.Spacing.sm) {
                     Image(systemName: "text.bubble")
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .frame(width: 24)
                     
                     TextField("Notiz (Gleis, Verspätung, Fahrtziel)", text: $viewModel.notes)
@@ -398,22 +421,14 @@ public struct QuickSpotView: View {
                             viewModel.notes = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
+                        .accessibilityLabel("Notiz löschen")
                     }
                 }
                 .padding(14)
             }
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-    }
-    
-    private var photoCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Beweisfoto (Optional)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+            .appCard(padding: 0)
             
             if let data = viewModel.photoData, let uiImage = UIImage(data: data) {
                 ZStack(alignment: .topTrailing) {
@@ -423,7 +438,7 @@ public struct QuickSpotView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 170)
                         .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
                     
                     Button {
                         viewModel.photoData = nil
@@ -431,148 +446,113 @@ public struct QuickSpotView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.title2)
-                            .foregroundStyle(.white, .black.opacity(0.6))
+                            .foregroundStyle(.white, .black.opacity(0.65))
                             .padding(10)
                     }
+                    .accessibilityLabel("Ausgewähltes Foto entfernen")
                 }
+                .padding(.top, AppTheme.Spacing.xxs)
             } else {
                 HStack(spacing: 10) {
                     Button {
-                        let impact = UIImpactFeedbackGenerator(style: .light)
-                        impact.impactOccurred()
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         if CameraPickerView.isCameraAvailable {
                             showingCamera = true
                         } else {
                             showCameraUnavailableAlert = true
                         }
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: AppTheme.Spacing.xs) {
                             Image(systemName: "camera.fill")
                                 .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppTheme.brand)
                             Text("Kamera")
                                 .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
                         }
-                        .foregroundColor(.accentColor)
                         .frame(maxWidth: .infinity)
-                        .padding(14)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .strokeBorder(Color.accentColor.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [6]))
-                        )
+                        .appCard(padding: 14)
                     }
+                    .buttonStyle(ScalePressButtonStyle())
 
                     PhotosPicker(selection: $viewModel.selectedPhotoItem, matching: .images) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: AppTheme.Spacing.xs) {
                             Image(systemName: "photo.on.rectangle")
                                 .font(.subheadline.weight(.semibold))
-                            Text("Mediathek")
+                                .foregroundStyle(AppTheme.brand)
+                            Text(pickerTitle)
                                 .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
                         }
-                        .foregroundColor(.accentColor)
                         .frame(maxWidth: .infinity)
-                        .padding(14)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .strokeBorder(Color.accentColor.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [6]))
-                        )
+                        .appCard(padding: 14)
                     }
+                    .buttonStyle(ScalePressButtonStyle())
                 }
+                .padding(.top, AppTheme.Spacing.xxs)
             }
         }
     }
     
-    private var submitButton: some View {
-        Button {
-            let generator = UIImpactFeedbackGenerator(style: .medium)
-            generator.impactOccurred()
-            _ = viewModel.saveSpotting(context: modelContext)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.title3.bold())
-                Text("Sichtung erfassen")
-                    .font(.headline.weight(.bold))
+    private var stickySubmitBar: some View {
+        VStack(spacing: 0) {
+            Divider()
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                focusedField = nil
+                _ = viewModel.saveSpotting(context: modelContext)
+            } label: {
+                HStack(spacing: AppTheme.Spacing.xs) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3.weight(.semibold))
+                    Text("Sichtung erfassen")
+
+                    if let xp = previewExpectedXP {
+                        Spacer()
+                        Text("+\(xp) XP")
+                            .font(.caption.weight(.bold))
+                            .monospacedDigit()
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.white.opacity(0.22), in: Capsule())
+                    }
+                }
             }
-            .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(
-                viewModel.selectedTrainModel != nil
-                    ? Color.accentColor
-                    : Color.gray.opacity(0.35)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: viewModel.selectedTrainModel != nil ? Color.accentColor.opacity(0.35) : .clear, radius: 10, y: 5)
+            .buttonStyle(PrimaryActionButtonStyle())
+            .disabled(viewModel.selectedTrainModel == nil || viewModel.isSaving || (viewModel.selectedPhotoItem != nil && viewModel.photoData == nil))
+            .padding(.horizontal, AppTheme.Spacing.md)
+            .padding(.vertical, AppTheme.Spacing.sm)
         }
-        .disabled(viewModel.selectedTrainModel == nil || viewModel.isSaving)
-        .padding(.top, 6)
+        .background(.ultraThinMaterial)
     }
     
     private var successToast: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(
-                        viewModel.isFirstCatch
-                            ? LinearGradient(colors: [Color.yellow, Color.orange], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            : LinearGradient(colors: [Color.green, Color.mint], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-                    .frame(width: 44, height: 44)
-                
-                Image(systemName: viewModel.isFirstCatch ? "trophy.fill" : "checkmark")
-                    .font(.title3.bold())
-                    .foregroundColor(.white)
-            }
-            
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(viewModel.isFirstCatch ? "🎉 NEUER ZUG ENTDECKT!" : (viewModel.isNewTzUnit ? "Neuer Triebzug erfasst!" : "Zug erfasst!"))
-                        .font(.headline.weight(.heavy))
-                        .foregroundStyle(viewModel.isFirstCatch ? Color.orange : Color.primary)
-                    
-                    if viewModel.isFirstCatch {
-                        Text("ERSTFUND")
-                            .font(.system(size: 8, weight: .black))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(Color.orange)
-                            .clipShape(Capsule())
-                    } else if viewModel.isNewTzUnit {
-                        Text("+TZ-BONUS")
-                            .font(.system(size: 8, weight: .black))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(Color.teal)
-                            .clipShape(Capsule())
-                    }
-                }
-                
-                Text(viewModel.isFirstCatch
-                    ? "Erstmals im Train-Dex! +\(viewModel.earnedPoints) XP (inkl. Erstfund-Bonus)"
-                    : "+\(viewModel.earnedPoints) XP deinem Bahn-Score gutgeschrieben.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(viewModel.isFirstCatch ? Color.orange.opacity(0.4) : Color.clear, lineWidth: 1.5)
+        Group {
+            if viewModel.isFirstCatch {
+                AppToastBanner(
+                    icon: "trophy.fill",
+                    tint: AppTheme.gold,
+                    title: "Erstfund im Train-Dex!",
+                    subtitle: "+\(viewModel.earnedPoints) XP (inkl. 2× Erstfund-Bonus)",
+                    badge: "ERSTFUND"
                 )
-        )
-        .shadow(color: viewModel.isFirstCatch ? Color.orange.opacity(0.25) : Color.black.opacity(0.12), radius: 16, y: 8)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+            } else if viewModel.isNewTzUnit {
+                AppToastBanner(
+                    icon: "checkmark.circle.fill",
+                    tint: AppTheme.success,
+                    title: "Neuer Triebzug erfasst",
+                    subtitle: "+\(viewModel.earnedPoints) XP deinem Bahn-Score gutgeschrieben.",
+                    badge: "+TZ-BONUS"
+                )
+            } else {
+                AppToastBanner(
+                    icon: "checkmark.circle.fill",
+                    tint: AppTheme.success,
+                    title: "Sichtung erfasst",
+                    subtitle: "+\(viewModel.earnedPoints) XP deinem Bahn-Score gutgeschrieben."
+                )
+            }
+        }
     }
 }
 
@@ -600,8 +580,7 @@ struct TrainPickerSheet: View {
         NavigationStack {
             List(filteredTrains) { train in
                 Button {
-                    let impact = UIImpactFeedbackGenerator(style: .light)
-                    impact.impactOccurred()
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     selectedTrain = train
                     dismiss()
                 } label: {
@@ -611,10 +590,18 @@ struct TrainPickerSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         
                         VStack(alignment: .leading, spacing: 2) {
-                            HStack {
+                            HStack(spacing: 6) {
                                 Text(train.seriesCode)
                                     .font(.headline)
                                     .foregroundStyle(.primary)
+
+                                if train.isSpotted {
+                                    Image(systemName: "checkmark.seal.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.success)
+                                        .accessibilityLabel("Bereits entdeckt")
+                                }
+
                                 Spacer()
                                 RarityBadgeView(rarity: train.rarity, style: .minimal)
                             }

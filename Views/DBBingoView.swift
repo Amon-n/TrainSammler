@@ -3,6 +3,7 @@ import SwiftData
 
 public struct DBBingoView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel = BingoViewModel()
     @State private var showingEditTitleSheet = false
     @State private var showingHistorySheet = false
@@ -28,8 +29,8 @@ public struct DBBingoView: View {
                     pendingDifficulty = nil
                     showDiscardOnSwitchAlert = true
                 } else {
-                    withAnimation(.snappy) {
-                        viewModel.startNewGame(context: modelContext, size: newSize, title: viewModel.tripName)
+                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
+                        _ = viewModel.startNewGame(context: modelContext, size: newSize, title: viewModel.tripName)
                     }
                 }
             }
@@ -46,9 +47,8 @@ public struct DBBingoView: View {
                     pendingGridSize = nil
                     showDiscardOnSwitchAlert = true
                 } else {
-                    viewModel.difficultyMode = newMode
-                    withAnimation(.snappy) {
-                        viewModel.startNewGame(context: modelContext, size: viewModel.selectedGridSize, title: viewModel.tripName)
+                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
+                        _ = viewModel.startNewGame(context: modelContext, size: viewModel.selectedGridSize, title: viewModel.tripName, mode: newMode)
                     }
                 }
             }
@@ -58,27 +58,27 @@ public struct DBBingoView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                Color(uiColor: .systemGroupedBackground)
+                AppTheme.canvas
                     .ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 16) {
-                        // 1. Ruhiger Reise-Header & Raster-Auswahl
+                    VStack(spacing: AppTheme.Spacing.md) {
+                        // 1. Ruhiger Reise-Header, Goal-Gradient-Fortschritt & Raster-Auswahl
                         headerControlCard
 
-                        // 2. Das minimalistische Bingo-Spielfeld
+                        // 2. Das Bingo-Spielfeld mit hervorgehobenen Gewinnlinien
                         if let game = viewModel.activeGame {
                             bingoGrid(game: game)
                         } else {
-                            ProgressView()
+                            Button("Brett laden") { viewModel.loadOrCreateGame(context: modelContext) }
                                 .padding(.vertical, 40)
                         }
 
-                        // 3. Dezent integrierter „Reise beenden“-Button
+                        // 3. Abschluss-Bereich (Option A1: Speichern nur auf Wunsch)
                         finishTripButton
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, AppTheme.Spacing.md)
+                    .padding(.vertical, AppTheme.Spacing.sm)
                 }
                 .scrollDismissesKeyboard(.interactively)
 
@@ -101,23 +101,13 @@ public struct DBBingoView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if let game = viewModel.activeGame {
-                            if let cardImage = ShareCardRenderer.renderBingoCard(game: game) {
-                                ShareLink(
-                                    item: cardImage,
-                                    subject: Text("Mein DB-Bingo Zwischenstand"),
-                                    message: Text(shareText(for: game)),
-                                    preview: SharePreview("DB-Bingo Karte", image: Image(uiImage: cardImage.uiImage))
-                                ) {
-                                    Label("Als Bild-Karte teilen", systemImage: "square.and.arrow.up")
-                                }
-                            } else {
-                                ShareLink(
-                                    item: shareText(for: game),
-                                    subject: Text("Mein DB-Bingo Zwischenstand"),
-                                    message: Text(shareText(for: game))
-                                ) {
-                                    Label("Spielstand teilen", systemImage: "square.and.arrow.up")
-                                }
+                            ShareLink(
+                                item: LazyBingoShareCard(game: game),
+                                subject: Text("Mein DB-Bingo Zwischenstand"),
+                                message: Text(shareText(for: game)),
+                                preview: SharePreview("DB-Bingo Karte")
+                            ) {
+                                Label("Als Bild-Karte teilen", systemImage: "square.and.arrow.up")
                             }
                         }
 
@@ -148,13 +138,14 @@ public struct DBBingoView: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel("Weitere Optionen")
                 }
             }
             .alert("Brett neu mischen?", isPresented: $viewModel.showNewGameAlert) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Neu mischen", role: .destructive) {
-                    withAnimation(.snappy) {
-                        viewModel.startNewGame(
+                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
+                        _ = viewModel.startNewGame(
                             context: modelContext,
                             size: viewModel.selectedGridSize,
                             title: viewModel.tripName
@@ -167,7 +158,7 @@ public struct DBBingoView: View {
             .alert("Runde ohne Speichern zurücksetzen?", isPresented: $viewModel.showDiscardRoundAlert) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Zurücksetzen", role: .destructive) {
-                    withAnimation(.snappy) {
+                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                         viewModel.discardCurrentRound(context: modelContext)
                     }
                 }
@@ -180,17 +171,16 @@ public struct DBBingoView: View {
                     pendingDifficulty = nil
                 }
                 Button("Verwerfen & wechseln", role: .destructive) {
-                    if let targetDiff = pendingDifficulty {
-                        viewModel.difficultyMode = targetDiff
-                    }
+                    let targetMode = pendingDifficulty
                     let targetSize = pendingGridSize ?? viewModel.selectedGridSize
                     pendingGridSize = nil
                     pendingDifficulty = nil
-                    withAnimation(.snappy) {
-                        viewModel.startNewGame(
+                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
+                        _ = viewModel.startNewGame(
                             context: modelContext,
                             size: targetSize,
-                            title: viewModel.tripName
+                            title: viewModel.tripName,
+                            mode: targetMode
                         )
                     }
                 }
@@ -210,16 +200,30 @@ public struct DBBingoView: View {
                 if viewModel.showTripSavedToast {
                     tripSavedToast
                         .transition(.move(edge: .top).combined(with: .opacity))
+                } else if viewModel.showRareHitToast {
+                    rareHitToast
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.showTripSavedToast)
+            .animation(reduceMotion ? nil : AppTheme.Motion.snappy, value: viewModel.showTripSavedToast)
+            .animation(reduceMotion ? nil : AppTheme.Motion.snappy, value: viewModel.showRareHitToast)
             .task(id: viewModel.showTripSavedToast) {
                 guard viewModel.showTripSavedToast else { return }
                 try? await Task.sleep(for: .seconds(3.5))
-                withAnimation {
+                guard !Task.isCancelled else { return }
+                withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                     viewModel.showTripSavedToast = false
                 }
             }
+            .task(id: viewModel.showRareHitToast) {
+                guard viewModel.showRareHitToast else { return }
+                try? await Task.sleep(for: .seconds(2.8))
+                guard !Task.isCancelled else { return }
+                withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
+                    viewModel.showRareHitToast = false
+                }
+            }
+            .operationError($viewModel.errorMessage)
             .onAppear {
                 viewModel.loadOrCreateGame(context: modelContext)
             }
@@ -242,7 +246,7 @@ public struct DBBingoView: View {
             ? "BINGO! (+\(game.earnedXP) XP)"
             : "\(checked.count)/\(game.cells.filter { !$0.isJoker }.count) Treffer (+\(game.earnedXP) XP)"
 
-        var text = "🚆 DB-Bingo (\(title)): \(status)\n\n"
+        var text = "DB-Bingo (\(title)): \(status)\n\n"
         if !checked.isEmpty {
             for c in checked.prefix(6) {
                 text += "• \(c.text)\n"
@@ -254,19 +258,35 @@ public struct DBBingoView: View {
         return text
     }
 
-    // MARK: - 1. Ruhiger Reise-Header & Raster-Auswahl
+    // MARK: - 1. Ruhiger Reise-Header, Goal-Gradient-Fortschritt & Raster-Auswahl
     private var headerControlCard: some View {
-        let checkedCount = viewModel.activeGame?.checkedIncidentsCount ?? 0
-        let totalCount = viewModel.activeGame?.cells.filter { !$0.isJoker }.count ?? 9
-        let earnedXP = viewModel.activeGame?.earnedXP ?? 0
+        let game = viewModel.activeGame
+        let size = game?.gridSize ?? viewModel.selectedGridSize
+        let checkedCount = game?.checkedIncidentsCount ?? 0
+        let totalCount = game?.cells.filter { !$0.isJoker }.count ?? (size * size)
+        let earnedXP = game?.earnedXP ?? 0
+        let isBingo = game?.isBingoAchieved == true
+        let bestLine = game?.bestLineCheckedCount ?? 0
+        let remaining = game?.remainingForBingo ?? size
+        let progress = isBingo ? 1.0 : (size > 0 ? Double(bestLine) / Double(size) : 0.0)
 
-        return VStack(spacing: 12) {
+        let statusText: String = {
+            if isBingo {
+                return "Bingo erreicht!"
+            } else if remaining == 1 {
+                return "Nur noch 1 Treffer bis zum Bingo!"
+            } else {
+                return "Beste Reihe: \(bestLine)/\(size) · \(checkedCount)/\(totalCount) Treffer"
+            }
+        }()
+
+        return VStack(spacing: AppTheme.Spacing.sm) {
             HStack(alignment: .center, spacing: 10) {
                 Button {
                     tempTitle = viewModel.activeGame?.travelTitle ?? ""
                     showingEditTitleSheet = true
                 } label: {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
                             Text(viewModel.activeGame?.travelTitle ?? "Aktuelle Zugfahrt")
                                 .font(.headline)
@@ -277,42 +297,41 @@ public struct DBBingoView: View {
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
 
-                            if viewModel.activeGame?.isBingoAchieved == true {
+                            if isBingo {
                                 Text("BINGO")
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(.caption2.weight(.bold))
                                     .foregroundStyle(.white)
-                                    .padding(.horizontal, 6)
+                                    .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background(Color.green, in: Capsule())
+                                    .background(AppTheme.successFill, in: Capsule())
                             }
                         }
 
                         HStack(spacing: 6) {
-                            Text("\(checkedCount) von \(totalCount) Treffern")
-                                .font(.caption)
+                            Text(viewModel.difficultyMode.shortTitle)
+                                .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.secondary)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(AppTheme.surfaceElevated, in: Capsule())
 
-                            if earnedXP > 0 {
-                                Text("•")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                                Text("+\(earnedXP) XP")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color.accentColor)
-                            } else {
-                                Text("•")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                                Text(viewModel.difficultyMode.shortTitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                            Text(statusText)
+                                .font(.caption.weight(remaining == 1 && !isBingo ? .semibold : .regular))
+                                .foregroundStyle(isBingo ? AppTheme.success : (remaining == 1 ? AppTheme.brand : .secondary))
+                                .monospacedDigit()
+                                .lineLimit(1)
                         }
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Fahrt umbenennen: \(viewModel.activeGame?.travelTitle ?? "Aktuelle Zugfahrt")")
 
                 Spacer()
+
+                if earnedXP > 0 {
+                    XPBadgePill(xp: earnedXP)
+                        .contentTransition(.numericText())
+                }
 
                 Button {
                     viewModel.showNewGameAlert = true
@@ -321,10 +340,16 @@ public struct DBBingoView: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 32, height: 32)
-                        .background(Color(uiColor: .tertiarySystemGroupedBackground), in: Circle())
+                        .background(AppTheme.surfaceElevated, in: Circle())
                 }
                 .accessibilityLabel("Brett neu mischen")
             }
+
+            AppProgressBar(
+                progress: progress,
+                tint: isBingo ? AppTheme.success : AppTheme.brand,
+                height: 6
+            )
 
             Picker("Rastergröße", selection: gridSizeBinding) {
                 Text("3×3").tag(3)
@@ -333,11 +358,7 @@ public struct DBBingoView: View {
             }
             .pickerStyle(.segmented)
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-        )
+        .appCard(padding: 14)
     }
 
     // MARK: - 2. Minimalistisches Bingo-Spielfeld
@@ -345,28 +366,26 @@ public struct DBBingoView: View {
         let size = game.gridSize
         let spacing: CGFloat = size == 5 ? 6 : 8
         let columns = Array(repeating: GridItem(.flexible(), spacing: spacing), count: size)
+        let winningIndices = game.winningCellIndices
 
         return LazyVGrid(columns: columns, spacing: spacing) {
             ForEach(game.sortedCells) { cell in
                 BingoCellView(
                     cell: cell,
                     gridSize: size,
+                    isWinningCell: winningIndices.contains(cell.positionIndex),
                     onTap: {
                         viewModel.toggleCell(cell, context: modelContext)
                     },
                     onReplace: {
-                        withAnimation(.snappy) {
+                        withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                             viewModel.replaceSingleCell(cell, context: modelContext)
                         }
                     }
                 )
             }
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-        )
+        .appCard(radius: AppTheme.Radius.hero, padding: 10)
     }
 
     // MARK: - 3. Dezenter Abschluss-Bereich (Option A1: Speichern nur auf Wunsch)
@@ -380,8 +399,7 @@ public struct DBBingoView: View {
             if hasProgress {
                 VStack(spacing: 10) {
                     Button {
-                        let impact = UIImpactFeedbackGenerator(style: .light)
-                        impact.impactOccurred()
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         tempTitle = viewModel.activeGame?.travelTitle ?? ""
                         viewModel.showFinishTripSheet = true
                     } label: {
@@ -390,25 +408,18 @@ public struct DBBingoView: View {
                                 .font(.subheadline.weight(.semibold))
 
                             Text("Fahrt im Logbuch speichern")
-                                .font(.subheadline.weight(.semibold))
 
                             Spacer()
 
                             Text("+\(xp) XP")
                                 .font(.caption.weight(.bold))
+                                .monospacedDigit()
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(.white.opacity(0.2), in: Capsule())
+                                .background(.white.opacity(0.22), in: Capsule())
                         }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(isBingo ? Color.green : Color.accentColor)
-                        )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PrimaryActionButtonStyle(tint: isBingo ? AppTheme.successFill : AppTheme.brand))
 
                     Button(role: .destructive) {
                         viewModel.showDiscardRoundAlert = true
@@ -424,7 +435,7 @@ public struct DBBingoView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, AppTheme.Spacing.sm)
                     .padding(.vertical, 6)
             }
         }
@@ -433,20 +444,24 @@ public struct DBBingoView: View {
     // MARK: - 4. Gewinn-Overlay
     private var bingoWinOverlay: some View {
         ZStack {
-            Color.black.opacity(0.4)
+            Color.black.opacity(0.45)
                 .ignoresSafeArea()
                 .onTapGesture {
-                    withAnimation {
+                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                         viewModel.showWinAnimation = false
                     }
                 }
 
             VStack(spacing: 18) {
                 Image(systemName: "trophy.fill")
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundStyle(.orange)
+                    .font(.system(size: 38, weight: .bold))
+                    .foregroundStyle(AppTheme.gold)
                     .frame(width: 76, height: 76)
-                    .background(Color.orange.opacity(0.14), in: Circle())
+                    .background(AppTheme.gold.opacity(0.14), in: Circle())
+                    .overlay(
+                        Circle()
+                            .strokeBorder(AppTheme.gold.opacity(0.32), lineWidth: 1)
+                    )
 
                 VStack(spacing: 6) {
                     Text("Bingo!")
@@ -458,115 +473,106 @@ public struct DBBingoView: View {
                         .foregroundStyle(.secondary)
 
                     if let xp = viewModel.activeGame?.earnedXP {
-                        Text("+\(xp) Bahn-XP")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.accentColor)
+                        XPBadgePill(xp: xp)
                             .padding(.top, 2)
                     }
                 }
 
                 VStack(spacing: 10) {
                     Button {
-                        withAnimation(.snappy) {
+                        withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                             viewModel.showWinAnimation = false
                         }
                         tempTitle = viewModel.activeGame?.travelTitle ?? ""
                         viewModel.showFinishTripSheet = true
                     } label: {
                         Text("Im Logbuch speichern")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
+                    .buttonStyle(PrimaryActionButtonStyle(tint: AppTheme.successFill))
 
-                    if let game = viewModel.activeGame,
-                       let cardImage = ShareCardRenderer.renderBingoCard(game: game) {
-                        ShareLink(
-                            item: cardImage,
-                            subject: Text("DB-Bingo gewonnen!"),
-                            message: Text(shareText(for: game)),
-                            preview: SharePreview("DB-Bingo Karte", image: Image(uiImage: cardImage.uiImage))
-                        ) {
-                            Label("Bingo-Karte teilen", systemImage: "square.and.arrow.up")
+                    HStack(spacing: 10) {
+                        if let game = viewModel.activeGame {
+                            ShareLink(
+                                item: LazyBingoShareCard(game: game),
+                                subject: Text("DB-Bingo gewonnen!"),
+                                message: Text(shareText(for: game)),
+                                preview: SharePreview("DB-Bingo Karte")
+                            ) {
+                                Label("Teilen", systemImage: "square.and.arrow.up")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(AppTheme.brand)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 11)
+                                    .background(AppTheme.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
+                            }
+                        }
+
+                        Button {
+                            withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
+                                viewModel.showWinAnimation = false
+                            }
+                        } label: {
+                            Text("Weiterspielen")
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(.primary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .padding(.vertical, 11)
+                                .background(AppTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
                         }
                     }
 
                     Button {
-                        withAnimation(.snappy) {
-                            viewModel.showWinAnimation = false
-                        }
-                    } label: {
-                        Text("Weiterspielen")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-
-                    Button {
-                        withAnimation(.snappy) {
+                        withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                             viewModel.showWinAnimation = false
                             viewModel.discardCurrentRound(context: modelContext)
                         }
                     } label: {
                         Text("Ohne Speichern neu starten")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                     }
                 }
             }
-            .padding(24)
+            .padding(AppTheme.Spacing.xl)
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color(uiColor: .systemBackground))
+                RoundedRectangle(cornerRadius: AppTheme.Radius.modal, style: .continuous)
+                    .fill(AppTheme.tileBackground)
                     .shadow(color: .black.opacity(0.18), radius: 20, y: 10)
             )
-            .padding(32)
+            .overlay(
+                RoundedRectangle(cornerRadius: AppTheme.Radius.modal, style: .continuous)
+                    .strokeBorder(AppTheme.borderSubtle, lineWidth: 1)
+            )
+            .padding(AppTheme.Spacing.xl)
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+        .transition(.opacity.combined(with: .scale(scale: 0.94)))
     }
 
-    // MARK: - Toast nach „Reise beenden“
+    // MARK: - Toasts
     private var tripSavedToast: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.title3)
-                .foregroundStyle(.green)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Fahrt gespeichert")
-                    .font(.subheadline.weight(.semibold))
-                Text("\(viewModel.lastSavedTripTitle) • +\(viewModel.lastSavedTripXP) XP")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer()
-
-            Button("Logbuch") {
+        AppToastBanner(
+            icon: "checkmark.circle.fill",
+            tint: AppTheme.success,
+            title: "Fahrt gespeichert",
+            subtitle: "\(viewModel.lastSavedTripTitle) • +\(viewModel.lastSavedTripXP) XP",
+            actionTitle: "Logbuch",
+            onAction: {
                 viewModel.showTripSavedToast = false
                 openLogbook()
             }
-            .font(.caption.weight(.semibold))
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        )
+    }
+
+    private var rareHitToast: some View {
+        AppToastBanner(
+            icon: "sparkles",
+            tint: AppTheme.gold,
+            title: "Seltener Treffer!",
+            subtitle: "\(viewModel.lastRareHitTitle) • +\(viewModel.lastRareHitXP) XP",
+            badge: "SELTEN"
+        )
     }
 
     // MARK: - Sheet: Reise beenden & speichern
@@ -575,18 +581,18 @@ public struct DBBingoView: View {
         let checkedCount = game?.checkedIncidentsCount ?? 0
         let totalCount = game?.cells.filter { !$0.isJoker }.count ?? 9
         let xp = game?.earnedXP ?? 0
-        let quickTitles = ["Pendelfahrt", "Fernverkehr (ICE)", "Heimfahrt", "Wochenendtrip", "Regionalbahn"]
+        let quickTitles = ["Pendelfahrt", "Fernverkehr (ICE)", "Heimfahrt", "Wochenendtrip", "Intercity"]
 
         return NavigationStack {
             Form {
                 Section {
-                    HStack(spacing: 12) {
+                    HStack(spacing: AppTheme.Spacing.sm) {
                         Image(systemName: game?.isBingoAchieved == true ? "trophy.fill" : "flag.checkered")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(game?.isBingoAchieved == true ? Color.green : Color.accentColor)
+                            .foregroundStyle(game?.isBingoAchieved == true ? AppTheme.success : AppTheme.brand)
                             .frame(width: 40, height: 40)
                             .background(
-                                (game?.isBingoAchieved == true ? Color.green : Color.accentColor).opacity(0.12),
+                                (game?.isBingoAchieved == true ? AppTheme.success : AppTheme.brand).opacity(0.12),
                                 in: Circle()
                             )
 
@@ -596,6 +602,7 @@ public struct DBBingoView: View {
                             Text("\(checkedCount) von \(totalCount) Treffern • +\(xp) XP")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .monospacedDigit()
                         }
                     }
                     .padding(.vertical, 2)
@@ -607,7 +614,7 @@ public struct DBBingoView: View {
                         .submitLabel(.done)
 
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: AppTheme.Spacing.xs) {
                             ForEach(quickTitles, id: \.self) { suggestion in
                                 Button {
                                     tempTitle = suggestion
@@ -618,7 +625,7 @@ public struct DBBingoView: View {
                                         .padding(.vertical, 6)
                                         .background(
                                             tempTitle == suggestion
-                                                ? Color.accentColor
+                                                ? AppTheme.brand
                                                 : Color.secondary.opacity(0.12),
                                             in: Capsule()
                                         )
@@ -643,11 +650,11 @@ public struct DBBingoView: View {
                         }
                         .foregroundStyle(.white)
                     }
-                    .listRowBackground(Color.accentColor)
+                    .listRowBackground(AppTheme.brand)
 
                     Button(role: .destructive) {
                         viewModel.showFinishTripSheet = false
-                        withAnimation(.snappy) {
+                        withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                             viewModel.discardCurrentRound(context: modelContext)
                         }
                     } label: {
@@ -677,12 +684,14 @@ public struct DBBingoView: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .operationError($viewModel.errorMessage)
+        .presentationDetents([.medium, .large])
     }
 
     private func completeAndSaveTrip() {
-        viewModel.showFinishTripSheet = false
-        viewModel.finishCurrentTrip(context: modelContext, customTitle: tempTitle)
+        if viewModel.finishCurrentTrip(context: modelContext, customTitle: tempTitle) != nil {
+            viewModel.showFinishTripSheet = false
+        }
     }
 
     // MARK: - Edit Title Sheet
@@ -713,14 +722,15 @@ public struct DBBingoView: View {
                 }
             }
         }
-        .presentationDetents([.height(220)])
+        .operationError($viewModel.errorMessage)
+        .presentationDetents([.height(220), .large])
     }
 
     private func saveTitle() {
         let trimmed = tempTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         viewModel.activeGame?.travelTitle = trimmed.isEmpty ? nil : trimmed
+        guard viewModel.save(modelContext) else { return }
         viewModel.tripName = trimmed
-        try? modelContext.save()
         showingEditTitleSheet = false
     }
 }
@@ -729,24 +739,26 @@ public struct DBBingoView: View {
 struct BingoCellView: View {
     let cell: BingoCell
     let gridSize: Int
+    var isWinningCell: Bool = false
     let onTap: () -> Void
     var onReplace: (() -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var cellHeight: CGFloat {
         switch gridSize {
-        case 3: return 102
-        case 4: return 84
-        case 5: return 72
-        default: return 84
+        case 3: return 104
+        case 4: return 86
+        case 5: return 74
+        default: return 86
         }
     }
 
-    private var fontSize: CGFloat {
+    private var textFont: Font {
         switch gridSize {
-        case 3: return 13
-        case 4: return 11
-        case 5: return 9.5
-        default: return 11
+        case 3: return .footnote
+        case 4: return .caption
+        default: return .caption2
         }
     }
 
@@ -759,23 +771,45 @@ struct BingoCellView: View {
         }
     }
 
+    private var tileFill: Color {
+        if cell.isJoker {
+            return AppTheme.goldFill
+        } else if isWinningCell {
+            return AppTheme.successFill
+        } else if cell.isChecked {
+            return AppTheme.brand
+        } else {
+            return AppTheme.tileBackground
+        }
+    }
+
+    private var tileBorderColor: Color {
+        if cell.isChecked {
+            return .clear
+        } else if cell.rarity == .rare {
+            return AppTheme.gold.opacity(0.45)
+        } else {
+            return AppTheme.borderSubtle
+        }
+    }
+
     var body: some View {
         Button(action: onTap) {
-            ZStack(alignment: .topTrailing) {
+            ZStack {
                 VStack(spacing: gridSize == 5 ? 3 : 5) {
                     Image(systemName: cell.iconName)
                         .font(.system(size: iconSize, weight: .medium))
                         .foregroundStyle(
                             cell.isChecked
                                 ? .white
-                                : Color.accentColor.opacity(0.85)
+                                : (cell.rarity == .rare ? AppTheme.gold : AppTheme.brand.opacity(0.88))
                         )
 
                     Text(cell.text)
-                        .font(.system(size: fontSize, weight: cell.isChecked ? .semibold : .medium))
+                        .font(textFont.weight(cell.isChecked ? .semibold : .medium))
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
-                        .minimumScaleFactor(0.62)
+                        .minimumScaleFactor(0.68)
                         .allowsTightening(true)
                         .foregroundStyle(cell.isChecked ? .white : .primary)
                         .fixedSize(horizontal: false, vertical: false)
@@ -786,40 +820,53 @@ struct BingoCellView: View {
                 .frame(height: cellHeight)
 
                 if cell.isChecked && !cell.isJoker {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: gridSize == 5 ? 9 : 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .padding(gridSize == 5 ? 4 : 6)
+                    VStack {
+                        HStack {
+                            Spacer()
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: gridSize == 5 ? 9 : 11, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .padding(gridSize == 5 ? 4 : 6)
+                        }
+                        Spacer()
+                    }
+                } else if !cell.isChecked && cell.rarity == .rare {
+                    VStack {
+                        HStack {
+                            Circle()
+                                .fill(AppTheme.gold)
+                                .frame(width: 5, height: 5)
+                                .padding(gridSize == 5 ? 5 : 7)
+                            Spacer()
+                        }
+                        Spacer()
+                    }
                 }
             }
             .background(
-                RoundedRectangle(cornerRadius: gridSize == 5 ? 10 : 12, style: .continuous)
-                    .fill(
-                        cell.isChecked
-                            ? (cell.isJoker ? Color.orange : Color.accentColor)
-                            : Color(uiColor: .systemBackground)
-                    )
+                RoundedRectangle(cornerRadius: gridSize == 5 ? 10 : AppTheme.Radius.tile, style: .continuous)
+                    .fill(tileFill)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: gridSize == 5 ? 10 : 12, style: .continuous)
-                    .strokeBorder(
-                        cell.isChecked
-                            ? Color.clear
-                            : Color.primary.opacity(0.06),
-                        lineWidth: 1
-                    )
+                RoundedRectangle(cornerRadius: gridSize == 5 ? 10 : AppTheme.Radius.tile, style: .continuous)
+                    .strokeBorder(tileBorderColor, lineWidth: 1)
             )
-            .animation(.easeInOut(duration: 0.18), value: cell.isChecked)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: cell.isChecked)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isWinningCell)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityLabel(cell.isJoker ? "Freifeld" : "\(cell.text), \(cell.rarity.displayName)")
+        .accessibilityValue(cell.isChecked ? "Abgehakt" : "Offen")
+        .accessibilityIdentifier(cell.isJoker ? "bingo-joker" : "bingo-\(cell.rarity.rawValue)-\(cell.positionIndex)")
         .contextMenu {
             if !cell.isJoker {
-                Section("\(cell.rarity.displayName) • ca. \(cell.likelihoodPercent)% Chance • \(cell.category)") {
+                Section("\(cell.rarity.displayName) · \(cell.category)") {
                     Button {
                         onTap()
                     } label: {
                         Label(
-                            cell.isChecked ? "Markierung aufheben" : "Abhaken (+\(cell.rarity.xpPoints) XP)",
+                            cell.isChecked ? "Markierung aufheben" : "Abhaken · \(cell.rarity.displayName) · +\(cell.rarity.xpPoints) XP",
                             systemImage: cell.isChecked ? "xmark.circle" : "checkmark.circle"
                         )
                     }
@@ -832,6 +879,40 @@ struct BingoCellView: View {
                         }
                     }
                 }
+            }
+        } preview: {
+            if !cell.isJoker {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label(cell.rarity.displayName, systemImage: cell.iconName)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(cell.rarity.badgeColor)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(cell.rarity.badgeColor.opacity(0.14), in: Capsule())
+
+                        Spacer()
+
+                        XPBadgePill(xp: cell.rarity.xpPoints)
+                    }
+
+                    Text(cell.category)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    Text(cell.text)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+
+                    if let rule = cell.rule {
+                        Text(rule)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(16)
+                .frame(width: 280, alignment: .leading)
+                .background(AppTheme.tileBackground)
             }
         }
     }

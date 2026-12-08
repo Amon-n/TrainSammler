@@ -22,6 +22,7 @@ public struct TrainDetailView: View {
     
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     @State private var selectedPhotoIndex: Int = 0
     @State private var isShowingSpotSheet = false
@@ -36,6 +37,7 @@ public struct TrainDetailView: View {
     // Direkt-Spotting Form
     @State private var tzInput: String = ""
     @State private var notesInput: String = ""
+    @State private var formError: String?
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var capturedPhotoData: Data?
     
@@ -45,7 +47,7 @@ public struct TrainDetailView: View {
     }
     @FocusState private var spotFocusedField: SpotField?
     
-    private let locationManager = LocationManager()
+    @State private var locationManager = LocationManager()
     
     public init(train: TrainModel) {
         self.train = train
@@ -55,14 +57,12 @@ public struct TrainDetailView: View {
     private var allPhotos: [DetailPhotoItem] {
         var items: [DetailPhotoItem] = []
         
-        // 1. Eigene Fotos des Nutzers für diesen Zug
         for spot in train.spottings.sorted(by: { $0.spottedAt > $1.spottedAt }) {
             if let data = spot.photoData {
                 items.append(.user(id: spot.id, data: data, station: spot.stationOrLocationName, date: spot.spottedAt))
             }
         }
         
-        // 2. Offizielle kuratierte Katalog-Bilder mit charakteristischen Merkmalen
         for photo in train.galleryPhotos {
             items.append(.catalog(photo: photo))
         }
@@ -73,9 +73,8 @@ public struct TrainDetailView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    
-                    // 1. Flüssig wischbare Bildergalerie & Thumbnail-Leiste
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
+                    // 1. Flüssig wischbare Bildergalerie, Thumbnail-Leiste & aktive Bildbeschreibung
                     heroGallerySection
                     
                     // 2. Titel & Baureihe & Seltenheit
@@ -87,10 +86,7 @@ public struct TrainDetailView: View {
                     // 4. Spotter-Guide ("Woran erkenne ich ihn?")
                     spotterGuideSection
                     
-                    // 5. Zug-Charakteristiken & Galerie-Details
-                    trainCharacteristicsGallerySection
-                    
-                    // 6. Beschreibung & Details
+                    // 5. Beschreibung & Details
                     overviewSection
                     
                     // 6. Deine Sichtungen (inkl. Fotovorschau)
@@ -99,9 +95,9 @@ public struct TrainDetailView: View {
                     // 7. Action Button: Jetzt erfassen
                     spotActionButton
                 }
-                .padding(.top, 8)
+                .padding(.top, AppTheme.Spacing.xs)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(AppTheme.canvas)
             .navigationTitle(train.seriesCode)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -135,23 +131,25 @@ public struct TrainDetailView: View {
             .task(id: spotSuccessToast) {
                 guard spotSuccessToast else { return }
                 try? await Task.sleep(for: .seconds(2.5))
-                withAnimation {
+                guard !Task.isCancelled else { return }
+                withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                     spotSuccessToast = false
                 }
             }
         }
     }
     
-    // MARK: - 1. Hero Gallery & Thumbnails
+    // MARK: - 1. Hero Gallery, Thumbnails & Aktive Bildunterschrift
     
     private var heroGallerySection: some View {
-        VStack(spacing: 10) {
-            let photos = allPhotos
-            
-            // A. Großer wischbarer Image Slider
+        let photos = allPhotos
+        let safeIndex = min(selectedPhotoIndex, max(0, photos.count - 1))
+
+        return VStack(spacing: 10) {
+            // A. Großer wischbarer Image Slider (ohne überladenen Text am unteren Bildrand)
             TabView(selection: $selectedPhotoIndex) {
                 ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
-                    ZStack(alignment: .bottomLeading) {
+                    ZStack(alignment: .top) {
                         switch photo {
                         case .user(_, let data, _, _):
                             if let uiImg = UIImage(data: data) {
@@ -172,125 +170,71 @@ public struct TrainDetailView: View {
                                 .clipped()
                         }
                         
-                        // Dezenter Gradient am Boden für Lesbarkeit
                         LinearGradient(
-                            colors: [.clear, .black.opacity(0.75)],
-                            startPoint: .center,
-                            endPoint: .bottom
+                            colors: [.black.opacity(0.45), .clear],
+                            startPoint: .top,
+                            endPoint: .center
                         )
                         .allowsHitTesting(false)
                         
-                        // Badge oben & Bildmerkmale/Bildrechte unten
-                        VStack(spacing: 0) {
-                            // Top Bar
-                            HStack {
-                                switch photo {
-                                case .user(let uid, _, let station, _):
-                                    Button {
-                                        if let spot = train.spottings.first(where: { $0.id == uid }) {
-                                            previewSpot = spot
-                                        }
-                                    } label: {
-                                        HStack(spacing: 5) {
-                                            Image(systemName: "camera.fill")
-                                                .font(.system(size: 11))
-                                            Text("Dein Foto" + (station != nil ? " · \(station!)" : ""))
-                                                .font(.caption2.weight(.bold))
-                                            Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
-                                                .font(.system(size: 9))
-                                        }
-                                        .foregroundColor(.black)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(Color.yellow)
-                                        .clipShape(Capsule())
-                                        .shadow(radius: 4)
+                        HStack {
+                            switch photo {
+                            case .user(let uid, _, let station, _):
+                                Button {
+                                    if let spot = train.spottings.first(where: { $0.id == uid }) {
+                                        previewSpot = spot
                                     }
-                                    .buttonStyle(.plain)
-                                case .catalog(let catPhoto):
-                                    HStack(spacing: 5) {
-                                        Image(systemName: "photo.on.rectangle.angled")
-                                            .font(.system(size: 11))
-                                        Text("Katalog · \(catPhoto.label)")
-                                            .font(.caption2.weight(.bold))
-                                    }
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(.ultraThinMaterial)
-                                    .clipShape(Capsule())
+                                } label: {
+                                    UserPhotoBadge(text: station != nil ? "Dein Foto · \(station!)" : "Dein Foto")
                                 }
-                                
-                                Spacer()
-                                
-                                Text("\(index + 1) / \(photos.count)")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Color.black.opacity(0.6))
-                                    .clipShape(Capsule())
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Eigenes Foto im Vollbild öffnen")
+                            case .catalog(let catPhoto):
+                                HStack(spacing: 5) {
+                                    Image(systemName: "photo.on.rectangle.angled")
+                                        .font(.system(size: 11))
+                                    Text(catPhoto.label)
+                                        .font(.caption2.weight(.bold))
+                                }
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(.ultraThinMaterial, in: Capsule())
                             }
-                            .padding(12)
                             
                             Spacer()
                             
-                            // Bottom Bar: Charakteristik & Urheber
-                            if case .catalog(let catPhoto) = photo {
-                                HStack(alignment: .bottom, spacing: 8) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(catPhoto.characteristicDescription)
-                                            .font(.system(size: 11, weight: .medium))
-                                            .foregroundColor(.white)
-                                            .lineLimit(2)
-                                            .shadow(color: .black.opacity(0.9), radius: 3)
-                                        
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "c.circle")
-                                                .font(.system(size: 9))
-                                            Text("\(catPhoto.photographer) · \(catPhoto.license)")
-                                                .font(.system(size: 10, weight: .semibold))
-                                        }
-                                        .foregroundColor(.white.opacity(0.9))
-                                        .shadow(color: .black.opacity(0.9), radius: 2)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    Button {
-                                        selectedAttributionPhoto = catPhoto
-                                    } label: {
-                                        Image(systemName: "info.circle.fill")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(.white.opacity(0.95))
-                                            .padding(5)
-                                            .background(.ultraThinMaterial)
-                                            .clipShape(Circle())
-                                    }
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.bottom, 8)
-                            }
+                            Text("\(index + 1) / \(photos.count)")
+                                .font(.caption2.weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.black.opacity(0.6), in: Capsule())
                         }
+                        .padding(AppTheme.Spacing.sm)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous)
+                            .strokeBorder(AppTheme.borderSubtle, lineWidth: 1)
+                    )
                     .tag(index)
                 }
             }
             .frame(height: 235)
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, AppTheme.Spacing.md)
             
             // B. Interaktive Thumbnail-Leiste
             if photos.count > 1 {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: AppTheme.Spacing.xs) {
                             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                                 Button {
-                                    let impact = UIImpactFeedbackGenerator(style: .light)
-                                    impact.impactOccurred()
-                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                                         selectedPhotoIndex = index
                                     }
                                 } label: {
@@ -304,13 +248,11 @@ public struct TrainDetailView: View {
                                                     .frame(width: 58, height: 40)
                                                     .clipped()
                                             }
-                                            // Mini Kamera-Icon für eigenes Foto
                                             Image(systemName: "camera.fill")
                                                 .font(.system(size: 7))
-                                                .foregroundColor(.black)
+                                                .foregroundStyle(AppTheme.gold)
                                                 .padding(3)
-                                                .background(Color.yellow)
-                                                .clipShape(Circle())
+                                                .background(Color.black.opacity(0.75), in: Circle())
                                                 .padding(2)
                                         case .catalog(let photo):
                                             TrainImageView(assetName: photo.assetName, isSilhouette: false)
@@ -321,23 +263,112 @@ public struct TrainDetailView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .stroke(selectedPhotoIndex == index ? Color.accentColor : Color.clear, lineWidth: 2.5)
+                                            .stroke(safeIndex == index ? AppTheme.brand : Color.clear, lineWidth: 2.5)
                                     )
-                                    .opacity(selectedPhotoIndex == index ? 1.0 : 0.5)
+                                    .opacity(safeIndex == index ? 1.0 : 0.55)
                                 }
+                                .accessibilityLabel(thumbnailAccessibilityLabel(for: photo, index: index, total: photos.count))
                                 .id(index)
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, AppTheme.Spacing.md)
                         .padding(.vertical, 2)
                     }
                     .onChange(of: selectedPhotoIndex) { _, newIndex in
-                        withAnimation {
+                        withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                             proxy.scrollTo(newIndex, anchor: .center)
                         }
                     }
                 }
             }
+
+            // C. Kompakte Detailzeile zum aktiv ausgewählten Bild (ersetzt doppelte Galerieliste)
+            if photos.indices.contains(safeIndex) {
+                activePhotoCaptionCard(for: photos[safeIndex])
+                    .padding(.horizontal, AppTheme.Spacing.md)
+            }
+        }
+    }
+
+    private func thumbnailAccessibilityLabel(for photo: DetailPhotoItem, index: Int, total: Int) -> String {
+        switch photo {
+        case .user(_, _, let station, _):
+            return "Eigenes Foto \(index + 1) von \(total)" + (station.map { ", \($0)" } ?? "")
+        case .catalog(let catPhoto):
+            return "Katalogfoto \(index + 1) von \(total): \(catPhoto.label)"
+        }
+    }
+
+    @ViewBuilder
+    private func activePhotoCaptionCard(for photo: DetailPhotoItem) -> some View {
+        switch photo {
+        case .user(let uid, _, let station, let date):
+            HStack(spacing: AppTheme.Spacing.sm) {
+                Image(systemName: "camera.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(AppTheme.gold)
+                    .frame(width: 28, height: 28)
+                    .background(AppTheme.gold.opacity(0.14), in: Circle())
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(station ?? "Deine Zugsichtung")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text("Aufgenommen am \(date.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                if let spot = train.spottings.first(where: { $0.id == uid }) {
+                    Button {
+                        previewSpot = spot
+                    } label: {
+                        Label("Vollbild", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.brand)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(AppTheme.brand.opacity(0.1), in: Capsule())
+                    }
+                    .accessibilityLabel("Foto im Vollbild ansehen")
+                }
+            }
+            .appCard(radius: AppTheme.Radius.tile, padding: 10)
+
+        case .catalog(let catPhoto):
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(catPhoto.characteristicDescription)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "c.circle")
+                            .font(.caption2)
+                        Text("\(catPhoto.photographer) · \(catPhoto.license)")
+                            .font(.caption2)
+                    }
+                    .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    selectedAttributionPhoto = catPhoto
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppTheme.brand)
+                        .frame(width: 30, height: 30)
+                        .background(AppTheme.brand.opacity(0.1), in: Circle())
+                }
+                .accessibilityLabel("Bildnachweis und Lizenzdetails anzeigen")
+            }
+            .appCard(radius: AppTheme.Radius.tile, padding: AppTheme.Spacing.sm)
         }
     }
     
@@ -359,83 +390,13 @@ public struct TrainDetailView: View {
             
             RarityBadgeView(rarity: train.rarity, style: train.rarity == .legendary ? .glowing : .standard)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, AppTheme.Spacing.md)
     }
     
-
-    // MARK: - Zug-Charakteristiken & Galerie
-    private var trainCharacteristicsGallerySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Zug-Charakteristiken & Galerie", systemImage: "sparkles.rectangle.stack.fill")
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text("\(train.galleryPhotos.count) Perspektiven")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            
-            VStack(spacing: 10) {
-                ForEach(Array(train.galleryPhotos.enumerated()), id: \.element.id) { index, photo in
-                    Button {
-                        let userPhotosCount = train.spottings.filter { $0.photoData != nil }.count
-                        let targetIndex = userPhotosCount + index
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                            selectedPhotoIndex = targetIndex
-                        }
-                    } label: {
-                        HStack(alignment: .top, spacing: 12) {
-                            TrainImageView(assetName: photo.assetName, isSilhouette: false)
-                                .frame(width: 82, height: 60)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
-                                )
-                            
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack {
-                                    Text(photo.label)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundColor(.primary)
-                                    Spacer()
-                                    Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
-                                        .font(.caption2)
-                                        .foregroundStyle(.tertiary)
-                                }
-                                
-                                Text(photo.characteristicDescription)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                                
-                                HStack(spacing: 4) {
-                                    Image(systemName: "c.circle")
-                                        .font(.system(size: 9))
-                                    Text("\(photo.photographer) · \(photo.license)")
-                                        .font(.caption2)
-                                }
-                                .foregroundColor(.secondary.opacity(0.85))
-                                .padding(.top, 1)
-                            }
-                        }
-                        .padding(10)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-    }
-
     // MARK: - 3. Schnell-Fakten
     
     private var quickFactsSection: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             if let speed = train.maxSpeedKmH {
                 FactPill(icon: "speedometer", title: "Top-Speed", value: "\(speed) km/h")
             }
@@ -443,17 +404,18 @@ public struct TrainDetailView: View {
             FactPill(
                 icon: train.category.icon,
                 title: "Kategorie",
-                value: train.category.rawValue.components(separatedBy: " ").first ?? ""
+                value: train.category.shortLabel
             )
             
             FactPill(
                 icon: train.isSpotted ? "checkmark.seal.fill" : "lock.fill",
                 title: "Status",
-                value: train.isSpotted ? "\(train.spotCount)x Gespottet" : "Unentdeckt",
-                valueColor: train.isSpotted ? .green : .secondary
+                value: train.isSpotted ? "\(train.spotCount)× Gespottet" : "Unentdeckt",
+                iconColor: train.isSpotted ? AppTheme.success : .secondary,
+                valueColor: train.isSpotted ? AppTheme.success : .secondary
             )
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, AppTheme.Spacing.md)
     }
     
     // MARK: - 4. Spotter-Guide
@@ -467,22 +429,23 @@ public struct TrainDetailView: View {
                 Spacer()
                 Text("Spotter-Guide")
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(AppTheme.brand)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.12))
-                    .clipShape(Capsule())
+                    .background(AppTheme.brand.opacity(0.12), in: Capsule())
             }
             
             VStack(spacing: 10) {
                 ForEach(train.spotterFeatures) { feature in
-                    HStack(alignment: .top, spacing: 12) {
+                    HStack(alignment: .top, spacing: AppTheme.Spacing.sm) {
                         Image(systemName: feature.icon)
                             .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(train.rarity.color)
+                            .foregroundStyle(train.rarity == .common ? AppTheme.brand : train.rarity.color)
                             .frame(width: 32, height: 32)
-                            .background(train.rarity.color.opacity(0.12))
-                            .clipShape(Circle())
+                            .background(
+                                (train.rarity == .common ? AppTheme.brand : train.rarity.color).opacity(0.12),
+                                in: Circle()
+                            )
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(feature.title)
@@ -496,15 +459,12 @@ public struct TrainDetailView: View {
                         Spacer(minLength: 0)
                     }
                     .padding(10)
-                    .background(Color(uiColor: .tertiarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(AppTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
                 }
             }
         }
-        .padding(16)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 16)
+        .appCard(radius: AppTheme.Radius.hero, padding: AppTheme.Spacing.md)
+        .padding(.horizontal, AppTheme.Spacing.md)
     }
     
     // MARK: - 5. Übersicht & Besonderheiten
@@ -524,21 +484,20 @@ public struct TrainDetailView: View {
                     .padding(.vertical, 4)
                 
                 HStack {
-                    Text("Besonderheit / Taufname:")
+                    Text("Besonderheit / Taufname")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(desig)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.primary)
+                        .multilineTextAlignment(.trailing)
                 }
             }
         }
-        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 16)
+        .appCard(radius: AppTheme.Radius.hero, padding: 18)
+        .padding(.horizontal, AppTheme.Spacing.md)
     }
     
     // MARK: - 6. Deine Sichtungen
@@ -558,36 +517,39 @@ public struct TrainDetailView: View {
     private var pastSpottingsSection: some View {
         let tzUnits = collectedTzUnits
 
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Deine Sichtungen (\(train.spotCount))")
-                .font(.headline)
-                .padding(.horizontal, 16)
+        return VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            SectionHeaderView(
+                title: "Deine Sichtungen",
+                trailing: "\(train.spotCount)"
+            )
+            .padding(.horizontal, AppTheme.Spacing.md)
 
             if !tzUnits.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Gesammelte Triebzüge (\(tzUnits.count))")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, AppTheme.Spacing.md)
 
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: AppTheme.Spacing.xs) {
                             ForEach(tzUnits, id: \.self) { tz in
                                 Label("Tz \(tz)", systemImage: "number")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.brand)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
-                                    .background(Color.accentColor.opacity(0.12), in: Capsule())
+                                    .background(AppTheme.brand.opacity(0.12), in: Capsule())
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, AppTheme.Spacing.md)
                     }
                 }
             }
 
             if train.spottings.isEmpty {
-                VStack(spacing: 8) {
+                VStack(spacing: AppTheme.Spacing.xs) {
                     Image(systemName: "camera.viewfinder")
                         .font(.largeTitle)
                         .foregroundStyle(.secondary)
@@ -598,15 +560,13 @@ public struct TrainDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, AppTheme.Spacing.lg)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-                .background(Color(uiColor: .secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .padding(.horizontal, 16)
+                .appCard(radius: AppTheme.Radius.card, padding: AppTheme.Spacing.lg)
+                .padding(.horizontal, AppTheme.Spacing.md)
             } else {
-                VStack(spacing: 8) {
+                VStack(spacing: AppTheme.Spacing.xs) {
                     ForEach(train.spottings.sorted { $0.spottedAt > $1.spottedAt }) { spot in
                         Button {
                             if spot.photoData != nil {
@@ -615,7 +575,7 @@ public struct TrainDetailView: View {
                                 editingSpot = spot
                             }
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: AppTheme.Spacing.sm) {
                                 if let data = spot.photoData,
                                    let uiImg = ImageCompressor.thumbnail(id: spot.id, data: data, maxPixelSize: 160) {
                                     ZStack(alignment: .bottomTrailing) {
@@ -627,18 +587,19 @@ public struct TrainDetailView: View {
                                         
                                         Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
                                             .font(.system(size: 7, weight: .bold))
-                                            .foregroundColor(.white)
+                                            .foregroundStyle(.white)
                                             .padding(2)
-                                            .background(Color.black.opacity(0.65))
-                                            .clipShape(Circle())
+                                            .background(Color.black.opacity(0.65), in: Circle())
                                             .padding(1)
                                     }
                                 } else {
                                     Image(systemName: "tram.fill")
-                                        .foregroundColor(train.rarity.color)
-                                        .padding(10)
-                                        .background(train.rarity.color.opacity(0.12))
-                                        .clipShape(Circle())
+                                        .foregroundStyle(train.rarity == .common ? AppTheme.brand : train.rarity.color)
+                                        .frame(width: 38, height: 38)
+                                        .background(
+                                            (train.rarity == .common ? AppTheme.brand : train.rarity.color).opacity(0.12),
+                                            in: Circle()
+                                        )
                                 }
                                 
                                 VStack(alignment: .leading, spacing: 2) {
@@ -664,11 +625,9 @@ public struct TrainDetailView: View {
                                     .font(.caption2)
                                     .foregroundStyle(.tertiary)
                             }
-                            .padding(12)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .appCard(radius: 14, padding: AppTheme.Spacing.sm)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ScalePressButtonStyle())
                         .contextMenu {
                             Button {
                                 editingSpot = spot
@@ -684,19 +643,17 @@ public struct TrainDetailView: View {
                                 }
                             }
 
-                            if let cardImage = ShareCardRenderer.renderSpottingCard(spot: spot) {
-                                ShareLink(
-                                    item: cardImage,
-                                    subject: Text("\(train.seriesCode) gespottet!"),
-                                    preview: SharePreview(train.seriesCode, image: Image(uiImage: cardImage.uiImage))
-                                ) {
-                                    Label("Als Bild-Karte teilen", systemImage: "square.and.arrow.up")
-                                }
+                            ShareLink(
+                                item: LazySpottingShareCard(spot: spot),
+                                subject: Text("\(train.seriesCode) gespottet!"),
+                                preview: SharePreview(train.seriesCode)
+                            ) {
+                                Label("Als Bild-Karte teilen", systemImage: "square.and.arrow.up")
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, AppTheme.Spacing.md)
             }
         }
     }
@@ -705,25 +662,18 @@ public struct TrainDetailView: View {
     
     private var spotActionButton: some View {
         Button {
-            let impact = UIImpactFeedbackGenerator(style: .medium)
-            impact.impactOccurred()
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             isShowingSpotSheet = true
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: AppTheme.Spacing.xs) {
                 Image(systemName: "bolt.fill")
                 Text("Diesen Zug jetzt erfassen")
-                    .font(.headline)
             }
-            .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(Color.accentColor)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: Color.accentColor.opacity(0.35), radius: 10, y: 5)
         }
-        .padding(.horizontal, 16)
+        .buttonStyle(PrimaryActionButtonStyle())
+        .padding(.horizontal, AppTheme.Spacing.md)
         .padding(.top, 4)
-        .padding(.bottom, 24)
+        .padding(.bottom, AppTheme.Spacing.xl)
     }
     
     // MARK: - Direkt-Spotting Sheet
@@ -751,7 +701,7 @@ public struct TrainDetailView: View {
                 Section("Standort & Details") {
                     HStack {
                         Image(systemName: "location.fill")
-                            .foregroundColor(.accentColor)
+                            .foregroundStyle(AppTheme.brand)
                         Text(locationManager.currentPlaceName.isEmpty ? "Standort wird ermittelt..." : locationManager.currentPlaceName)
                             .font(.subheadline)
                     }
@@ -787,6 +737,7 @@ public struct TrainDetailView: View {
                                     .foregroundStyle(.white, .black.opacity(0.6))
                                     .padding(8)
                             }
+                            .accessibilityLabel("Foto entfernen")
                         }
                     } else {
                         Button {
@@ -797,29 +748,23 @@ public struct TrainDetailView: View {
                             }
                         } label: {
                             Label("Kamera aufnehmen", systemImage: "camera.fill")
-                                .foregroundColor(.accentColor)
+                                .foregroundStyle(AppTheme.brand)
                         }
 
+                        let pickerTitle = selectedPhotoItem == nil ? "Aus Mediathek wählen" : "Foto lädt …"
                         PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                            Label("Aus Mediathek wählen", systemImage: "photo.on.rectangle")
-                                .foregroundColor(.accentColor)
-                        }
-                        .onChange(of: selectedPhotoItem) { _, newItem in
-                            Task {
-                                if let data = try? await newItem?.loadTransferable(type: Data.self) {
-                                    let compressed = ImageCompressor.compress(imageData: data) ?? data
-                                    await MainActor.run {
-                                        capturedPhotoData = compressed
-                                    }
-                                }
-                            }
+                            Label(pickerTitle, systemImage: "photo.on.rectangle")
+                                .foregroundStyle(AppTheme.brand)
                         }
                     }
                 }
             }
+            .loadSpotPhoto(selection: $selectedPhotoItem, data: $capturedPhotoData, error: $formError)
+            .operationError($formError)
             .scrollDismissesKeyboard(.interactively)
             .fullScreenCover(isPresented: $showingDirectCamera) {
                 CameraPickerView { compressedData in
+                    selectedPhotoItem = nil
                     capturedPhotoData = compressedData
                 }
                 .ignoresSafeArea()
@@ -846,6 +791,7 @@ public struct TrainDetailView: View {
                     Button("Speichern") {
                         saveDirectSpot()
                     }
+                    .disabled(selectedPhotoItem != nil && capturedPhotoData == nil)
                     .fontWeight(.bold)
                 }
             }
@@ -874,45 +820,29 @@ public struct TrainDetailView: View {
         modelContext.insert(newSpot)
         do {
             try modelContext.save()
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
             isShowingSpotSheet = false
             capturedPhotoData = nil
             selectedPhotoItem = nil
             tzInput = ""
             notesInput = ""
-            // Galerie auf das neue Bild setzen
             selectedPhotoIndex = 0
-            withAnimation(.spring()) {
+            withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                 spotSuccessToast = true
             }
         } catch {
-            print("Fehler beim Speichern: \(error)")
+            modelContext.rollback()
+            formError = error.localizedDescription
         }
     }
     
     private var successToast: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundColor(.green)
-                .font(.title3)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Erfolgreich erfasst!")
-                    .font(.subheadline.weight(.bold))
-                Text("+\(lastEarnedSpotXP) Sammler-XP hinzugefügt")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: Color.black.opacity(0.12), radius: 12, y: 6)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        AppToastBanner(
+            icon: "checkmark.circle.fill",
+            tint: AppTheme.success,
+            title: "Erfolgreich erfasst!",
+            subtitle: "+\(lastEarnedSpotXP) Sammler-XP hinzugefügt"
+        )
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 }
@@ -922,13 +852,14 @@ private struct FactPill: View {
     let icon: String
     let title: String
     let value: String
+    var iconColor: Color = AppTheme.brand
     var valueColor: Color = .primary
     
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.title3)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(iconColor)
             
             Text(title)
                 .font(.caption2)
@@ -937,17 +868,15 @@ private struct FactPill: View {
             Text(value)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(valueColor)
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .appCard(radius: 14, padding: 10)
+        .accessibilityElement(children: .combine)
     }
 }
-
 
 // MARK: - Foto-Attribution Detail Sheet
 struct PhotoAttributionDetailSheet: View {
@@ -961,7 +890,7 @@ struct PhotoAttributionDetailSheet: View {
                     TrainImageView(assetName: photo.assetName, isSilhouette: false)
                         .frame(maxWidth: .infinity)
                         .frame(height: 220)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
                         .clipped()
                     
                     VStack(alignment: .leading, spacing: 6) {
@@ -969,10 +898,10 @@ struct PhotoAttributionDetailSheet: View {
                             .font(.title3.bold())
                         Text(photo.characteristicDescription)
                             .font(.body)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
                         Text("Bildnachweis & Lizenz")
                             .font(.headline)
                         
@@ -980,7 +909,7 @@ struct PhotoAttributionDetailSheet: View {
                             HStack {
                                 Text("Urheber / Fotograf:")
                                     .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 Text(photo.photographer)
                                     .font(.subheadline.weight(.semibold))
@@ -990,14 +919,13 @@ struct PhotoAttributionDetailSheet: View {
                             HStack {
                                 Text("Lizenz:")
                                     .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 Text(photo.license)
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
-                                    .background(Color.accentColor.opacity(0.12))
-                                    .clipShape(Capsule())
+                                    .background(AppTheme.brand.opacity(0.12), in: Capsule())
                             }
                             if let urlStr = photo.commonsUrl, let url = URL(string: urlStr) {
                                 Divider()
@@ -1013,14 +941,12 @@ struct PhotoAttributionDetailSheet: View {
                                 .padding(.top, 4)
                             }
                         }
-                        .padding(14)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .appCard(radius: AppTheme.Radius.tile, padding: 14)
                     }
                 }
-                .padding(16)
+                .padding(AppTheme.Spacing.md)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(AppTheme.canvas)
             .navigationTitle("Bildnachweis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
