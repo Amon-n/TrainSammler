@@ -28,7 +28,7 @@ final class VisualReviewExportTests: XCTestCase {
         ) throws {
             let root = view
                 .modelContainer(container)
-                .tint(AppTheme.brand)
+                .tint(AppTheme.brandText)
                 .environment(\.colorScheme, style == .dark ? .dark : .light)
                 .environment(\.dynamicTypeSize, dynamicType)
 
@@ -63,6 +63,47 @@ final class VisualReviewExportTests: XCTestCase {
                 return
             }
             attachPNG(png, filename: filename)
+        }
+
+        func makeBingoGame(size: Int, checkedIndices: Set<Int>, isWin: Bool) -> BingoGame {
+            let generator = BingoBoardGenerator(catalog: BingoCatalog.incidents, recentIDs: [])
+            let slots = generator.board(size: size, chaos: false)
+            let cells = slots.enumerated().map { idx, item -> BingoCell in
+                guard let inc = item else {
+                    return BingoCell(
+                        text: "Joker",
+                        iconName: "star.fill",
+                        rarityRaw: BingoRarity.everyday.rawValue,
+                        isChecked: true,
+                        isJoker: true,
+                        positionIndex: idx,
+                        likelihoodPercent: 100,
+                        category: "Freifeld",
+                        catalogID: nil,
+                        rule: nil
+                    )
+                }
+                return BingoCell(
+                    text: inc.text,
+                    iconName: inc.iconName,
+                    rarityRaw: inc.rarity.rawValue,
+                    isChecked: checkedIndices.contains(idx),
+                    isJoker: false,
+                    positionIndex: idx,
+                    likelihoodPercent: 50,
+                    category: inc.category,
+                    catalogID: inc.id,
+                    rule: inc.rule
+                )
+            }
+            return BingoGame(
+                startedAt: Date(),
+                gridSize: size,
+                travelTitle: "ICE Köln → Hamburg",
+                isBingoAchieved: isWin,
+                isArchived: false,
+                cells: cells
+            )
         }
 
         func makeContainer(state: String) throws -> ModelContainer {
@@ -101,10 +142,13 @@ final class VisualReviewExportTests: XCTestCase {
                 add("coradia_ilint", hoursAgo: 96, station: "Bremervörde", tz: "554 102", notes: "Wasserstoffzug BR 554 im Regelbetrieb.")
                 add("s_bahn_br423", hoursAgo: 6, station: "München Ost", tz: "423 114", notes: "S3 nach Mammendorf.")
                 add("s_bahn_br481", hoursAgo: 30, station: "Berlin Alexanderplatz", tz: "481 207", notes: "Ringbahn im Berufsverkehr.", asset: useCover ? "s_bahn_br481_mod" : nil, cover: useCover)
-                let cells = BingoCatalog.incidents.prefix(9).enumerated().map { idx, inc in
-                    BingoCell(text: inc.text, iconName: inc.iconName, rarityRaw: inc.rarity.rawValue, isChecked: [0, 2, 4].contains(idx), isJoker: false, positionIndex: idx, likelihoodPercent: 50, category: inc.category, catalogID: inc.id, rule: inc.rule)
-                }
-                ctx.insert(BingoGame(startedAt: now, gridSize: 3, travelTitle: "ICE Köln → Hamburg", isBingoAchieved: false, isArchived: false, cells: cells))
+                ctx.insert(makeBingoGame(size: 3, checkedIndices: [0, 2, 4], isWin: false))
+            } else if state == "bingo4x4" {
+                ctx.insert(makeBingoGame(size: 4, checkedIndices: [0, 5, 9, 10], isWin: false))
+            } else if state == "bingo5x5" {
+                ctx.insert(makeBingoGame(size: 5, checkedIndices: [0, 6, 12, 13, 18], isWin: false))
+            } else if state == "bingo3x3Win" {
+                ctx.insert(makeBingoGame(size: 3, checkedIndices: [0, 1, 2, 4], isWin: true))
             } else if state == "full" {
                 for (i, t) in SpottingService.activeCatalogTrains(from: trains).enumerated() {
                     ctx.insert(SpottedTrain(spottedAt: now.addingTimeInterval(-Double(i) * 3600), tzNumber: "Tz \(1000 + i)", stationOrLocationName: "Berlin Hbf", trainModel: t))
@@ -128,6 +172,9 @@ final class VisualReviewExportTests: XCTestCase {
         let full = try makeContainer(state: "full")
         let unidentified = try makeContainer(state: "unidentified")
         let customCover = try makeContainer(state: "customCoverReal")
+        let bingo4x4 = try makeContainer(state: "bingo4x4")
+        let bingo5x5 = try makeContainer(state: "bingo5x5")
+        let bingo3x3Win = try makeContainer(state: "bingo3x3Win")
 
         let partialTrains = try partial.mainContext.fetch(FetchDescriptor<TrainModel>())
         let ice3neo = try XCTUnwrap(partialTrains.first { $0.catalogID == "ice_3neo" })
@@ -135,21 +182,36 @@ final class VisualReviewExportTests: XCTestCase {
 
         let customCoverTrains = try customCover.mainContext.fetch(FetchDescriptor<TrainModel>())
         let ice3neoCover = try XCTUnwrap(customCoverTrains.first { $0.catalogID == "ice_3neo" })
-        XCTAssertNotNil(ice3neoCover.customCoverSpottingID, "Custom cover must be assigned for review render.")
+        XCTAssertNotNil(ice3neoCover.customCoverSpottingID)
         let ice1Cover = try XCTUnwrap(customCoverTrains.first { $0.catalogID == "ice_1" })
-        XCTAssertNotNil(ice1Cover.customCoverSpottingID, "Custom cover for ice_1 must be assigned for review render.")
+        XCTAssertNotNil(ice1Cover.customCoverSpottingID)
 
         for (style, suffix) in [(UIUserInterfaceStyle.light, "light"), (.dark, "dark")] {
+            // Train-Dex & TabView
             try render(TrainCatalogView(), filename: "01_train_dex_partial_\(suffix).png", style: style, container: partial)
+            try render(ContentView(initialTabForReview: .catalog), filename: "01b_tabview_train_dex_\(suffix).png", style: style, container: partial)
             try render(TrainCatalogView(initialCategoryForReview: .sBahn), filename: "02_train_dex_sbahn_\(suffix).png", style: style, container: partial)
+
+            // Detail
             try render(NavigationStack { TrainDetailView(train: ice3neo) }, filename: "03_train_detail_spotted_\(suffix).png", style: style, container: partial)
             try render(NavigationStack { TrainDetailView(train: unspottedMireoB) }, filename: "04_train_detail_unspotted_\(suffix).png", style: style, container: partial)
-            try render(QuickSpotView(), filename: "05_quick_spot_\(suffix).png", style: style, container: partial)
+
+            // Schnell-Sichtung (3 Zustände)
+            try render(QuickSpotView(previewStationName: "Köln Hbf, Gleis 4"), filename: "05_quick_spot_empty_\(suffix).png", style: style, container: partial)
+            try render(QuickSpotView(previewSelectedCatalogID: "mireo_plus_b", previewStationName: "Köln Hbf, Gleis 4", previewTz: "563 205"), filename: "05b_quick_spot_selected_train_\(suffix).png", style: style, container: partial)
+            try render(QuickSpotView(previewPhotoAsset: "s_bahn_br430_rheinmain", previewStationName: "Frankfurt (Main) Hbf"), filename: "05c_quick_spot_photo_only_\(suffix).png", style: style, container: partial)
+
+            // Logbuch & Stats & Settings
             try render(SpottedHistoryView(), filename: "06_logbook_tickets_\(suffix).png", style: style, container: partial)
             try render(SpottedHistoryView(), filename: "07_logbook_unidentified_\(suffix).png", style: style, container: unidentified)
             try render(StatsView(), filename: "08_stats_achievements_\(suffix).png", style: style, container: partial)
-            try render(DBBingoView(), filename: "09_db_bingo_active_\(suffix).png", style: style, container: partial)
             try render(SettingsView(), filename: "10_settings_\(suffix).png", style: style, container: partial)
+
+            // DB-Bingo (3x3, 4x4, 5x5, Gewinnlinie)
+            try render(DBBingoView(), filename: "09_db_bingo_3x3_hits_\(suffix).png", style: style, container: partial)
+            try render(DBBingoView(), filename: "09b_db_bingo_4x4_\(suffix).png", style: style, container: bingo4x4)
+            try render(DBBingoView(), filename: "09c_db_bingo_5x5_\(suffix).png", style: style, container: bingo5x5)
+            try render(DBBingoView(), filename: "09d_db_bingo_3x3_win_\(suffix).png", style: style, container: bingo3x3Win)
         }
 
         try render(TrainCatalogView(), filename: "11_train_dex_empty_dark.png", style: .dark, container: empty)

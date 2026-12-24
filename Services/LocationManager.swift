@@ -6,6 +6,8 @@ import CoreLocation
 public final class LocationManager: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private let geocoder = CLGeocoder()
+    private var lastResolvedLocation: CLLocation?
+    private var lastResolvedPlaceName: String?
     
     public var lastLocation: CLLocation?
     public var currentPlaceName: String = "Standort wird ermittelt..."
@@ -21,8 +23,11 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
     
     public func requestLocation() {
         geocoder.cancelGeocode()
-        lastLocation = nil
-        currentPlaceName = "Standort wird ermittelt..."
+        if let resolved = lastResolvedPlaceName, !resolved.isEmpty {
+            currentPlaceName = resolved
+        } else {
+            currentPlaceName = "Standort wird ermittelt..."
+        }
         isLocating = true
         let status = manager.authorizationStatus
         authorizationStatus = status
@@ -34,10 +39,15 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
             manager.requestLocation()
         case .denied, .restricted:
             isLocating = false
+            lastLocation = nil
+            lastResolvedLocation = nil
+            lastResolvedPlaceName = nil
             currentPlaceName = "Standortzugriff deaktiviert"
         @unknown default:
             isLocating = false
-            currentPlaceName = "Standort unbekannt"
+            if lastResolvedPlaceName == nil {
+                currentPlaceName = "Standort unbekannt"
+            }
         }
     }
     
@@ -64,16 +74,28 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
                 return
             }
             self.lastLocation = location
-            self.currentPlaceName = Self.formatCoordinate(location.coordinate)
+            // Behalte einen vorhandenen lesbaren Ortsnamen bei, solange wir im Umkreis von 250 m bleiben.
+            if let prevLoc = self.lastResolvedLocation,
+               let prevName = self.lastResolvedPlaceName,
+               location.distance(from: prevLoc) < 250 {
+                self.currentPlaceName = prevName
+            } else {
+                self.currentPlaceName = Self.formatCoordinate(location.coordinate)
+            }
             self.isLocating = false
             
             do {
                 let placemarks = try await self.geocoder.reverseGeocodeLocation(location)
                 if self.lastLocation === location, let placemark = placemarks.first {
-                    self.currentPlaceName = Self.formatPlacemark(placemark, fallback: location)
+                    let formatted = Self.formatPlacemark(placemark, fallback: location)
+                    self.currentPlaceName = formatted
+                    if !Self.looksLikeCoordinate(formatted) {
+                        self.lastResolvedLocation = location
+                        self.lastResolvedPlaceName = formatted
+                    }
                 }
             } catch {
-                if self.lastLocation === location {
+                if self.lastLocation === location, self.lastResolvedPlaceName == nil {
                     self.currentPlaceName = Self.formatCoordinate(location.coordinate)
                 }
             }
@@ -98,6 +120,10 @@ public final class LocationManager: NSObject, CLLocationManagerDelegate {
     
     private static func formatCoordinate(_ coordinate: CLLocationCoordinate2D) -> String {
         String(format: "%.4f, %.4f", coordinate.latitude, coordinate.longitude)
+    }
+
+    private static func looksLikeCoordinate(_ text: String) -> Bool {
+        text.range(of: #"^-?\d+\.\d+,\s*-?\d+\.\d+$"#, options: .regularExpression) != nil
     }
     
     nonisolated public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

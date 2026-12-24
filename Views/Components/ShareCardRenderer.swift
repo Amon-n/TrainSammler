@@ -92,7 +92,7 @@ public struct SpottingShareSnapshot: Sendable {
         let train = spot.trainModel
         self.isUnidentified = spot.isUnidentified
         self.seriesCode = train?.seriesCode ?? "Unbestimmt"
-        self.commercialName = train?.commercialName ?? "Zugsichtung"
+        self.commercialName = train?.displayTitle ?? "Zugsichtung"
         self.assetName = train?.assetName
         self.rarity = train?.rarity
         self.normalizedTz = SpottedTrain.normalizedTz(spot.tzNumber)

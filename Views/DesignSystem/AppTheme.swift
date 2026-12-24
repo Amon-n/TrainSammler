@@ -8,13 +8,26 @@ public enum AppTheme {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 
-    // MARK: - Semantische Marken- & Statusfarben
+    // MARK: - Semantische Marken- & Statusfarben (WCAG AA Light & Dark)
 
-    /// Explizites Signalrot (#EC0016) für Marken- und Aktionsflächen auf allen Plattformen.
+    /// Explizites Signalrot (#EC0016) für Share-Cards & Markenemblem.
     public static let signalRed = Color(red: 0xEC / 255.0, green: 0x00 / 255.0, blue: 0x16 / 255.0)
 
-    /// Primäre Marken- und Aktionsfarbe (Signalrot #EC0016, passend zu AccentColor).
-    public static let brand = signalRed
+    /// Gefüllte Marken-/Aktionsfläche für weiße Schrift & Icons (Light #D90015: 5.3:1, Dark #DF0F22: 5.0:1).
+    public static let brandFill = adaptive(
+        light: UIColor(red: 0xD9 / 255.0, green: 0x00 / 255.0, blue: 0x15 / 255.0, alpha: 1.0),
+        dark: UIColor(red: 0xDF / 255.0, green: 0x0F / 255.0, blue: 0x22 / 255.0, alpha: 1.0)
+    )
+
+    /// Primäre Marken- und Aktionsflächenfarbe (Signalrot).
+    public static let brand = brandFill
+
+    /// Adaptive Markenfarbe für interaktive Textlinks, Inline-Akzente & Icons auf Flächen
+    /// (Light #C80013: 5.3–6.1:1 AA, Dark #FF5A67: 5.2–5.8:1 AA).
+    public static let brandText = adaptive(
+        light: UIColor(red: 0xC8 / 255.0, green: 0x00 / 255.0, blue: 0x13 / 255.0, alpha: 1.0),
+        dark: UIColor(red: 0xFF / 255.0, green: 0x5A / 255.0, blue: 0x67 / 255.0, alpha: 1.0)
+    )
 
     /// Edler Markenbühnen-Verlauf für Hero-Header, App-Emblem und Share-Cards.
     public static let brandHeroGradient = LinearGradient(
@@ -28,21 +41,21 @@ public enum AppTheme {
 
     /// Erfolg, abgeschlossene Ziele, Gewinnlinien im Bingo und Sammel-Meilensteine (WCAG AA adaptiv).
     public static let success = adaptive(
-        light: UIColor(red: 0.09, green: 0.50, blue: 0.25, alpha: 1.0),
-        dark: UIColor(red: 0.24, green: 0.78, blue: 0.46, alpha: 1.0)
+        light: UIColor(red: 0.09, green: 0.48, blue: 0.24, alpha: 1.0),
+        dark: UIColor(red: 0.28, green: 0.82, blue: 0.50, alpha: 1.0)
     )
 
-    /// Gefüllte Erfolgs-Fläche für weiße Schrift/Icons (≥ 4.7:1 Kontrast in Light & Dark).
-    public static let successFill = Color(red: 0.09, green: 0.50, blue: 0.25)
+    /// Gefüllte Erfolgs-Fläche für weiße Schrift/Icons (≥ 4.9:1 Kontrast).
+    public static let successFill = Color(red: 0.09, green: 0.48, blue: 0.24)
 
     /// Semantisches Gold für XP, Trophäen, Joker-Felder und legendäre Züge (WCAG AA adaptiv).
     public static let gold = adaptive(
-        light: UIColor(red: 0.60, green: 0.39, blue: 0.00, alpha: 1.0),
-        dark: UIColor(red: 0.95, green: 0.75, blue: 0.24, alpha: 1.0)
+        light: UIColor(red: 0.56, green: 0.36, blue: 0.00, alpha: 1.0),
+        dark: UIColor(red: 0.96, green: 0.77, blue: 0.26, alpha: 1.0)
     )
 
-    /// Gefüllte Gold-Fläche für weiße Schrift/Icons (≥ 4.7:1 Kontrast in Light & Dark).
-    public static let goldFill = Color(red: 0.60, green: 0.39, blue: 0.00)
+    /// Gefüllte Gold-Fläche für weiße Schrift/Icons (≥ 5.2:1 Kontrast).
+    public static let goldFill = Color(red: 0.56, green: 0.36, blue: 0.00)
 
     /// Metallischer Gold-Verlauf für Rahmen legendärer Sammelkarten (wie B1/B2/B3).
     public static let legendaryBorderGradient = LinearGradient(
@@ -65,21 +78,24 @@ public enum AppTheme {
 
     /// Gedämpftes Petrol für Seltenheitsstufe „Besonders“ (WCAG AA adaptiv).
     public static let uncommon = adaptive(
-        light: UIColor(red: 0.11, green: 0.45, blue: 0.57, alpha: 1.0),
-        dark: UIColor(red: 0.36, green: 0.76, blue: 0.88, alpha: 1.0)
+        light: UIColor(red: 0.09, green: 0.42, blue: 0.54, alpha: 1.0),
+        dark: UIColor(red: 0.38, green: 0.78, blue: 0.90, alpha: 1.0)
     )
 
     /// Gedämpftes Indigo für Seltenheitsstufe „Selten“ (WCAG AA adaptiv).
     public static let rare = adaptive(
-        light: UIColor(red: 0.34, green: 0.32, blue: 0.78, alpha: 1.0),
-        dark: UIColor(red: 0.60, green: 0.59, blue: 0.97, alpha: 1.0)
+        light: UIColor(red: 0.32, green: 0.30, blue: 0.76, alpha: 1.0),
+        dark: UIColor(red: 0.64, green: 0.63, blue: 0.98, alpha: 1.0)
     )
 
     /// Neutrales Bernstein/Warnung für Hinweise wie „Bestimmung offen“ (WCAG AA adaptiv).
     public static let warning = adaptive(
-        light: UIColor(red: 0.68, green: 0.36, blue: 0.02, alpha: 1.0),
-        dark: UIColor(red: 0.98, green: 0.67, blue: 0.26, alpha: 1.0)
+        light: UIColor(red: 0.64, green: 0.33, blue: 0.00, alpha: 1.0),
+        dark: UIColor(red: 0.99, green: 0.69, blue: 0.28, alpha: 1.0)
     )
+
+    /// Gefüllte Warn-/Offen-Fläche für weiße Schrift/Icons (≥ 5.4:1 Kontrast).
+    public static let warningFill = Color(red: 0.64, green: 0.33, blue: 0.00)
 
     // MARK: - Ruhige neutrale Oberflächen (B1 Dark / B2 Light)
 

@@ -13,7 +13,7 @@ public struct ContentView: View {
         case history
         case stats
     }
-    
+
     public init() {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -29,6 +29,12 @@ public struct ContentView: View {
         }
         #endif
     }
+
+    #if DEBUG
+    init(initialTabForReview: TabItem) {
+        _selectedTab = State(initialValue: initialTabForReview)
+    }
+    #endif
     
     public var body: some View {
         TabView(selection: $selectedTab) {
@@ -65,7 +71,7 @@ public struct ContentView: View {
                 }
                 .tag(TabItem.stats)
         }
-        .tint(AppTheme.brand)
+        .tint(AppTheme.brandText)
     }
 }
 

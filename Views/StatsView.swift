@@ -231,7 +231,7 @@ public struct StatsView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(train.commercialName)
+                    Text(train.displayTitle)
                         .font(.headline.weight(.bold))
                     Spacer()
                     Text(train.seriesCode)
@@ -278,7 +278,7 @@ public struct StatsView: View {
                 Spacer()
                 Text("\(stats.uniqueTrainsSpotted) von \(stats.totalTrainsInCatalog) · \(Int(stats.completionPercentage.rounded()))%")
                     .font(AppTheme.Typography.technicalCaption.weight(.bold))
-                    .foregroundStyle(isComplete ? AppTheme.success : AppTheme.brand)
+                    .foregroundStyle(isComplete ? AppTheme.success : AppTheme.brandText)
             }
 
             RailwayProgressTrackView(
@@ -315,7 +315,7 @@ public struct StatsView: View {
                     title: "Fahrten",
                     value: "\(stats.completedBingoTrips)",
                     systemImage: "flag.checkered",
-                    tint: AppTheme.brand
+                    tint: AppTheme.brandText
                 )
                 MetricTileView(
                     title: "Bingos",
@@ -352,7 +352,7 @@ public struct StatsView: View {
                 ForEach(stats.achievements) { achievement in
                     let isUnlocked = achievement.isUnlocked
                     let isNearest = achievement.id == nearestAchievementID
-                    let iconTint = isUnlocked ? AppTheme.gold : AppTheme.brand
+                    let iconTint = isUnlocked ? AppTheme.gold : AppTheme.brandText
 
                     VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
                         HStack {
@@ -374,10 +374,10 @@ public struct StatsView: View {
                             } else if isNearest {
                                 Text("Fast da")
                                     .font(.caption2.weight(.bold))
-                                    .foregroundStyle(AppTheme.brand)
+                                    .foregroundStyle(AppTheme.brandText)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(AppTheme.brand.opacity(0.12), in: Capsule())
+                                    .background(AppTheme.brandText.opacity(0.12), in: Capsule())
                             } else {
                                 Text("\(min(achievement.currentValue, achievement.targetValue))/\(achievement.targetValue)")
                                     .font(AppTheme.Typography.technicalCaption.weight(.bold))
@@ -405,7 +405,7 @@ public struct StatsView: View {
                     .appCard(
                         radius: AppTheme.Radius.card,
                         padding: AppTheme.Spacing.sm,
-                        borderColor: isUnlocked ? AppTheme.success.opacity(0.32) : (isNearest ? AppTheme.brand.opacity(0.3) : AppTheme.borderSubtle),
+                        borderColor: isUnlocked ? AppTheme.success.opacity(0.32) : (isNearest ? AppTheme.brandText.opacity(0.38) : AppTheme.borderSubtle),
                         lineWidth: 1
                     )
                 }

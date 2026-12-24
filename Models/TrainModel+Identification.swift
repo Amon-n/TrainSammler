@@ -1,6 +1,27 @@
 import Foundation
 
 extension TrainModel {
+    /// Bereinigter Anzeigename ohne doppelte Baureihennummer (reine Darstellungsebene, keine Persistenzänderung).
+    /// Relevante Modellunterschiede wie „ICE 4 XXL (13-Teiler)“, „ICE 4 (7-Teiler)“ oder IC2-Varianten bleiben erhalten.
+    public var displayTitle: String {
+        switch resolvedCatalogID {
+        case "s_bahn_br423", "s_bahn_br430":
+            return "S-Bahn Triebzug"
+        case "br_628":
+            return "Dieseltriebwagen"
+        default:
+            break
+        }
+
+        let cleaned = commercialName.replacingOccurrences(
+            of: #"\s*\(BR\s+[^)]+\)$"#,
+            with: "",
+            options: .regularExpression
+        ).trimmingCharacters(in: .whitespaces)
+
+        return cleaned.isEmpty ? commercialName : cleaned
+    }
+
     /// Globaler Katalog aller kuratierten Fotos mit Bildrechten & Merkmalen (delegiert an `TrainCatalogData`).
     public static var photoCatalog: [String: TrainPhotoDetail] {
         TrainCatalogData.photoCatalog

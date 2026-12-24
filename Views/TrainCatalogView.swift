@@ -81,7 +81,7 @@ public struct TrainCatalogView: View {
                 }
                 return a.seriesCode.localizedStandardCompare(b.seriesCode) == .orderedAscending
             case .name:
-                return a.commercialName.localizedStandardCompare(b.commercialName) == .orderedAscending
+                return a.displayTitle.localizedStandardCompare(b.displayTitle) == .orderedAscending
             case .unspottedFirst:
                 if a.isSpotted != b.isSpotted {
                     return !a.isSpotted && b.isSpotted
@@ -104,11 +104,11 @@ public struct TrainCatalogView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: AppTheme.Spacing.md) {
+                VStack(spacing: AppTheme.Spacing.sm) {
                     // 1. Kompakter B1/B2/B3 Header mit RailwayProgressTrackView
                     progressHeader
 
-                    // 2. Kombinierbare Filterleiste
+                    // 2. Kombinierbare Filterleiste (Fehlt mir direkt erreichbar)
                     categoryFilterBar
 
                     // 3. Adaptives 2-Spalten-Sammelkarten-Raster (1 Spalte ab AX1)
@@ -130,15 +130,16 @@ public struct TrainCatalogView: View {
                             }
                         }
                         .padding(.horizontal, AppTheme.Spacing.md)
+                        .padding(.top, 2)
                     }
                 }
-                .padding(.top, AppTheme.Spacing.xxs)
+                .padding(.top, 2)
                 .padding(.bottom, AppTheme.Spacing.lg)
             }
             .scrollDismissesKeyboard(.interactively)
             .searchable(
                 text: $searchText,
-                prompt: "Baureihe, Name, Region, Betreiber, Antrieb …"
+                prompt: "Züge suchen"
             )
             .navigationTitle("Train-Dex")
             .background(AppTheme.canvas)
@@ -153,7 +154,7 @@ public struct TrainCatalogView: View {
                     } label: {
                         Image(systemName: "arrow.up.arrow.down")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(sortOption == .series ? Color.primary : AppTheme.brand)
+                            .foregroundStyle(sortOption == .series ? Color.primary : AppTheme.brandText)
                     }
                     .accessibilityLabel("Sortierung ändern")
                 }
@@ -214,8 +215,41 @@ public struct TrainCatalogView: View {
     private var categoryFilterBar: some View {
         let unspottedInScope = scopedProgress.remainingCount
 
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: AppTheme.Spacing.xs) {
+        let missingToggle = Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
+                onlyUnspotted.toggle()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: onlyUnspotted ? "checkmark.circle.fill" : "circle.dashed")
+                    .font(.caption.weight(.bold))
+                Text("Fehlt")
+                    .lineLimit(1)
+                if unspottedInScope > 0 {
+                    Text("\(unspottedInScope)")
+                        .font(AppTheme.Typography.technicalCaption.weight(.bold))
+                        .monospacedDigit()
+                        .opacity(0.88)
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(onlyUnspotted ? AppTheme.brandFill : AppTheme.chipBackground)
+            .foregroundStyle(onlyUnspotted ? Color.white : Color.primary)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(onlyUnspotted ? Color.clear : AppTheme.borderStrong, lineWidth: 1)
+            )
+        }
+        .buttonStyle(ScalePressButtonStyle())
+        .accessibilityLabel("Filter Fehlt mir, \(unspottedInScope) unentdeckt")
+        .accessibilityAddTraits(onlyUnspotted ? .isSelected : [])
+
+        let categoryScroller = ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
                 FilterChip(
                     title: "Alle",
                     isSelected: selectedCategory == nil
@@ -235,38 +269,25 @@ public struct TrainCatalogView: View {
                         }
                     }
                 }
-
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
-                        onlyUnspotted.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text("Fehlt mir")
-                        if unspottedInScope > 0 {
-                            Text("\(unspottedInScope)")
-                                .font(AppTheme.Typography.technicalCaption)
-                                .monospacedDigit()
-                                .opacity(0.85)
-                        }
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(onlyUnspotted ? AppTheme.brand : AppTheme.chipBackground)
-                    .foregroundStyle(onlyUnspotted ? Color.white : Color.primary)
-                    .clipShape(Capsule())
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(onlyUnspotted ? Color.clear : AppTheme.borderSubtle, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(ScalePressButtonStyle())
-                .accessibilityLabel("Filter Fehlt mir, \(unspottedInScope) unentdeckt")
-                .accessibilityAddTraits(onlyUnspotted ? .isSelected : [])
             }
-            .padding(.horizontal, AppTheme.Spacing.md)
+            .padding(.leading, AppTheme.Spacing.md)
+            .padding(.trailing, 4)
+        }
+
+        return Group {
+            if dynamicTypeSize >= .accessibility1 {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+                    categoryScroller
+                    missingToggle
+                        .padding(.horizontal, AppTheme.Spacing.md)
+                }
+            } else {
+                HStack(spacing: 6) {
+                    categoryScroller
+                    missingToggle
+                        .padding(.trailing, AppTheme.Spacing.md)
+                }
+            }
         }
     }
 
@@ -344,7 +365,7 @@ struct TrainCatalogCard: View {
     private var accessibilityDescription: String {
         let status = train.isSpotted ? "Entdeckt, \(train.spotCount) Sichtungen" : "Noch nicht entdeckt"
         let cover = coverSpotting != nil ? ", eigenes Titelbild aktiv" : ""
-        return "\(train.commercialName), \(train.seriesCode), \(train.category.displayName), Seltenheit \(train.rarity.displayName), \(status)\(cover)"
+        return "\(train.displayTitle), \(train.seriesCode), \(train.category.displayName), Seltenheit \(train.rarity.displayName), \(status)\(cover)"
     }
 
     var body: some View {
@@ -374,7 +395,7 @@ struct TrainCatalogCard: View {
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(train.commercialName)
+                    Text(train.displayTitle)
                         .font(AppTheme.Typography.cardTitle)
                         .foregroundStyle(.white)
                         .lineLimit(2)

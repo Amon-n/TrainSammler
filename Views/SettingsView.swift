@@ -61,7 +61,7 @@ public struct SettingsView: View {
 
                             Text("Offenes Trainspotting für iOS")
                                 .font(.caption2.weight(.medium))
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                         }
                     }
                     .padding(.vertical, 4)
@@ -120,7 +120,7 @@ public struct SettingsView: View {
                     } label: {
                         HStack {
                             Image(systemName: "photo.stack")
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                                 .frame(width: 24)
                             Text("Bildnachweise (Wikimedia Commons)")
                                 .font(.subheadline)
@@ -176,7 +176,7 @@ public struct SettingsView: View {
                     } label: {
                         HStack {
                             Image(systemName: "square.and.arrow.up")
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                                 .frame(width: 24)
                             Text("Backup exportieren (.json)")
                                 .font(.subheadline)
@@ -210,7 +210,7 @@ public struct SettingsView: View {
                     } label: {
                         HStack {
                             Image(systemName: "square.and.arrow.down")
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                                 .frame(width: 24)
                             Text("Backup importieren…")
                                 .font(.subheadline)
@@ -409,7 +409,7 @@ struct AttributionSheetView: View {
 
         for train in activeTrains {
             let categoryTitle = train.category.displayName
-            let trainTitle = "\(train.commercialName) (\(train.seriesCode))"
+            let trainTitle = "\(train.displayTitle) (\(train.seriesCode))"
             for photo in train.galleryPhotos where photo.assetName != "et_423" {
                 let uniqueKey = "\(train.resolvedCatalogID)_\(photo.assetName)"
                 guard !seen.contains(uniqueKey) else { continue }
@@ -477,7 +477,7 @@ struct AttributionSheetView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
                             Image(systemName: "info.circle.fill")
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                             Text("Open-Content Bildnachweise")
                                 .font(.subheadline.weight(.semibold))
                         }
@@ -503,10 +503,10 @@ struct AttributionSheetView: View {
                                         Spacer()
                                         Text(item.license)
                                             .font(AppTheme.Typography.technicalCaption.weight(.bold))
-                                            .foregroundStyle(AppTheme.brand)
+                                            .foregroundStyle(AppTheme.brandText)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
-                                            .background(AppTheme.brand.opacity(0.12), in: Capsule())
+                                            .background(AppTheme.brandText.opacity(0.12), in: Capsule())
                                     }
 
                                     HStack {
@@ -518,7 +518,7 @@ struct AttributionSheetView: View {
                                             Link(destination: url) {
                                                 Image(systemName: "arrow.up.right.square")
                                                     .font(.caption)
-                                                    .foregroundStyle(AppTheme.brand)
+                                                    .foregroundStyle(AppTheme.brandText)
                                             }
                                             .accessibilityLabel("Quelle auf Wikimedia Commons öffnen")
                                         }
@@ -530,7 +530,7 @@ struct AttributionSheetView: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "Zug, Baureihe oder Fotograf suchen...")
+            .searchable(text: $searchText, prompt: "Nachweise suchen")
             .navigationTitle("Bildnachweise (\(attributions.count))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

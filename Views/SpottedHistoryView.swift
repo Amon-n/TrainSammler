@@ -143,8 +143,8 @@ public struct SpottedHistoryView: View {
             .searchable(
                 text: $searchText,
                 prompt: selectedSection == .spottings
-                    ? "Baureihe, Ort, Tz, Notiz, offen …"
-                    : "Nach Reise oder Vorfall suchen..."
+                    ? "Sichtungen suchen"
+                    : "Fahrten suchen"
             )
             .background(AppTheme.canvas)
             .sheet(item: $inspectedTrain) { train in
@@ -583,7 +583,7 @@ public struct SpottingRow: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(spot.isUnidentified ? "Noch zu bestimmen" : (spot.trainModel?.commercialName ?? "Zugsichtung"))
+                        Text(spot.isUnidentified ? "Noch zu bestimmen" : (spot.trainModel?.displayTitle ?? "Zugsichtung"))
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
@@ -657,7 +657,7 @@ public struct SpottingRow: View {
                             systemImage: "sparkle.magnifyingglass"
                         )
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(AppTheme.brand)
+                        .foregroundStyle(AppTheme.brandText)
                     }
                     .buttonStyle(.borderless)
                 } else if spot.stationOrLocationName != nil {
@@ -753,7 +753,7 @@ struct IdentifySpottingSheet: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(train.commercialName)
+                                        Text(train.displayTitle)
                                             .font(.subheadline.weight(.semibold))
                                             .foregroundStyle(.primary)
                                         Text(train.seriesCode)
@@ -765,7 +765,7 @@ struct IdentifySpottingSheet: View {
 
                                     if selectedTrain?.id == train.id {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(AppTheme.brand)
+                                            .foregroundStyle(AppTheme.brandText)
                                     }
                                 }
                             }
@@ -783,7 +783,7 @@ struct IdentifySpottingSheet: View {
                                     .frame(width: 56, height: 40)
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(selected.commercialName)
+                                    Text(selected.displayTitle)
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
                                     Text(selected.seriesCode)
@@ -792,7 +792,7 @@ struct IdentifySpottingSheet: View {
                                 }
                             } else {
                                 Image(systemName: "magnifyingglass")
-                                    .foregroundStyle(AppTheme.brand)
+                                    .foregroundStyle(AppTheme.brandText)
                                 Text("Baureihe aus Katalog wählen …")
                                     .foregroundStyle(.primary)
                             }
@@ -1062,7 +1062,7 @@ private struct MapSpotDetailSheet: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(spot.isUnidentified ? "Noch zu bestimmen" : (spot.trainModel?.commercialName ?? "Zugsichtung"))
+                            Text(spot.isUnidentified ? "Noch zu bestimmen" : (spot.trainModel?.displayTitle ?? "Zugsichtung"))
                                 .font(.headline.weight(.bold))
                                 .lineLimit(1)
                             Spacer()
@@ -1081,7 +1081,7 @@ private struct MapSpotDetailSheet: View {
                             if let tz = SpottedTrain.normalizedTz(spot.tzNumber) {
                                 Text("Tz \(tz)")
                                     .font(AppTheme.Typography.technicalCaption)
-                                    .foregroundStyle(AppTheme.brand)
+                                    .foregroundStyle(AppTheme.brandText)
                             }
                             if spot.isUnidentified {
                                 Text("0 XP")

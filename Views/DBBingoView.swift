@@ -317,7 +317,7 @@ public struct DBBingoView: View {
 
                             Text(statusText)
                                 .font(.caption.weight(remaining == 1 && !isBingo ? .semibold : .regular))
-                                .foregroundStyle(isBingo ? AppTheme.success : (remaining == 1 ? AppTheme.brand : .secondary))
+                                .foregroundStyle(isBingo ? AppTheme.success : (remaining == 1 ? AppTheme.brandText : .secondary))
                                 .monospacedDigit()
                                 .lineLimit(1)
                         }
@@ -500,10 +500,10 @@ public struct DBBingoView: View {
                             ) {
                                 Label("Teilen", systemImage: "square.and.arrow.up")
                                     .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(AppTheme.brand)
+                                    .foregroundStyle(AppTheme.brandText)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 11)
-                                    .background(AppTheme.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
+                                    .background(AppTheme.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: AppTheme.Radius.tile, style: .continuous))
                             }
                         }
 
@@ -589,7 +589,7 @@ public struct DBBingoView: View {
                     HStack(spacing: AppTheme.Spacing.sm) {
                         Image(systemName: game?.isBingoAchieved == true ? "trophy.fill" : "flag.checkered")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(game?.isBingoAchieved == true ? AppTheme.success : AppTheme.brand)
+                            .foregroundStyle(game?.isBingoAchieved == true ? AppTheme.success : AppTheme.brandText)
                             .frame(width: 40, height: 40)
                             .background(
                                 (game?.isBingoAchieved == true ? AppTheme.success : AppTheme.brand).opacity(0.12),
@@ -744,13 +744,14 @@ struct BingoCellView: View {
     var onReplace: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     private var cellHeight: CGFloat {
         switch gridSize {
-        case 3: return 104
-        case 4: return 86
-        case 5: return 74
-        default: return 86
+        case 3: return 102
+        case 4: return 84
+        case 5: return 72
+        default: return 84
         }
     }
 
@@ -762,30 +763,36 @@ struct BingoCellView: View {
         }
     }
 
+    /// Nur bei 3×3 ein dezentes semantisches Kategorie-Icon anzeigen;
+    /// auf 4×4 und 5×5 erhalten die Feldtitel maximalen Raum (nur Joker zeigt Stern).
+    private var showsCategoryIcon: Bool {
+        cell.isJoker || gridSize == 3
+    }
+
     private var iconSize: CGFloat {
-        switch gridSize {
-        case 3: return 19
-        case 4: return 15
-        case 5: return 13
-        default: return 15
-        }
+        if cell.isJoker { return gridSize == 5 ? 16 : 19 }
+        return 13
     }
 
     private var tileFill: Color {
-        if cell.isJoker {
-            return AppTheme.goldFill
-        } else if isWinningCell {
+        if isWinningCell {
             return AppTheme.successFill
+        } else if cell.isJoker {
+            return AppTheme.gold.opacity(colorScheme == .dark ? 0.20 : 0.14)
         } else if cell.isChecked {
-            return AppTheme.brand
+            return AppTheme.brand.opacity(colorScheme == .dark ? 0.22 : 0.10)
         } else {
             return AppTheme.tileBackground
         }
     }
 
     private var tileBorderColor: Color {
-        if cell.isChecked {
-            return .clear
+        if isWinningCell {
+            return AppTheme.successFill
+        } else if cell.isJoker {
+            return AppTheme.gold
+        } else if cell.isChecked {
+            return AppTheme.brandText
         } else if cell.rarity == .rare {
             return AppTheme.gold.opacity(0.45)
         } else {
@@ -793,29 +800,50 @@ struct BingoCellView: View {
         }
     }
 
+    private var tileBorderWidth: CGFloat {
+        (cell.isChecked || cell.isJoker || isWinningCell) ? 1.6 : 1.0
+    }
+
+    private var textColor: Color {
+        isWinningCell ? .white : .primary
+    }
+
+    private var iconColor: Color {
+        if isWinningCell {
+            return .white
+        } else if cell.isJoker {
+            return AppTheme.gold
+        } else if cell.isChecked {
+            return AppTheme.brandText
+        } else if cell.rarity == .rare {
+            return AppTheme.gold
+        } else {
+            return .secondary.opacity(0.75)
+        }
+    }
+
     var body: some View {
         Button(action: onTap) {
             ZStack {
-                VStack(spacing: gridSize == 5 ? 3 : 5) {
-                    Image(systemName: cell.iconName)
-                        .font(.system(size: iconSize, weight: .medium))
-                        .foregroundStyle(
-                            cell.isChecked
-                                ? .white
-                                : (cell.rarity == .rare ? AppTheme.gold : AppTheme.brand.opacity(0.88))
-                        )
+                VStack(spacing: gridSize == 5 ? 2 : 5) {
+                    if showsCategoryIcon {
+                        Image(systemName: cell.isJoker ? "star.fill" : cell.iconName)
+                            .font(.system(size: iconSize, weight: .semibold))
+                            .foregroundStyle(iconColor)
+                    }
 
                     Text(cell.text)
-                        .font(textFont.weight(cell.isChecked ? .semibold : .medium))
+                        .font(textFont.weight(isWinningCell || cell.isChecked ? .semibold : .medium))
                         .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.68)
+                        .lineLimit(gridSize == 3 ? 3 : 4)
+                        .minimumScaleFactor(gridSize == 5 ? 0.56 : 0.66)
                         .allowsTightening(true)
-                        .foregroundStyle(cell.isChecked ? .white : .primary)
+                        .foregroundStyle(textColor)
                         .fixedSize(horizontal: false, vertical: false)
                 }
-                .padding(.horizontal, gridSize == 5 ? 4 : 6)
-                .padding(.vertical, gridSize == 5 ? 4 : 6)
+                .padding(.horizontal, gridSize == 5 ? 4 : 7)
+                .padding(.top, cell.isChecked && !cell.isJoker ? (gridSize == 5 ? 10 : 12) : (gridSize == 5 ? 4 : 6))
+                .padding(.bottom, gridSize == 5 ? 4 : 6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .frame(height: cellHeight)
 
@@ -824,8 +852,8 @@ struct BingoCellView: View {
                         HStack {
                             Spacer()
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: gridSize == 5 ? 9 : 11, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
+                                .font(.system(size: gridSize == 5 ? 10 : 12, weight: .bold))
+                                .foregroundStyle(isWinningCell ? Color.white : AppTheme.brandText)
                                 .padding(gridSize == 5 ? 4 : 6)
                         }
                         Spacer()
@@ -849,7 +877,7 @@ struct BingoCellView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: gridSize == 5 ? 10 : AppTheme.Radius.tile, style: .continuous)
-                    .strokeBorder(tileBorderColor, lineWidth: 1)
+                    .strokeBorder(tileBorderColor, lineWidth: tileBorderWidth)
             )
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: cell.isChecked)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isWinningCell)

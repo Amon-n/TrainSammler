@@ -326,7 +326,7 @@ public struct TrainDetailView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .stroke(safeIndex == index ? AppTheme.brand : Color.clear, lineWidth: 2)
+                                            .stroke(safeIndex == index ? AppTheme.brandText : Color.clear, lineWidth: 2)
                                     )
                                     .opacity(safeIndex == index ? 1.0 : 0.58)
                                 }
@@ -395,9 +395,9 @@ public struct TrainDetailView: View {
                         } label: {
                             Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                                 .frame(width: 30, height: 30)
-                                .background(AppTheme.brand.opacity(0.12), in: Circle())
+                                .background(AppTheme.brandText.opacity(0.12), in: Circle())
                         }
                         .accessibilityLabel("Foto im Vollbild ansehen")
                     }
@@ -420,7 +420,7 @@ public struct TrainDetailView: View {
                                     .foregroundStyle(AppTheme.gold)
                             }
                         }
-                        .foregroundStyle(isCover ? Color.secondary : AppTheme.brand)
+                        .foregroundStyle(isCover ? Color.secondary : AppTheme.brandText)
                     }
                     .buttonStyle(.plain)
                 }
@@ -451,9 +451,9 @@ public struct TrainDetailView: View {
                 } label: {
                     Image(systemName: "info.circle")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppTheme.brand)
+                        .foregroundStyle(AppTheme.brandText)
                         .frame(width: 30, height: 30)
-                        .background(AppTheme.brand.opacity(0.12), in: Circle())
+                        .background(AppTheme.brandText.opacity(0.12), in: Circle())
                 }
                 .accessibilityLabel("Bildnachweis und Lizenzdetails anzeigen")
             }
@@ -466,7 +466,7 @@ public struct TrainDetailView: View {
     private var titleCard: some View {
         HStack(alignment: .top, spacing: AppTheme.Spacing.sm) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(train.commercialName)
+                Text(train.displayTitle)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(.primary)
 
@@ -536,10 +536,10 @@ public struct TrainDetailView: View {
                     HStack(alignment: .top, spacing: AppTheme.Spacing.sm) {
                         Image(systemName: feature.icon)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(train.rarity == .common ? AppTheme.brand : train.rarity.color)
+                            .foregroundStyle(train.rarity == .common ? AppTheme.brandText : train.rarity.color)
                             .frame(width: 30, height: 30)
                             .background(
-                                (train.rarity == .common ? AppTheme.brand : train.rarity.color).opacity(0.12),
+                                (train.rarity == .common ? AppTheme.brandText : train.rarity.color).opacity(0.12),
                                 in: Circle()
                             )
 
@@ -675,10 +675,10 @@ public struct TrainDetailView: View {
                         ForEach(tzUnits, id: \.self) { tz in
                             Label("Tz \(SpottedTrain.normalizedTz(tz) ?? tz)", systemImage: "number")
                                 .font(AppTheme.Typography.technicalCaption.weight(.semibold))
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(AppTheme.brand.opacity(0.12), in: Capsule())
+                                .background(AppTheme.brandText.opacity(0.12), in: Capsule())
                         }
                     }
                     .padding(.horizontal, AppTheme.Spacing.md)
@@ -733,9 +733,9 @@ public struct TrainDetailView: View {
                                     }
                                 } else {
                                     Image(systemName: "tram.fill")
-                                        .foregroundStyle(AppTheme.brand)
+                                        .foregroundStyle(AppTheme.brandText)
                                         .frame(width: 40, height: 40)
-                                        .background(AppTheme.brand.opacity(0.12), in: Circle())
+                                        .background(AppTheme.brandText.opacity(0.12), in: Circle())
                                 }
 
                                 VStack(alignment: .leading, spacing: 2) {
@@ -851,7 +851,7 @@ public struct TrainDetailView: View {
                             .frame(width: 60, height: 42)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(train.commercialName)
+                            Text(train.displayTitle)
                                 .font(.headline)
                             Text(train.seriesCode)
                                 .font(AppTheme.Typography.seriesCode)
@@ -865,7 +865,7 @@ public struct TrainDetailView: View {
                 Section("Standort & Details") {
                     HStack {
                         Image(systemName: "location.fill")
-                            .foregroundStyle(AppTheme.brand)
+                            .foregroundStyle(AppTheme.brandText)
                         Text(locationManager.currentPlaceName.isEmpty ? "Standort wird ermittelt..." : locationManager.currentPlaceName)
                             .font(.subheadline)
                     }
@@ -912,13 +912,13 @@ public struct TrainDetailView: View {
                             }
                         } label: {
                             Label("Kamera aufnehmen", systemImage: "camera.fill")
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                         }
 
                         let pickerTitle = selectedPhotoItem == nil ? "Aus Mediathek wählen" : "Foto lädt …"
                         PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                             Label(pickerTitle, systemImage: "photo.on.rectangle")
-                                .foregroundStyle(AppTheme.brand)
+                                .foregroundStyle(AppTheme.brandText)
                         }
                     }
                 }
@@ -1046,7 +1046,7 @@ private struct FactPill: View {
     let icon: String
     let title: String
     let value: String
-    var iconColor: Color = AppTheme.brand
+    var iconColor: Color = AppTheme.brandText
     var valueColor: Color = .primary
     var isMonospaced: Bool = false
 
@@ -1068,8 +1068,10 @@ private struct FactPill: View {
                 .foregroundStyle(valueColor)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
+
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .appCard(radius: AppTheme.Radius.tile, padding: 10)
         .accessibilityElement(children: .combine)
     }
