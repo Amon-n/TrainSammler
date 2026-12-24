@@ -1,0 +1,189 @@
+import XCTest
+import SwiftData
+@testable import trainSammler
+
+@MainActor
+final class BackupServiceTests: XCTestCase {
+    func testImportV1BackupMapsLegacy423430AndUnidentifiedAndDeduplicates() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let idIce = UUID()
+        let idSBahn = UUID()
+        let idUnknown = UUID()
+
+        let v1JSON = """
+        {
+          "appVersion": "2.0",
+          "bingoGames": [],
+          "exportedAt": "2026-06-01T10:00:00Z",
+          "schemaVersion": 1,
+          "spottings": [
+            {
+              "id": "\(idIce.uuidString)",
+              "latitude": 50.9429,
+              "longitude": 6.9589,
+              "notes": "V1 ICE",
+              "photoBase64": null,
+              "spottedAt": "2026-06-01T08:00:00Z",
+              "stationOrLocationName": "Köln Hbf",
+              "trainSeriesCode": "BR 408",
+              "tzNumber": "Tz 8010"
+            },
+            {
+              "id": "\(idSBahn.uuidString)",
+              "latitude": null,
+              "longitude": null,
+              "notes": "Alte S-Bahn",
+              "photoBase64": null,
+              "spottedAt": "2026-06-01T09:00:00Z",
+              "stationOrLocationName": "Stuttgart Hbf",
+              "trainSeriesCode": "BR 423 / 430",
+              "tzNumber": null
+            },
+            {
+              "id": "\(idUnknown.uuidString)",
+              "latitude": null,
+              "longitude": null,
+              "notes": "Noch offen",
+              "photoBase64": null,
+              "spottedAt": "2026-06-01T09:30:00Z",
+              "stationOrLocationName": "Hamburg Hbf",
+              "trainSeriesCode": null,
+              "tzNumber": null
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let summary1 = try BackupService.importBackup(from: v1JSON, context: context)
+        XCTAssertEqual(summary1.importedSpottings, 3)
+        XCTAssertEqual(summary1.importedBingos, 0)
+
+        let spottings = try context.fetch(FetchDescriptor<SpottedTrain>())
+        XCTAssertEqual(spottings.count, 3)
+
+        let importedIce = try XCTUnwrap(spottings.first { $0.id == idIce })
+        XCTAssertEqual(importedIce.trainModel?.catalogID, "ice_3neo")
+
+        let importedLegacy = try XCTUnwrap(spottings.first { $0.id == idSBahn })
+        XCTAssertEqual(importedLegacy.trainModel?.catalogID, TrainCatalogData.legacy423430CatalogID)
+        XCTAssertTrue(importedLegacy.trainModel?.isLegacyEntry == true)
+        XCTAssertEqual(importedLegacy.trainModel?.category, .sBahn)
+
+        let importedUnknown = try XCTUnwrap(spottings.first { $0.id == idUnknown })
+        XCTAssertTrue(importedUnknown.isUnidentified)
+        XCTAssertEqual(importedUnknown.pointsEarned, 0)
+
+        // Ensure neither BR 423 nor BR 430 was guessed
+        let trains = try context.fetch(FetchDescriptor<TrainModel>())
+        XCTAssertFalse(trains.first(where: { $0.catalogID == "s_bahn_br423" })?.isSpotted ?? true)
+        XCTAssertFalse(trains.first(where: { $0.catalogID == "s_bahn_br430" })?.isSpotted ?? true)
+
+        // Re-importing same backup creates 0 duplicates
+        let summary2 = try BackupService.importBackup(from: v1JSON, context: context)
+        XCTAssertEqual(summary2.importedSpottings, 0)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<SpottedTrain>()).count, 3)
+    }
+
+    func testV2BackupRoundtripPreservesUnidentifiedAndCustomCovers() throws {
+        let sourceContainer = try TestSupport.makeInMemoryContainer()
+        let sourceContext = sourceContainer.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: sourceContext)
+
+        let sourceTrains = try sourceContext.fetch(FetchDescriptor<TrainModel>())
+        let ice = try XCTUnwrap(sourceTrains.first { $0.catalogID == "ice_3neo" })
+        let photo = TestSupport.makeTestPhotoData(color: .systemOrange)
+
+        let (coverSpot, _) = try SpottingService.saveSpotting(
+            for: ice,
+            spottedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            tzNumber: "Tz 8008",
+            latitude: 52.5251,
+            longitude: 13.3694,
+            stationOrLocationName: "Berlin Hbf",
+            notes: "Titelbild-Kandidat",
+            photoData: photo,
+            context: sourceContext
+        )
+        try SpottingService.setCustomCover(coverSpot, for: ice, context: sourceContext)
+
+        let unknownSpot = try SpottingService.saveUnidentifiedSpotting(
+            spottedAt: Date(timeIntervalSince1970: 1_750_003_600),
+            stationOrLocationName: "München Hbf",
+            notes: "Später bestimmen",
+            photoData: TestSupport.makeTestPhotoData(color: .darkGray),
+            context: sourceContext
+        )
+
+        let backupData = try BackupService.createBackupData(
+            spottings: [coverSpot, unknownSpot],
+            archivedBingos: [],
+            trains: sourceTrains
+        )
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(TrainSammlerBackup.self, from: backupData)
+        XCTAssertEqual(decoded.schemaVersion, 2)
+        XCTAssertEqual(decoded.customCovers?.count, 1)
+        XCTAssertEqual(decoded.customCovers?.first?.trainCatalogID, "ice_3neo")
+        XCTAssertEqual(decoded.customCovers?.first?.spottingID, coverSpot.id)
+        XCTAssertNil(decoded.spottings.first(where: { $0.id == unknownSpot.id })?.trainCatalogID)
+
+        // Restore into a fresh container
+        let targetContainer = try TestSupport.makeInMemoryContainer()
+        let targetContext = targetContainer.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: targetContext)
+
+        let summary = try BackupService.importBackup(from: backupData, context: targetContext)
+        XCTAssertEqual(summary.importedSpottings, 2)
+        XCTAssertEqual(summary.restoredCustomCovers, 1)
+
+        let restoredTrains = try targetContext.fetch(FetchDescriptor<TrainModel>())
+        let restoredIce = try XCTUnwrap(restoredTrains.first { $0.catalogID == "ice_3neo" })
+        XCTAssertEqual(restoredIce.customCoverSpotting?.id, coverSpot.id)
+        XCTAssertNotNil(restoredIce.customCoverSpotting?.photoData)
+
+        let restoredSpottings = try targetContext.fetch(FetchDescriptor<SpottedTrain>())
+        let restoredUnknown = try XCTUnwrap(restoredSpottings.first { $0.id == unknownSpot.id })
+        XCTAssertTrue(restoredUnknown.isUnidentified)
+        XCTAssertEqual(restoredUnknown.notes, "Später bestimmen")
+        XCTAssertNotNil(restoredUnknown.photoData)
+    }
+
+    func testImportWithCorruptPhotoRollsBackAtomically() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let corruptJSON = """
+        {
+          "appVersion": "2.1",
+          "bingoGames": [],
+          "exportedAt": "2026-06-01T10:00:00Z",
+          "schemaVersion": 2,
+          "spottings": [
+            {
+              "id": "\(UUID().uuidString)",
+              "spottedAt": "2026-06-01T08:00:00Z",
+              "trainCatalogID": "ice_4",
+              "trainSeriesCode": "BR 412",
+              "photoBase64": null
+            },
+            {
+              "id": "\(UUID().uuidString)",
+              "spottedAt": "2026-06-01T09:00:00Z",
+              "trainCatalogID": "ice_3neo",
+              "trainSeriesCode": "BR 408",
+              "photoBase64": "%%%NOT_VALID_BASE64%%%"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        XCTAssertThrowsError(try BackupService.importBackup(from: corruptJSON, context: context))
+        XCTAssertEqual(try context.fetch(FetchDescriptor<SpottedTrain>()).count, 0)
+    }
+}

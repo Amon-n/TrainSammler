@@ -275,7 +275,7 @@ public enum BackupService {
                 rarity: .common,
                 category: .sBahn,
                 overviewDescription: "Altbestand-Eintrag aus einer früheren Version. Öffne deine Sichtungen, um sie eindeutig der Baureihe 423 oder 430 zuzuordnen.",
-                assetName: "et_423",
+                assetName: "s_bahn_br423",
                 maxSpeedKmH: 140,
                 catalogID: legacyID,
                 isLegacyEntry: true

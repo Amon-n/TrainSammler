@@ -191,7 +191,7 @@ private enum DemoLaunchHarness {
                 rarity: .common,
                 category: .sBahn,
                 overviewDescription: "Altbestand-Eintrag aus einer früheren Version.",
-                assetName: "et_423",
+                assetName: "s_bahn_br423",
                 maxSpeedKmH: 140,
                 catalogID: TrainCatalogData.legacy423430CatalogID,
                 isLegacyEntry: true
