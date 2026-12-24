@@ -68,7 +68,7 @@ public struct SectionHeaderView: View {
 
             if let trailing {
                 Text(trailing)
-                    .font(.caption.weight(.semibold))
+                    .font(AppTheme.Typography.technicalCaption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
@@ -112,9 +112,9 @@ public struct PrimaryActionButtonStyle: ButtonStyle {
                     .fill(isEnabled ? tint : Color.secondary.opacity(0.32))
             )
             .shadow(
-                color: isEnabled ? tint.opacity(configuration.isPressed ? 0.14 : 0.24) : .clear,
+                color: isEnabled ? tint.opacity(configuration.isPressed ? 0.14 : 0.22) : .clear,
                 radius: configuration.isPressed ? 4 : 8,
-                y: configuration.isPressed ? 2 : 4
+                y: configuration.isPressed ? 2 : 3
             )
             .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.98 : 1.0)
             .animation(reduceMotion ? nil : AppTheme.Motion.snappy, value: configuration.isPressed)
@@ -126,7 +126,7 @@ public struct PrimaryActionButtonStyle: ButtonStyle {
 public struct AppProgressBar: View {
     public let progress: Double
     public var tint: Color = AppTheme.brand
-    public var trackColor: Color = Color.primary.opacity(0.08)
+    public var trackColor: Color = AppTheme.progressTrack
     public var height: CGFloat = 7
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -134,7 +134,7 @@ public struct AppProgressBar: View {
     public init(
         progress: Double,
         tint: Color = AppTheme.brand,
-        trackColor: Color = Color.primary.opacity(0.08),
+        trackColor: Color = AppTheme.progressTrack,
         height: CGFloat = 7
     ) {
         self.progress = progress
@@ -162,6 +162,154 @@ public struct AppProgressBar: View {
         .frame(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityValue("\(Int((clampedProgress * 100).rounded())) Prozent")
+    }
+}
+
+// MARK: - Railway Progress Track (B3-inspiriert)
+
+/// Abstrahierter Streckenverlauf mit mathematisch exaktem Fortschritt in Signalrot
+/// und 5 Haltepunkten bei 0 %, 25 %, 50 %, 75 % und 100 %.
+public struct RailwayProgressTrackView: View {
+    public let progress: Double
+    public var tint: Color = AppTheme.brand
+    public var trackColor: Color = AppTheme.progressTrack
+    public var accessibilityLabel: String = "Sammlungsfortschritt"
+    public var showMilestoneLabels: Bool = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let milestones: [Double] = [0.0, 0.25, 0.5, 0.75, 1.0]
+    private let trackHeight: CGFloat = 4
+    private let stopDiameter: CGFloat = 9
+    private let currentDotDiameter: CGFloat = 13
+    private let edgeInset: CGFloat = 7.5
+
+    public init(
+        progress: Double,
+        tint: Color = AppTheme.brand,
+        trackColor: Color = AppTheme.progressTrack,
+        accessibilityLabel: String = "Sammlungsfortschritt",
+        showMilestoneLabels: Bool = false
+    ) {
+        self.progress = progress
+        self.tint = tint
+        self.trackColor = trackColor
+        self.accessibilityLabel = accessibilityLabel
+        self.showMilestoneLabels = showMilestoneLabels
+    }
+
+    private var clampedProgress: Double {
+        guard progress.isFinite else { return 0 }
+        return min(1.0, max(0.0, progress))
+    }
+
+    private var percentageInt: Int {
+        Int((clampedProgress * 100).rounded())
+    }
+
+    private var reachedStopsCount: Int {
+        milestones.filter { clampedProgress + 0.0001 >= $0 }.count
+    }
+
+    private var unreachedStrokeColor: Color {
+        colorScheme == .dark ? Color.white.opacity(0.72) : Color.primary.opacity(0.42)
+    }
+
+    private var markerRingColor: Color {
+        colorScheme == .dark ? Color.white : AppTheme.surface
+    }
+
+    public var body: some View {
+        VStack(spacing: 4) {
+            GeometryReader { geo in
+                let usableWidth = max(0, geo.size.width - edgeInset * 2)
+                let centerY = geo.size.height / 2
+                let currentX = edgeInset + usableWidth * clampedProgress
+                let isNearStop = milestones.contains { abs(clampedProgress - $0) < 0.018 }
+
+                ZStack {
+                    // Durchgehende Schiene (Basis)
+                    Capsule()
+                        .fill(trackColor)
+                        .frame(width: usableWidth, height: trackHeight)
+                        .position(x: edgeInset + usableWidth / 2, y: centerY)
+
+                    // Befahrener Abschnitt (Fortschritt)
+                    if clampedProgress > 0 {
+                        Capsule()
+                            .fill(tint)
+                            .frame(width: max(trackHeight, usableWidth * clampedProgress), height: trackHeight)
+                            .position(x: edgeInset + max(trackHeight, usableWidth * clampedProgress) / 2, y: centerY)
+                    }
+
+                    // 5 Haltepunkte: 0 %, 25 %, 50 %, 75 %, 100 %
+                    ForEach(Array(milestones.enumerated()), id: \.offset) { _, stop in
+                        let stopX = edgeInset + usableWidth * stop
+                        let isReached = clampedProgress + 0.0001 >= stop
+                        let isCurrentStop = abs(clampedProgress - stop) < 0.018
+                        let diameter = isCurrentStop ? currentDotDiameter : stopDiameter
+
+                        ZStack {
+                            if isCurrentStop && clampedProgress > 0 {
+                                Circle()
+                                    .fill(tint.opacity(0.24))
+                                    .frame(width: diameter + 6, height: diameter + 6)
+                            }
+
+                            Circle()
+                                .fill(isReached ? tint : AppTheme.canvas)
+                                .frame(width: diameter, height: diameter)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(
+                                            isReached ? markerRingColor : unreachedStrokeColor,
+                                            lineWidth: isCurrentStop ? 2.0 : 1.5
+                                        )
+                                )
+                        }
+                        .position(x: stopX, y: centerY)
+                    }
+
+                    // Aktueller Fortschrittspunkt zwischen zwei Haltepunkten
+                    if !isNearStop {
+                        ZStack {
+                            Circle()
+                                .fill(tint.opacity(0.24))
+                                .frame(width: currentDotDiameter + 6, height: currentDotDiameter + 6)
+
+                            Circle()
+                                .fill(tint)
+                                .frame(width: currentDotDiameter, height: currentDotDiameter)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(markerRingColor, lineWidth: 2.0)
+                                )
+                        }
+                        .position(x: currentX, y: centerY)
+                    }
+                }
+                .animation(reduceMotion ? nil : AppTheme.Motion.gentle, value: clampedProgress)
+            }
+            .frame(height: currentDotDiameter + 6)
+
+            if showMilestoneLabels {
+                HStack {
+                    ForEach(milestones, id: \.self) { stop in
+                        Text("\(Int(stop * 100))%")
+                            .font(AppTheme.Typography.technicalCaption)
+                            .foregroundStyle(clampedProgress + 0.0001 >= stop ? .primary : .secondary)
+                            .monospacedDigit()
+                        if stop < 1.0 {
+                            Spacer()
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue("\(percentageInt) Prozent, \(reachedStopsCount) von 5 Haltepunkten erreicht")
     }
 }
 
@@ -228,7 +376,7 @@ public struct XPBadgePill: View {
 
     public var body: some View {
         Text("\(prefix)\(xp) XP")
-            .font(.caption2.weight(.bold))
+            .font(AppTheme.Typography.technicalCaption.weight(.bold))
             .monospacedDigit()
             .foregroundStyle(prominent ? Color.white : AppTheme.gold)
             .padding(.horizontal, 8)
@@ -258,7 +406,7 @@ public struct UserPhotoBadge: View {
     public var body: some View {
         HStack(spacing: 5) {
             Image(systemName: "camera.fill")
-                .font(.system(size: compact ? 10 : 11, weight: .bold))
+                .font(.caption2.weight(.bold))
                 .foregroundStyle(AppTheme.gold)
 
             if !compact, let text {
@@ -269,10 +417,10 @@ public struct UserPhotoBadge: View {
         }
         .padding(.horizontal, compact ? 7 : 10)
         .padding(.vertical, compact ? 6 : 5)
-        .background(Color.black.opacity(0.68), in: Capsule())
+        .background(Color.black.opacity(0.70), in: Capsule())
         .overlay(
             Capsule()
-                .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
         )
     }
 }
@@ -358,9 +506,25 @@ public struct AppToastBanner: View {
             RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
                 .strokeBorder(tint.opacity(0.28), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.1), radius: 12, y: 5)
+        .shadow(
+            color: AppTheme.Shadow.elevatedColor,
+            radius: AppTheme.Shadow.elevatedRadius,
+            y: AppTheme.Shadow.elevatedY
+        )
         .padding(.horizontal, AppTheme.Spacing.md)
         .padding(.top, AppTheme.Spacing.xs)
         .accessibilityElement(children: onAction == nil ? .combine : .contain)
     }
+}
+
+#Preview("Railway Progress Track") {
+    VStack(spacing: 24) {
+        RailwayProgressTrackView(progress: 0.0, showMilestoneLabels: true)
+        RailwayProgressTrackView(progress: 0.36)
+        RailwayProgressTrackView(progress: 0.50)
+        RailwayProgressTrackView(progress: 0.78)
+        RailwayProgressTrackView(progress: 1.0, tint: AppTheme.success, showMilestoneLabels: true)
+    }
+    .padding()
+    .background(AppTheme.canvas)
 }
