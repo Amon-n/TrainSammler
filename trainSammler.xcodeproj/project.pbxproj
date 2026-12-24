@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		C9C320C08ECD4341EDCF45FB /* TrainSammlerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F0B0A6FF4810C72D35DDE59 /* TrainSammlerApp.swift */; };
 		EC47BC19A0150838985B8031 /* Enums.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66A66EF4F4572C1C33383D0 /* Enums.swift */; };
+		D26EEA21EAB0981D0EEBA934 /* TrainCatalogMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = F22817B4052808D004050CB1 /* TrainCatalogMetadata.swift */; };
 		6B91BABC6F533AAE2ABC69E9 /* TrainModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CBA88DA69EAA2422EE34638 /* TrainModel.swift */; };
 		DFE9035D6E98B28130BCC4D0 /* TrainModel+Identification.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A60CE0C5F2CA5CB8BB958C /* TrainModel+Identification.swift */; };
 		21DC773EAB0FB018C2561C79 /* SpottedTrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8BAB4023AB9034AF305A8E6 /* SpottedTrain.swift */; };
@@ -16,6 +17,7 @@
 		DBDD4B8BFF443B0D2D0205F4 /* BingoItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA6695E372A5C7345EB3CBD /* BingoItem.swift */; };
 		063C8191C91DF1E3F556AD2D /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4264FCAA5E26947B11D1AF0B /* LocationManager.swift */; };
 		DE0F3AA7CB8907B9F3E08F7E /* DataSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871596B1E5AE114CE92F07FD /* DataSeeder.swift */; };
+		EF3410AF00CDB1548F61997E /* SpottingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B02A31653FC1A32FE4032846 /* SpottingService.swift */; };
 		D5BC69FAD0A3C1AC9E716BC3 /* ImageCompressor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D75FC752CEE4896FB6B8AC6D /* ImageCompressor.swift */; };
 		C4E37CAA6EC425649843E106 /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B29F6CA4A54794716C94A9 /* BackupService.swift */; };
 		0BA1A797AE92428D153DF653 /* QuickSpotViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 469620EC303F82A8B58A911F /* QuickSpotViewModel.swift */; };
@@ -33,17 +35,35 @@
 		05E25F0050A136CC67ACA3C5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D536C60D6BAC7F5F2B7E397 /* SettingsView.swift */; };
 		BF0CCEEC126AF9D207790D12 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DCC5BA393C84959941E2868 /* AppTheme.swift */; };
 		C605DF5E067855DC6BFDB03B /* DesignComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7EC2574E9419D7C143C72F7 /* DesignComponents.swift */; };
+		A64C92F4DD1C5FE539A1980D /* TicketCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ADED04B5056ECE4CD60370D /* TicketCardView.swift */; };
 		BE567E5ED95CBDB366A61D73 /* RarityBadgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E3BAE78A03829DA172F0DA /* RarityBadgeView.swift */; };
 		6AEB8119D6002CEB136928BD /* TrainImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 792E401BF113E49DA90EA72E /* TrainImageView.swift */; };
 		49CA4F07274E0C924AAC1578 /* CameraPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77312EAFFE92591D7C4F9341 /* CameraPickerView.swift */; };
 		6DE33B6007183E5731457A0C /* ShareCardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20F071F8D43CDFC308D0ECEF /* ShareCardRenderer.swift */; };
 		6AFD46B5B024E2AC82162387 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1864F4BEDDAA473E6A3C82A /* Assets.xcassets */; };
+		FEA6D5F87D2195AA52CA7BB8 /* BackupServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E09D06671310DE2DFF2AF7 /* BackupServiceTests.swift */; };
+		6B27DC86780062882B75FA95 /* CatalogAndMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A400D5E60EE18EADB310238 /* CatalogAndMigrationTests.swift */; };
+		D0924F72EF9A2AFC9CC65A9C /* SpottingServiceAndCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90EE85AC2E1F8D7E9D9BD4DF /* SpottingServiceAndCoverTests.swift */; };
+		C61BD4FC35CE8AE52A2E1AF0 /* StatsAndSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20C50178AA78FB7BC3DCCF0 /* StatsAndSearchTests.swift */; };
+		F19F639982431002A580067F /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26870B4E73F88E9215E2DBC8 /* TestSupport.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		15CDD9A67ADBFEE80CAD897B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1781F676DEDF5767F3243DB0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 730950AD798A77AD508AA9E2;
+			remoteInfo = trainSammler;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		73AD16181FDDB7427288C6BD /* trainSammler.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = trainSammler.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		212EE3A16BE908750E82FA1B /* trainSammlerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = trainSammlerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4F0B0A6FF4810C72D35DDE59 /* TrainSammlerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/TrainSammlerApp.swift"; sourceTree = "<group>"; };
 		A66A66EF4F4572C1C33383D0 /* Enums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/Enums.swift"; sourceTree = "<group>"; };
+		F22817B4052808D004050CB1 /* TrainCatalogMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/TrainCatalogMetadata.swift"; sourceTree = "<group>"; };
 		9CBA88DA69EAA2422EE34638 /* TrainModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/TrainModel.swift"; sourceTree = "<group>"; };
 		99A60CE0C5F2CA5CB8BB958C /* TrainModel+Identification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/TrainModel+Identification.swift"; sourceTree = "<group>"; };
 		A8BAB4023AB9034AF305A8E6 /* SpottedTrain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/SpottedTrain.swift"; sourceTree = "<group>"; };
@@ -51,6 +71,7 @@
 		CEA6695E372A5C7345EB3CBD /* BingoItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/BingoItem.swift"; sourceTree = "<group>"; };
 		4264FCAA5E26947B11D1AF0B /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/LocationManager.swift"; sourceTree = "<group>"; };
 		871596B1E5AE114CE92F07FD /* DataSeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/DataSeeder.swift"; sourceTree = "<group>"; };
+		B02A31653FC1A32FE4032846 /* SpottingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/SpottingService.swift"; sourceTree = "<group>"; };
 		D75FC752CEE4896FB6B8AC6D /* ImageCompressor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/ImageCompressor.swift"; sourceTree = "<group>"; };
 		49B29F6CA4A54794716C94A9 /* BackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/BackupService.swift"; sourceTree = "<group>"; };
 		469620EC303F82A8B58A911F /* QuickSpotViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewModels/QuickSpotViewModel.swift"; sourceTree = "<group>"; };
@@ -68,16 +89,29 @@
 		1D536C60D6BAC7F5F2B7E397 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/SettingsView.swift"; sourceTree = "<group>"; };
 		0DCC5BA393C84959941E2868 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/DesignSystem/AppTheme.swift"; sourceTree = "<group>"; };
 		D7EC2574E9419D7C143C72F7 /* DesignComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/DesignSystem/DesignComponents.swift"; sourceTree = "<group>"; };
+		0ADED04B5056ECE4CD60370D /* TicketCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/DesignSystem/TicketCardView.swift"; sourceTree = "<group>"; };
 		E6E3BAE78A03829DA172F0DA /* RarityBadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/Components/RarityBadgeView.swift"; sourceTree = "<group>"; };
 		792E401BF113E49DA90EA72E /* TrainImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/Components/TrainImageView.swift"; sourceTree = "<group>"; };
 		77312EAFFE92591D7C4F9341 /* CameraPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/Components/CameraPickerView.swift"; sourceTree = "<group>"; };
 		20F071F8D43CDFC308D0ECEF /* ShareCardRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/Components/ShareCardRenderer.swift"; sourceTree = "<group>"; };
 		A1864F4BEDDAA473E6A3C82A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		14A4531C45BB1BB9EA084FCD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		E4E09D06671310DE2DFF2AF7 /* BackupServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/BackupServiceTests.swift"; sourceTree = "<group>"; };
+		4A400D5E60EE18EADB310238 /* CatalogAndMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/CatalogAndMigrationTests.swift"; sourceTree = "<group>"; };
+		90EE85AC2E1F8D7E9D9BD4DF /* SpottingServiceAndCoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/SpottingServiceAndCoverTests.swift"; sourceTree = "<group>"; };
+		E20C50178AA78FB7BC3DCCF0 /* StatsAndSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/StatsAndSearchTests.swift"; sourceTree = "<group>"; };
+		26870B4E73F88E9215E2DBC8 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/TestSupport.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A9E872B0C4F3AB11D258C39F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D27AC12FC3E4BC51E895943 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -92,6 +126,7 @@
 			children = (
 				4F0B0A6FF4810C72D35DDE59 /* TrainSammlerApp.swift */,
 				A66A66EF4F4572C1C33383D0 /* Enums.swift */,
+				F22817B4052808D004050CB1 /* TrainCatalogMetadata.swift */,
 				9CBA88DA69EAA2422EE34638 /* TrainModel.swift */,
 				99A60CE0C5F2CA5CB8BB958C /* TrainModel+Identification.swift */,
 				A8BAB4023AB9034AF305A8E6 /* SpottedTrain.swift */,
@@ -99,6 +134,7 @@
 				CEA6695E372A5C7345EB3CBD /* BingoItem.swift */,
 				4264FCAA5E26947B11D1AF0B /* LocationManager.swift */,
 				871596B1E5AE114CE92F07FD /* DataSeeder.swift */,
+				B02A31653FC1A32FE4032846 /* SpottingService.swift */,
 				D75FC752CEE4896FB6B8AC6D /* ImageCompressor.swift */,
 				49B29F6CA4A54794716C94A9 /* BackupService.swift */,
 				469620EC303F82A8B58A911F /* QuickSpotViewModel.swift */,
@@ -116,20 +152,35 @@
 				1D536C60D6BAC7F5F2B7E397 /* SettingsView.swift */,
 				0DCC5BA393C84959941E2868 /* AppTheme.swift */,
 				D7EC2574E9419D7C143C72F7 /* DesignComponents.swift */,
+				0ADED04B5056ECE4CD60370D /* TicketCardView.swift */,
 				E6E3BAE78A03829DA172F0DA /* RarityBadgeView.swift */,
 				792E401BF113E49DA90EA72E /* TrainImageView.swift */,
 				77312EAFFE92591D7C4F9341 /* CameraPickerView.swift */,
 				20F071F8D43CDFC308D0ECEF /* ShareCardRenderer.swift */,
 				A1864F4BEDDAA473E6A3C82A /* Assets.xcassets */,
 				14A4531C45BB1BB9EA084FCD /* Info.plist */,
+				6AC0C623754F98C0A6294050 /* trainSammlerTests */,
 				B88D7E26791946AEFDCC8BB7 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		6AC0C623754F98C0A6294050 /* trainSammlerTests */ = {
+			isa = PBXGroup;
+			children = (
+				E4E09D06671310DE2DFF2AF7 /* BackupServiceTests.swift */,
+				4A400D5E60EE18EADB310238 /* CatalogAndMigrationTests.swift */,
+				90EE85AC2E1F8D7E9D9BD4DF /* SpottingServiceAndCoverTests.swift */,
+				E20C50178AA78FB7BC3DCCF0 /* StatsAndSearchTests.swift */,
+				26870B4E73F88E9215E2DBC8 /* TestSupport.swift */,
+			);
+			name = trainSammlerTests;
 			sourceTree = "<group>";
 		};
 		B88D7E26791946AEFDCC8BB7 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				73AD16181FDDB7427288C6BD /* trainSammler.app */,
+				212EE3A16BE908750E82FA1B /* trainSammlerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -154,6 +205,24 @@
 			productReference = 73AD16181FDDB7427288C6BD /* trainSammler.app */;
 			productType = "com.apple.product-type.application";
 		};
+		208C54D1C19CFF7994A925A1 /* trainSammlerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C6DA4AD6ACE9679A0A71B7BE /* Build configuration list for PBXNativeTarget "trainSammlerTests" */;
+			buildPhases = (
+				72C76486F12816B2584F5FFE /* Sources */,
+				4D27AC12FC3E4BC51E895943 /* Frameworks */,
+				60031A85A96A4D26BD3CA20A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9BABE2F4F2524DD18BA7E8B2 /* PBXTargetDependency */,
+			);
+			name = trainSammlerTests;
+			productName = trainSammlerTests;
+			productReference = 212EE3A16BE908750E82FA1B /* trainSammlerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -162,6 +231,11 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					208C54D1C19CFF7994A925A1 = {
+						TestTargetID = 730950AD798A77AD508AA9E2;
+					};
+				};
 			};
 			buildConfigurationList = 41041A4D2F8DA3B355357F56 /* Build configuration list for PBXProject "trainSammler" */;
 			compatibilityVersion = "Xcode 14.0";
@@ -178,6 +252,7 @@
 			projectRoot = "";
 			targets = (
 				730950AD798A77AD508AA9E2 /* trainSammler */,
+				208C54D1C19CFF7994A925A1 /* trainSammlerTests */,
 			);
 		};
 /* End PBXProject section */
@@ -191,6 +266,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		60031A85A96A4D26BD3CA20A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -200,6 +282,7 @@
 			files = (
 				C9C320C08ECD4341EDCF45FB /* TrainSammlerApp.swift in Sources */,
 				EC47BC19A0150838985B8031 /* Enums.swift in Sources */,
+				D26EEA21EAB0981D0EEBA934 /* TrainCatalogMetadata.swift in Sources */,
 				6B91BABC6F533AAE2ABC69E9 /* TrainModel.swift in Sources */,
 				DFE9035D6E98B28130BCC4D0 /* TrainModel+Identification.swift in Sources */,
 				21DC773EAB0FB018C2561C79 /* SpottedTrain.swift in Sources */,
@@ -207,6 +290,7 @@
 				DBDD4B8BFF443B0D2D0205F4 /* BingoItem.swift in Sources */,
 				063C8191C91DF1E3F556AD2D /* LocationManager.swift in Sources */,
 				DE0F3AA7CB8907B9F3E08F7E /* DataSeeder.swift in Sources */,
+				EF3410AF00CDB1548F61997E /* SpottingService.swift in Sources */,
 				D5BC69FAD0A3C1AC9E716BC3 /* ImageCompressor.swift in Sources */,
 				C4E37CAA6EC425649843E106 /* BackupService.swift in Sources */,
 				0BA1A797AE92428D153DF653 /* QuickSpotViewModel.swift in Sources */,
@@ -224,6 +308,7 @@
 				05E25F0050A136CC67ACA3C5 /* SettingsView.swift in Sources */,
 				BF0CCEEC126AF9D207790D12 /* AppTheme.swift in Sources */,
 				C605DF5E067855DC6BFDB03B /* DesignComponents.swift in Sources */,
+				A64C92F4DD1C5FE539A1980D /* TicketCardView.swift in Sources */,
 				BE567E5ED95CBDB366A61D73 /* RarityBadgeView.swift in Sources */,
 				6AEB8119D6002CEB136928BD /* TrainImageView.swift in Sources */,
 				49CA4F07274E0C924AAC1578 /* CameraPickerView.swift in Sources */,
@@ -231,7 +316,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		72C76486F12816B2584F5FFE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FEA6D5F87D2195AA52CA7BB8 /* BackupServiceTests.swift in Sources */,
+				6B27DC86780062882B75FA95 /* CatalogAndMigrationTests.swift in Sources */,
+				D0924F72EF9A2AFC9CC65A9C /* SpottingServiceAndCoverTests.swift in Sources */,
+				C61BD4FC35CE8AE52A2E1AF0 /* StatsAndSearchTests.swift in Sources */,
+				F19F639982431002A580067F /* TestSupport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9BABE2F4F2524DD18BA7E8B2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 730950AD798A77AD508AA9E2 /* trainSammler */;
+			targetProxy = 15CDD9A67ADBFEE80CAD897B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5553174FA493EC616036F50F /* Debug */ = {
@@ -301,7 +406,7 @@
 					"@executable_path/Frameworks",
 				);
 				LM_FILTER_WARNINGS = YES;
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = de.amon.trainSammler;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -330,12 +435,60 @@
 					"@executable_path/Frameworks",
 				);
 				LM_FILTER_WARNINGS = YES;
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = de.amon.trainSammler;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
+		C343C9FBFDF2471371088937 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "79T386JC4J";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = de.amon.trainSammlerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/trainSammler.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/trainSammler";
+			};
+			name = Debug;
+		};
+		8D25FDDCCD75E7BB32BCBCBB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "79T386JC4J";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = de.amon.trainSammlerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/trainSammler.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/trainSammler";
 			};
 			name = Release;
 		};
@@ -356,6 +509,15 @@
 			buildConfigurations = (
 				8A39CE81EAF796FD0E852384 /* Debug */,
 				FEB493AA0F60A71593A15F70 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C6DA4AD6ACE9679A0A71B7BE /* Build configuration list for PBXNativeTarget "trainSammlerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C343C9FBFDF2471371088937 /* Debug */,
+				8D25FDDCCD75E7BB32BCBCBB /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
