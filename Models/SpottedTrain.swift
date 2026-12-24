@@ -17,7 +17,7 @@ public final class SpottedTrain: Identifiable {
     
     public var notes: String?
     
-    // Verknüpfung zum Zug-Modell (Katalog-Eintrag)
+    // Verknüpfung zum Zug-Modell (Katalog-Eintrag; nil = unbestimmte Sichtung)
     public var trainModel: TrainModel?
     
     public init(
@@ -41,6 +41,14 @@ public final class SpottedTrain: Identifiable {
         self.notes = notes
         self.trainModel = trainModel
     }
+
+    public var isUnidentified: Bool {
+        trainModel == nil
+    }
+
+    public var isLegacyAmbiguousSeries: Bool {
+        trainModel?.isLegacyEntry == true
+    }
     
     // Convenience: CLLocationCoordinate2D für MapKit
     public var coordinate: CLLocationCoordinate2D? {
@@ -48,9 +56,10 @@ public final class SpottedTrain: Identifiable {
         return CLLocationCoordinate2D(latitude: lat, longitude: lon)
     }
     
-    // Berechnete Punkte für diese Sichtung basierend auf der Seltenheit des Zuges
+    // Berechnete Punkte für diese Sichtung basierend auf der Seltenheit des Zuges.
+    // Unbestimmte Sichtungen geben bewusst 0 XP, bis sie einer Baureihe zugeordnet wurden.
     public var pointsEarned: Int {
-        guard let trainModel else { return 50 }
+        guard let trainModel else { return 0 }
         let earlier = trainModel.spottings.filter {
             $0.spottedAt < spottedAt || ($0.spottedAt == spottedAt && $0.id.uuidString < id.uuidString)
         }

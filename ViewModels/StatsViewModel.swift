@@ -89,6 +89,7 @@ public enum UserRank: String, CaseIterable {
 
 public struct TrainStats {
     public let totalSpottings: Int
+    public let unidentifiedSpottingCount: Int
     public let uniqueTrainsSpotted: Int
     public let uniqueTzCount: Int
     public let totalTrainsInCatalog: Int
@@ -103,6 +104,42 @@ public struct TrainStats {
     public let rarityCounts: [RarityCount]
     public let rarestSpot: SpottedTrain?
     public let achievements: [SpotterAchievement]
+
+    public init(
+        totalSpottings: Int,
+        unidentifiedSpottingCount: Int = 0,
+        uniqueTrainsSpotted: Int,
+        uniqueTzCount: Int,
+        totalTrainsInCatalog: Int,
+        totalScore: Int,
+        spottingScore: Int,
+        bingoScore: Int,
+        completedBingoTrips: Int,
+        achievedBingos: Int,
+        totalBingoIncidents: Int,
+        completionPercentage: Double,
+        categoryProgress: [CategoryProgress],
+        rarityCounts: [RarityCount],
+        rarestSpot: SpottedTrain?,
+        achievements: [SpotterAchievement]
+    ) {
+        self.totalSpottings = totalSpottings
+        self.unidentifiedSpottingCount = unidentifiedSpottingCount
+        self.uniqueTrainsSpotted = uniqueTrainsSpotted
+        self.uniqueTzCount = uniqueTzCount
+        self.totalTrainsInCatalog = totalTrainsInCatalog
+        self.totalScore = totalScore
+        self.spottingScore = spottingScore
+        self.bingoScore = bingoScore
+        self.completedBingoTrips = completedBingoTrips
+        self.achievedBingos = achievedBingos
+        self.totalBingoIncidents = totalBingoIncidents
+        self.completionPercentage = completionPercentage
+        self.categoryProgress = categoryProgress
+        self.rarityCounts = rarityCounts
+        self.rarestSpot = rarestSpot
+        self.achievements = achievements
+    }
 
     public var userRank: UserRank {
         UserRank.rank(for: totalScore)
@@ -139,9 +176,14 @@ public final class StatsCalculator {
         allSpottings: [SpottedTrain],
         bingoGames: [BingoGame] = []
     ) -> TrainStats {
-        let totalSpottings = allSpottings.count
-        let totalTrainsInCatalog = allTrains.count
-        let uniqueTrainsSpotted = allTrains.filter { $0.isSpotted }.count
+        // Unbestimmte Sichtungen (ohne zugeordnete Baureihe) erzeugen bewusst keine XP und zählen nicht in Statistiken/Achievements.
+        let identifiedSpottings = allSpottings.filter { $0.trainModel != nil }
+        let unidentifiedSpottingCount = allSpottings.count - identifiedSpottings.count
+        let activeTrains = allTrains.filter { !$0.isLegacyEntry }
+
+        let totalSpottings = identifiedSpottings.count
+        let totalTrainsInCatalog = activeTrains.count
+        let uniqueTrainsSpotted = activeTrains.filter { $0.isSpotted }.count
 
         let completionPercentage: Double = totalTrainsInCatalog > 0
             ? (Double(uniqueTrainsSpotted) / Double(totalTrainsInCatalog)) * 100.0
@@ -153,12 +195,11 @@ public final class StatsCalculator {
         var seenTzPerModel: [UUID: Set<String>] = [:]
         var uniqueTzCount = 0
 
-        let sortedSpottings = allSpottings.sorted { $0.spottedAt < $1.spottedAt }
+        let sortedSpottings = identifiedSpottings.sorted {
+            $0.spottedAt < $1.spottedAt || ($0.spottedAt == $1.spottedAt && $0.id.uuidString < $1.id.uuidString)
+        }
         for spot in sortedSpottings {
-            guard let model = spot.trainModel else {
-                spottingScore += 50
-                continue
-            }
+            guard let model = spot.trainModel else { continue }
             let basePoints = model.rarity.points
             if !creditedModels.contains(model.id) {
                 spottingScore += basePoints * 2
@@ -184,21 +225,21 @@ public final class StatsCalculator {
 
         let totalScore = spottingScore + bingoScore
 
-        // 3. Kategorie-Fortschritt
+        // 3. Kategorie-Fortschritt (nur aktive Katalog-Einträge)
         let categoryProgress: [CategoryProgress] = TrainCategory.allCases.map { category in
-            let trainsInCat = allTrains.filter { $0.category == category }
+            let trainsInCat = activeTrains.filter { $0.category == category }
             let spottedInCat = trainsInCat.filter { $0.isSpotted }.count
             return CategoryProgress(category: category, spottedCount: spottedInCat, totalCount: trainsInCat.count)
         }
 
-        // 4. Rarity Verteilung der Sichtungen
+        // 4. Rarity Verteilung der bestimmten Sichtungen
         let rarityCounts: [RarityCount] = RarityTier.allCases.map { rarity in
-            let count = allSpottings.filter { $0.trainModel?.rarity == rarity }.count
+            let count = identifiedSpottings.filter { $0.trainModel?.rarity == rarity }.count
             return RarityCount(rarity: rarity, count: count)
         }
 
         // 5. Seltenster Fund (bevorzugt seltener Zug -> eigenes Foto -> neuestes Datum)
-        let rarestSpot = allSpottings.sorted { lhs, rhs in
+        let rarestSpot = identifiedSpottings.sorted { lhs, rhs in
             let lhsRarity = lhs.trainModel?.rarity ?? .common
             let rhsRarity = rhs.trainModel?.rarity ?? .common
             if lhsRarity != rhsRarity {
@@ -213,16 +254,26 @@ public final class StatsCalculator {
         }.first
 
         // 6. Meilensteine / Achievements
-        let spottedHighSpeed = allTrains.filter { $0.category == .highSpeed && $0.isSpotted }.count
-        let spottedRegional = allTrains.filter { $0.category == .regional && $0.isSpotted }.count
-        let spottedLegendary = allTrains.filter { $0.rarity == .legendary && $0.isSpotted }.count
-        let photoSpotCount = allSpottings.filter { $0.photoData != nil }.count
-        let uniqueStations = Set(allSpottings.compactMap { spot -> String? in
+        let spottedHighSpeed = activeTrains.filter { $0.category == .highSpeed && $0.isSpotted }.count
+        let regionalTrains = activeTrains.filter { $0.category == .regional }
+        let spottedRegional = regionalTrains.filter { $0.isSpotted }.count
+        let spottedSBahn = activeTrains.filter { $0.category == .sBahn && $0.isSpotted }.count
+        let spottedLegendary = activeTrains.filter { $0.rarity == .legendary && $0.isSpotted }.count
+        let spottedDieselMultipleUnits = activeTrains.filter { $0.isDieselMultipleUnit && $0.isSpotted }.count
+        let spottedAlternativeClean = activeTrains.filter {
+            ($0.propulsion?.isAlternativeCleanPropulsion == true) && $0.isSpotted
+        }.count
+        let localTransitSpottingCount = identifiedSpottings.filter {
+            $0.trainModel?.category.isLocalTransit == true
+        }.count
+        let photoSpotCount = identifiedSpottings.filter { $0.photoData != nil }.count
+        let uniqueStations = Set(identifiedSpottings.compactMap { spot -> String? in
             let s = spot.stationOrLocationName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return s.isEmpty ? nil : s.lowercased()
         }).count
 
         let achievements: [SpotterAchievement] = [
+            // Bestehende 8 Achievements (unverändert)
             SpotterAchievement(
                 id: "first_spot",
                 title: "Erster Halt",
@@ -294,11 +345,67 @@ public final class StatsCalculator {
                 color: .yellow,
                 currentValue: achievedBingos,
                 targetValue: 1
+            ),
+            // 6 neue Achievements (v2.1 Nahverkehr & Antrieb)
+            SpotterAchievement(
+                id: "pendler",
+                title: "Pendler",
+                description: "10 Nahverkehrssichtungen erfasst",
+                icon: "ticket.fill",
+                color: .green,
+                currentValue: localTransitSpottingCount,
+                targetValue: 10
+            ),
+            SpotterAchievement(
+                id: "deutschlandticket_ultra",
+                title: "Deutschlandticket-Ultra",
+                description: "50 Nahverkehrssichtungen erfasst",
+                icon: "tram.circle.fill",
+                color: .mint,
+                currentValue: localTransitSpottingCount,
+                targetValue: 50
+            ),
+            SpotterAchievement(
+                id: "grossstadtkind",
+                title: "Großstadtkind",
+                description: "3 verschiedene S-Bahn-Baureihen",
+                icon: "s.circle.fill",
+                color: .teal,
+                currentValue: spottedSBahn,
+                targetValue: 3
+            ),
+            SpotterAchievement(
+                id: "auf_dem_land",
+                title: "Auf dem Land",
+                description: "3 verschiedene Dieseltriebwagen",
+                icon: "fuelpump.fill",
+                color: .brown,
+                currentValue: spottedDieselMultipleUnits,
+                targetValue: 3
+            ),
+            SpotterAchievement(
+                id: "zukunft_der_schiene",
+                title: "Zukunft der Schiene",
+                description: "Batterie- oder Wasserstoffzug gesichtet",
+                icon: "bolt.batteryblock.fill",
+                color: .cyan,
+                currentValue: spottedAlternativeClean,
+                targetValue: 1
+            ),
+            SpotterAchievement(
+                id: "nahverkehrsexperte",
+                title: "Nahverkehrsexperte",
+                description: "Alle Regionalverkehr-Einträge gesichtet",
+                icon: "checkmark.seal.fill",
+                color: .green,
+                currentValue: spottedRegional,
+                targetValue: regionalTrains.isEmpty ? 1 : regionalTrains.count
             )
         ]
 
         return TrainStats(
             totalSpottings: totalSpottings,
+            unidentifiedSpottingCount: unidentifiedSpottingCount,
             uniqueTrainsSpotted: uniqueTrainsSpotted,
             uniqueTzCount: uniqueTzCount,
             totalTrainsInCatalog: totalTrainsInCatalog,

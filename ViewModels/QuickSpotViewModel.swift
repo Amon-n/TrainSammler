@@ -8,6 +8,7 @@ import PhotosUI
 public final class QuickSpotViewModel {
     // Formular-Zustände
     public var selectedTrainModel: TrainModel?
+    public var spottedAt: Date = Date()
     public var tzNumber: String = ""
     public var notes: String = ""
     public var customStationName: String = ""
@@ -19,7 +20,8 @@ public final class QuickSpotViewModel {
     public var showSuccessToast: Bool = false
     public var isFirstCatch: Bool = false
     public var isNewTzUnit: Bool = false
-    public var earnedPoints: Int = 100
+    public var isUnidentifiedSuccess: Bool = false
+    public var earnedPoints: Int = 0
     public var errorMessage: String?
 
     // Location Dependency
@@ -50,57 +52,74 @@ public final class QuickSpotViewModel {
         isSaving = true
         let coordinate = customStationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? locationManager.lastLocation?.coordinate : nil
-        
-        // Erstfund-Erkennung (2x XP Bonus) + neuer Triebzug-Bonus (+25 XP) analog zum StatsCalculator
-        let wasAlreadySpotted = train.isSpotted
-        self.isFirstCatch = !wasAlreadySpotted
+        let stationToSave = Self.sanitizeStationName(effectiveStationName)
 
-        let normalizedInputTz = SpottedTrain.normalizedTz(tzNumber)
-        let existingTzNumbers = Set(train.spottings.compactMap { SpottedTrain.normalizedTz($0.tzNumber) })
-        self.isNewTzUnit = normalizedInputTz != nil && !existingTzNumbers.contains(normalizedInputTz!)
-
-        let basePoints = train.rarity.points
-        let catchPoints = isFirstCatch ? (basePoints * 2) : basePoints
-        let tzBonus = isNewTzUnit ? StatsCalculator.uniqueTzBonusPoints : 0
-        self.earnedPoints = catchPoints + tzBonus
-
-        let finalStation = effectiveStationName
-        let stationToSave = Self.sanitizeStationName(finalStation)
-        
-        let newSpot = SpottedTrain(
-            spottedAt: Date(),
-            tzNumber: tzNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : tzNumber,
-            latitude: coordinate?.latitude,
-            longitude: coordinate?.longitude,
-            stationOrLocationName: stationToSave,
-            photoData: photoData,
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes,
-            trainModel: train
-        )
-        
-        context.insert(newSpot)
-        
         do {
-            try context.save()
+            let (_, reward) = try SpottingService.saveSpotting(
+                for: train,
+                spottedAt: spottedAt,
+                tzNumber: tzNumber,
+                latitude: coordinate?.latitude,
+                longitude: coordinate?.longitude,
+                stationOrLocationName: stationToSave,
+                notes: notes,
+                photoData: photoData,
+                context: context
+            )
+
+            self.isFirstCatch = reward.isFirstCatch
+            self.isNewTzUnit = reward.isNewTzUnit
+            self.isUnidentifiedSuccess = false
+            self.earnedPoints = reward.earnedPoints
             
-            // Haptisches Erfolgsfeedback: Bei Erstfund extra feierlich
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(.success)
             
-            selectedTrainModel = nil
-            tzNumber = ""
-            notes = ""
-            photoData = nil
-            selectedPhotoItem = nil
-            customStationName = ""
-            
+            clearFormFields()
             showSuccessToast = true
             isSaving = false
             
             locationManager.requestLocation()
             return true
         } catch {
-            context.rollback()
+            errorMessage = "Fehler beim Speichern: \(error.localizedDescription)"
+            isSaving = false
+            return false
+        }
+    }
+
+    public func saveUnidentifiedSpotting(context: ModelContext) -> Bool {
+        isSaving = true
+        let coordinate = customStationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? locationManager.lastLocation?.coordinate : nil
+        let stationToSave = Self.sanitizeStationName(effectiveStationName)
+
+        do {
+            _ = try SpottingService.saveUnidentifiedSpotting(
+                spottedAt: spottedAt,
+                latitude: coordinate?.latitude,
+                longitude: coordinate?.longitude,
+                stationOrLocationName: stationToSave,
+                notes: notes,
+                photoData: photoData,
+                context: context
+            )
+
+            self.isFirstCatch = false
+            self.isNewTzUnit = false
+            self.isUnidentifiedSuccess = true
+            self.earnedPoints = 0
+
+            let generator = UINotificationFeedbackGenerator()
+            generator.notificationOccurred(.success)
+
+            clearFormFields()
+            showSuccessToast = true
+            isSaving = false
+
+            locationManager.requestLocation()
+            return true
+        } catch {
             errorMessage = "Fehler beim Speichern: \(error.localizedDescription)"
             isSaving = false
             return false
@@ -108,13 +127,20 @@ public final class QuickSpotViewModel {
     }
     
     public func resetForm() {
+        clearFormFields()
+        isUnidentifiedSuccess = false
+        errorMessage = nil
+        locationManager.requestLocation()
+    }
+
+    private func clearFormFields() {
         selectedTrainModel = nil
+        spottedAt = Date()
         tzNumber = ""
         notes = ""
         customStationName = ""
         photoData = nil
         selectedPhotoItem = nil
-        locationManager.requestLocation()
     }
 
     public static func sanitizeStationName(_ name: String) -> String? {
