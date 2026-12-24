@@ -172,11 +172,10 @@ struct BingoHistoryRow: View {
 
                 HStack(spacing: 6) {
                     Text("\(game.gridSize)×\(game.gridSize)")
-                        .font(.caption2.weight(.bold))
-                        .monospacedDigit()
+                        .font(AppTheme.Typography.technicalCaption.weight(.bold))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .background(AppTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
 
                     Text("•")
                         .font(.caption2)
@@ -306,8 +305,7 @@ struct BingoArchiveDetailSheet: View {
                                         Spacer()
 
                                         Text("+\(cell.rarity.xpPoints) XP")
-                                            .font(.caption2.weight(.bold))
-                                            .monospacedDigit()
+                                            .font(AppTheme.Typography.technicalCaption.weight(.bold))
                                             .foregroundStyle(.secondary)
                                     }
                                     .padding(AppTheme.Spacing.sm)

@@ -6,6 +6,7 @@ public struct StatsView: View {
     @Query private var allTrains: [TrainModel]
     @Query(sort: \SpottedTrain.spottedAt, order: .reverse) private var allSpottings: [SpottedTrain]
     @Query(sort: \BingoGame.startedAt, order: .reverse) private var allBingoGames: [BingoGame]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSettings = false
 
     public init() {}
@@ -18,45 +19,60 @@ public struct StatsView: View {
         )
     }
 
+    private var adaptiveTwoColumn: [GridItem] {
+        if dynamicTypeSize >= .accessibility1 {
+            return [GridItem(.flexible(), spacing: AppTheme.Spacing.sm)]
+        }
+        return [
+            GridItem(.flexible(), spacing: AppTheme.Spacing.sm),
+            GridItem(.flexible(), spacing: AppTheme.Spacing.sm)
+        ]
+    }
+
     public var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: AppTheme.Spacing.lg) {
-                    // 1. Hero Score Banner mit Rang & Fortschritt
+                    // 1. Hero Score Card
                     scoreHeroCard
 
-                    // 2. Trophäen-Showcase: Seltenster Fund
+                    // 2. Dezenter Hinweis bei unbestimmten Sichtungen
+                    if stats.unidentifiedSpottingCount > 0 {
+                        unidentifiedNoticeBanner
+                    }
+
+                    // 3. Seltenster Fund Showcase
                     if let rarest = stats.rarestSpot, let train = rarest.trainModel {
                         rarestCatchShowcase(spotted: rarest, train: train)
                     }
 
-                    // 3. Sammlungsfortschritt Gesamt
+                    // 4. Gesamt-Fortschritt mit B3 RailwayProgressTrackView
                     overallProgressCard
 
-                    // 4. DB-Bingo Bilanz
+                    // 5. DB-Bingo Bilanz
                     bingoOverviewCard
 
-                    // 5. Meilensteine & Abzeichen
+                    // 6. Alle 14 Meilensteine
                     achievementsSection
 
-                    // 6. Fortschritt nach Kategorien
+                    // 7. Fortschritt nach allen 4 Kategorien (inkl. S-Bahn)
                     categoryProgressSection
 
-                    // 7. Seltenheits-Verteilung
+                    // 8. Seltenheits-Verteilung
                     rarityDistributionSection
                 }
                 .padding(.horizontal, AppTheme.Spacing.md)
                 .padding(.vertical, AppTheme.Spacing.sm)
             }
-            .navigationTitle("Spotter-Statistiken")
+            .navigationTitle("Statistiken")
             .background(AppTheme.canvas)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingSettings = true
                     } label: {
-                        Image(systemName: "gearshape.fill")
-                            .foregroundStyle(.secondary)
+                        Image(systemName: "gearshape")
+                            .foregroundStyle(.primary)
                     }
                     .accessibilityLabel("Einstellungen öffnen")
                 }
@@ -82,23 +98,21 @@ public struct StatsView: View {
                 Spacer()
 
                 Text("LEVEL \(stats.level)")
-                    .font(.caption2.weight(.bold))
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.88))
-                    .tracking(1)
+                    .font(AppTheme.Typography.technicalCaption.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.90))
             }
 
             VStack(spacing: 2) {
                 Text("\(stats.totalScore)")
-                    .font(.system(size: 48, weight: .heavy, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded).weight(.heavy))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(.white)
 
                 Text("BAHN-PUNKTE (XP)")
-                    .font(.caption2.weight(.bold))
+                    .font(AppTheme.Typography.technicalCaption)
                     .foregroundStyle(.white.opacity(0.86))
-                    .tracking(1.4)
+                    .tracking(1.0)
             }
             .padding(.vertical, 2)
 
@@ -108,7 +122,7 @@ public struct StatsView: View {
                         progress: stats.rankProgress,
                         tint: .white,
                         trackColor: .white.opacity(0.24),
-                        height: 7
+                        height: 6
                     )
 
                     HStack {
@@ -118,45 +132,71 @@ public struct StatsView: View {
                             .monospacedDigit()
                     }
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(.white.opacity(0.92))
                 }
             }
 
-            Divider().overlay(.white.opacity(0.25))
+            Divider().overlay(.white.opacity(0.22))
 
             HStack {
-                Label("\(stats.totalSpottings) Sichtungen", systemImage: "eye.fill")
+                Label("\(stats.totalSpottings)", systemImage: "eye.fill")
+                    .accessibilityLabel("\(stats.totalSpottings) bestimmte Sichtungen")
                 Spacer()
                 Label("\(stats.uniqueTzCount) Tz", systemImage: "number.square.fill")
                 Spacer()
-                Label("\(stats.uniqueTrainsSpotted) / \(stats.totalTrainsInCatalog)", systemImage: "checkmark.seal.fill")
+                Label("\(stats.uniqueTrainsSpotted)/\(stats.totalTrainsInCatalog)", systemImage: "checkmark.circle.fill")
+                    .accessibilityLabel("\(stats.uniqueTrainsSpotted) von \(stats.totalTrainsInCatalog) Baureihen entdeckt")
             }
-            .font(.footnote.weight(.semibold))
-            .monospacedDigit()
+            .font(AppTheme.Typography.technicalCaption.weight(.semibold))
             .foregroundStyle(.white.opacity(0.95))
         }
         .padding(AppTheme.Spacing.lg)
         .background(AppTheme.brandHeroGradient)
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.hero + 2, style: .continuous))
-        .shadow(color: AppTheme.brand.opacity(0.24), radius: 12, y: 6)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous))
+        .shadow(color: AppTheme.brand.opacity(0.22), radius: 10, y: 5)
+    }
+
+    private var unidentifiedNoticeBanner: some View {
+        let count = stats.unidentifiedSpottingCount
+        return HStack(spacing: AppTheme.Spacing.sm) {
+            Image(systemName: "clock.badge.questionmark")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.warning)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(count == 1 ? "1 offene Sichtung im Logbuch" : "\(count) offene Sichtungen im Logbuch")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text("Unbestimmte Sichtungen geben 0 XP und zählen erst nach der Zuordnung.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .appCard(
+            radius: AppTheme.Radius.card,
+            padding: AppTheme.Spacing.sm,
+            borderColor: AppTheme.warning.opacity(0.38),
+            lineWidth: 1
+        )
     }
 
     private func rarestCatchShowcase(spotted: SpottedTrain, train: TrainModel) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let isLegendary = train.rarity == .legendary
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: "trophy.fill")
                         .foregroundStyle(AppTheme.gold)
                     Text("SELTENSTER FUND")
-                        .font(.caption2.weight(.bold))
+                        .font(AppTheme.Typography.technicalCaption.weight(.bold))
                         .foregroundStyle(.secondary)
-                        .tracking(0.8)
                 }
                 Spacer()
-                RarityBadgeView(rarity: train.rarity, style: train.rarity == .legendary ? .glowing : .standard)
+                RarityBadgeView(rarity: train.rarity, style: isLegendary ? .glowing : .minimal)
             }
             .padding(.horizontal, AppTheme.Spacing.md)
-            .padding(.top, 14)
+            .padding(.top, 12)
             .padding(.bottom, 10)
 
             ZStack(alignment: .bottomLeading) {
@@ -165,7 +205,7 @@ public struct StatsView: View {
                     Image(uiImage: uiImage)
                         .resizable()
                         .scaledToFill()
-                        .frame(height: 150)
+                        .frame(height: 156)
                         .frame(maxWidth: .infinity)
                         .clipped()
 
@@ -173,69 +213,82 @@ public struct StatsView: View {
                         .padding(10)
                 } else {
                     TrainImageView(assetName: train.assetName)
-                        .frame(height: 140)
+                        .frame(height: 150)
                         .frame(maxWidth: .infinity)
                         .clipped()
                 }
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("\(train.seriesCode) · \(train.commercialName)")
+                HStack(alignment: .firstTextBaseline) {
+                    Text(train.commercialName)
                         .font(.headline.weight(.bold))
                     Spacer()
-                    if let tz = spotted.tzNumber {
+                    Text(train.seriesCode)
+                        .font(AppTheme.Typography.seriesCode)
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 8) {
+                    if let location = spotted.stationOrLocationName {
+                        Label(location, systemImage: "mappin.and.ellipse")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    if let tz = spotted.tzNumber, !tz.isEmpty {
                         Text("Tz \(tz)")
-                            .font(.subheadline.weight(.semibold))
+                            .font(AppTheme.Typography.technicalCaption)
                             .foregroundStyle(.secondary)
                     }
                 }
-
-                if let location = spotted.stationOrLocationName {
-                    Label(location, systemImage: "location.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             }
-            .padding(14)
+            .padding(AppTheme.Spacing.sm)
         }
-        .appCard(
-            radius: AppTheme.Radius.hero,
-            padding: 0,
-            borderColor: train.rarity.color.opacity(0.38),
-            lineWidth: 1.5
-        )
+        .background(AppTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous))
+        .overlay {
+            if isLegendary {
+                RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous)
+                    .strokeBorder(AppTheme.legendaryBorderGradient, lineWidth: 1.8)
+            } else {
+                RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous)
+                    .strokeBorder(AppTheme.borderSubtle, lineWidth: 1)
+            }
+        }
     }
 
     private var overallProgressCard: some View {
         let isComplete = stats.remainingTrains == 0 && stats.totalTrainsInCatalog > 0
-        return VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
-            HStack {
-                Text("Gesamt-Katalog")
+        return VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Train-Dex Gesamt")
                     .font(.headline)
                 Spacer()
-                Text(String(format: "%.1f %%", stats.completionPercentage))
-                    .font(.headline.weight(.bold))
-                    .monospacedDigit()
+                Text("\(stats.uniqueTrainsSpotted) von \(stats.totalTrainsInCatalog) · \(Int(stats.completionPercentage.rounded()))%")
+                    .font(AppTheme.Typography.technicalCaption.weight(.bold))
                     .foregroundStyle(isComplete ? AppTheme.success : AppTheme.brand)
             }
 
-            AppProgressBar(
+            RailwayProgressTrackView(
                 progress: stats.completionPercentage / 100.0,
                 tint: isComplete ? AppTheme.success : AppTheme.brand,
-                height: 8
+                accessibilityLabel: "Train-Dex Gesamtfortschritt",
+                showMilestoneLabels: true
             )
 
             Text(
                 isComplete
                     ? "Glückwunsch! Du hast alle Baureihen im Katalog entdeckt."
-                    : "Entdecke noch \(stats.remainingTrains) Baureihen zur Vervollständigung."
+                    : "Noch \(stats.remainingTrains) \(stats.remainingTrains == 1 ? "Baureihe" : "Baureihen") bis 100%."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
             .monospacedDigit()
+            .padding(.top, 2)
         }
-        .appCard(radius: 18, padding: 18)
+        .appCard(radius: AppTheme.Radius.card, padding: AppTheme.Spacing.md)
     }
 
     private var bingoOverviewCard: some View {
@@ -247,7 +300,7 @@ public struct StatsView: View {
                 XPBadgePill(xp: stats.bingoScore)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: AppTheme.Spacing.xs) {
                 MetricTileView(
                     title: "Fahrten",
                     value: "\(stats.completedBingoTrips)",
@@ -268,7 +321,7 @@ public struct StatsView: View {
                 )
             }
         }
-        .appCard(radius: 18, padding: AppTheme.Spacing.md)
+        .appCard(radius: AppTheme.Radius.card, padding: AppTheme.Spacing.md)
     }
 
     private var achievementsSection: some View {
@@ -281,11 +334,11 @@ public struct StatsView: View {
         return VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
             SectionHeaderView(
                 title: "Meilensteine",
-                trailing: "\(unlockedCount) / \(stats.achievements.count) erreicht"
+                trailing: "\(unlockedCount)/\(stats.achievements.count) erreicht"
             )
             .padding(.horizontal, 4)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: AppTheme.Spacing.sm), GridItem(.flexible(), spacing: AppTheme.Spacing.sm)], spacing: AppTheme.Spacing.sm) {
+            LazyVGrid(columns: adaptiveTwoColumn, spacing: AppTheme.Spacing.sm) {
                 ForEach(stats.achievements) { achievement in
                     let isUnlocked = achievement.isUnlocked
                     let isNearest = achievement.id == nearestAchievementID
@@ -317,8 +370,7 @@ public struct StatsView: View {
                                     .background(AppTheme.brand.opacity(0.12), in: Capsule())
                             } else {
                                 Text("\(min(achievement.currentValue, achievement.targetValue))/\(achievement.targetValue)")
-                                    .font(.caption2.weight(.bold))
-                                    .monospacedDigit()
+                                    .font(AppTheme.Typography.technicalCaption.weight(.bold))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -326,7 +378,7 @@ public struct StatsView: View {
                         Text(achievement.title)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                            .lineLimit(1)
+                            .lineLimit(2)
 
                         Text(achievement.description)
                             .font(.caption2)
@@ -341,7 +393,7 @@ public struct StatsView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .appCard(
-                        radius: 14,
+                        radius: AppTheme.Radius.card,
                         padding: AppTheme.Spacing.sm,
                         borderColor: isUnlocked ? AppTheme.success.opacity(0.32) : (isNearest ? AppTheme.brand.opacity(0.3) : AppTheme.borderSubtle),
                         lineWidth: 1
@@ -360,22 +412,21 @@ public struct StatsView: View {
                 let isDone = cat.totalCount > 0 && cat.spottedCount == cat.totalCount
                 VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
                     HStack {
-                        Label(cat.category.rawValue, systemImage: cat.category.icon)
-                            .font(.subheadline.weight(.medium))
+                        Label(cat.category.displayName, systemImage: cat.category.icon)
+                            .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text("\(cat.spottedCount) / \(cat.totalCount)")
-                            .font(.caption.weight(.bold))
-                            .monospacedDigit()
+                        Text("\(cat.spottedCount)/\(cat.totalCount)")
+                            .font(AppTheme.Typography.technicalCaption.weight(.bold))
                             .foregroundStyle(isDone ? AppTheme.success : .secondary)
                     }
 
-                    AppProgressBar(
+                    RailwayProgressTrackView(
                         progress: cat.percentage / 100.0,
                         tint: isDone ? AppTheme.success : AppTheme.brand,
-                        height: 6
+                        accessibilityLabel: "Fortschritt \(cat.category.displayName)"
                     )
                 }
-                .appCard(radius: 14, padding: 14)
+                .appCard(radius: AppTheme.Radius.tile, padding: 14)
             }
         }
     }
@@ -385,16 +436,13 @@ public struct StatsView: View {
             SectionHeaderView(title: "Seltenheits-Verteilung")
                 .padding(.horizontal, 4)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: AppTheme.Spacing.sm), GridItem(.flexible(), spacing: AppTheme.Spacing.sm)], spacing: AppTheme.Spacing.sm) {
+            LazyVGrid(columns: adaptiveTwoColumn, spacing: AppTheme.Spacing.sm) {
                 ForEach(stats.rarityCounts) { item in
                     VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
-                        HStack {
-                            RarityBadgeView(rarity: item.rarity, style: .minimal)
-                            Spacer()
-                        }
+                        RarityBadgeView(rarity: item.rarity, style: .minimal)
 
                         Text("\(item.count)")
-                            .font(.title.weight(.heavy))
+                            .font(.title.weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(.primary)
 
@@ -403,7 +451,7 @@ public struct StatsView: View {
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .appCard(radius: 14, padding: 14)
+                    .appCard(radius: AppTheme.Radius.tile, padding: 14)
                 }
             }
         }

@@ -7,6 +7,7 @@ public struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Query private var spottings: [SpottedTrain]
+    @Query private var allTrains: [TrainModel]
     @Query(filter: #Predicate<BingoGame> { $0.isArchived }) private var archivedBingos: [BingoGame]
 
     @State private var showDeleteAllAlert = false
@@ -21,6 +22,14 @@ public struct SettingsView: View {
     @State private var backupStatusMessage: String?
 
     public init() {}
+
+    private var unidentifiedCount: Int {
+        spottings.filter(\.isUnidentified).count
+    }
+
+    private var customCoverCount: Int {
+        allTrains.filter(\.hasCustomCover).count
+    }
 
     private var defaultBackupFilename: String {
         let formatter = DateFormatter()
@@ -40,14 +49,14 @@ public struct SettingsView: View {
                             .frame(width: 64, height: 64)
                             .background(AppTheme.brandHeroGradient)
                             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
-                            .shadow(color: AppTheme.brand.opacity(0.25), radius: 8, y: 4)
+                            .shadow(color: AppTheme.brand.opacity(0.24), radius: 8, y: 4)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("TrainSammler")
                                 .font(.title3.weight(.bold))
 
                             Text(appVersionString)
-                                .font(.caption)
+                                .font(AppTheme.Typography.technicalCaption)
                                 .foregroundStyle(.secondary)
 
                             Text("Offenes Trainspotting für iOS")
@@ -58,7 +67,7 @@ public struct SettingsView: View {
                     .padding(.vertical, 4)
                 }
 
-                // 2. Datenschutz & Privatsphäre (DSGVO / GDPR)
+                // 2. Datenschutz & Privatsphäre
                 Section(header: Text("Datenschutz & Privatsphäre")) {
                     HStack(spacing: 12) {
                         Image(systemName: "hand.raised.fill")
@@ -67,7 +76,7 @@ public struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("100% Offline & Privat")
                                 .font(.subheadline.weight(.semibold))
-                            Text("Alle Fotos, GPS-Bahnhofsstamps und Sichtungsdaten verbleiben ausschließlich lokal auf deinem Gerät.")
+                            Text("Alle Fotos, GPS-Standorte und Sichtungsdaten verbleiben ausschließlich lokal auf deinem Gerät.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -89,7 +98,7 @@ public struct SettingsView: View {
                     .padding(.vertical, 4)
                 }
 
-                // 3. Open Source & Community
+                // 3. Open Source & Lizenzen
                 Section(header: Text("Open Source & Lizenzen")) {
                     Link(destination: URL(string: "https://github.com/Amon-n/TrainSammler")!) {
                         HStack {
@@ -135,17 +144,31 @@ public struct SettingsView: View {
 
                 // 4. Lokales Backup & Wiederherstellung
                 Section(
-                    header: Text("Lokales Backup"),
-                    footer: Text("Exportiert deine Sichtungen (inkl. Fotos) und gespeicherten Bingo-Fahrten als lokale JSON-Datei in die Dateien-App – komplett ohne Cloud-Konto.")
+                    header: Text("Lokales Backup (v2)"),
+                    footer: Text("Exportiert alle Sichtungen (inkl. Fotos, offener Sichtungen und persönlicher Titelbilder) sowie gespeicherte Bingo-Fahrten als lokale JSON-Datei. Backups aus Version 2.0 bleiben kompatibel.")
                 ) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "internaldrive.fill")
-                            .foregroundStyle(AppTheme.success)
-                            .frame(width: 24)
-                        Text("\(spottings.count) Sichtungen · \(archivedBingos.count) Bingo-Fahrten lokal gespeichert")
-                            .font(.caption.weight(.medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "internaldrive.fill")
+                                .foregroundStyle(AppTheme.success)
+                                .frame(width: 24)
+                            Text("\(spottings.count) Sichtungen · \(archivedBingos.count) Bingo-Fahrten")
+                                .font(.caption.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+
+                        if unidentifiedCount > 0 || customCoverCount > 0 {
+                            let details = [
+                                unidentifiedCount > 0 ? "\(unidentifiedCount) noch unbestimmt" : nil,
+                                customCoverCount > 0 ? "\(customCoverCount) Titelbilder" : nil
+                            ].compactMap { $0 }.joined(separator: " · ")
+
+                            Text("Enthalten: \(details)")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                                .padding(.leading, 36)
+                        }
                     }
 
                     Button {
@@ -170,7 +193,11 @@ public struct SettingsView: View {
                         switch result {
                         case .success:
                             backupStatusTitle = "Backup exportiert"
-                            backupStatusMessage = "\(spottings.count) Sichtungen und \(archivedBingos.count) Bingo-Fahrten wurden lokal gesichert."
+                            var detail = "\(spottings.count) Sichtungen und \(archivedBingos.count) Bingo-Fahrten wurden lokal gesichert."
+                            if unidentifiedCount > 0 {
+                                detail += " Darin enthalten: \(unidentifiedCount) unbestimmte Sichtungen."
+                            }
+                            backupStatusMessage = detail
                         case .failure(let error):
                             guard (error as NSError).code != NSUserCancelledError else { return }
                             backupStatusTitle = "Export fehlgeschlagen"
@@ -226,7 +253,7 @@ public struct SettingsView: View {
                 // 6. Footer / Credits
                 Section {
                     VStack(alignment: .center, spacing: 6) {
-                        Text("Entwickelt mit ❤️ für alle Bahn-Fans.")
+                        Text("Entwickelt für alle Bahn-Fans.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text("Nicht offiziell mit der Deutschen Bahn AG verbunden.")
@@ -247,17 +274,13 @@ public struct SettingsView: View {
             }
             .alert("Alle Sichtungen löschen?", isPresented: $showDeleteAllAlert) {
                 Button("Abbrechen", role: .cancel) {}
-                Button("Löschen", role: .destructive) {
-                    deleteAllSpottings()
-                }
+                Button("Löschen", role: .destructive) { deleteAllSpottings() }
             } message: {
                 Text("Bist du sicher? Alle deine gesammelten Zugsichtungen und Fotos werden unwiderruflich gelöscht.")
             }
             .alert("Bingo-Logbuch leeren?", isPresented: $showDeleteBingoAlert) {
                 Button("Abbrechen", role: .cancel) {}
-                Button("Löschen", role: .destructive) {
-                    deleteAllArchivedBingos()
-                }
+                Button("Löschen", role: .destructive) { deleteAllArchivedBingos() }
             } message: {
                 Text("Möchtest du alle gespeicherten DB-Bingo-Fahrten aus dem Logbuch löschen?")
             }
@@ -276,14 +299,18 @@ public struct SettingsView: View {
     }
 
     private var appVersionString: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.1"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "Version \(version) (Build \(build))"
     }
 
     private func exportBackup() {
         do {
-            let data = try BackupService.createBackupData(spottings: spottings, archivedBingos: archivedBingos)
+            let data = try BackupService.createBackupData(
+                spottings: spottings,
+                archivedBingos: archivedBingos,
+                trains: allTrains
+            )
             backupDocument = BackupFileDocument(data: data)
             showingExporter = true
         } catch {
@@ -304,10 +331,13 @@ public struct SettingsView: View {
             do {
                 let data = try Data(contentsOf: url)
                 let summary = try BackupService.importBackup(from: data, context: modelContext)
-                let generator = UINotificationFeedbackGenerator()
-                generator.notificationOccurred(.success)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
                 backupStatusTitle = "Backup importiert"
-                backupStatusMessage = "\(summary.importedSpottings) neue Sichtungen und \(summary.importedBingos) Bingo-Fahrten wiederhergestellt (Duplikate übersprungen)."
+                var message = "\(summary.importedSpottings) neue Sichtungen und \(summary.importedBingos) Bingo-Fahrten wiederhergestellt (Duplikate übersprungen)."
+                if summary.restoredCustomCovers > 0 {
+                    message += " \(summary.restoredCustomCovers) Titelbilder übernommen."
+                }
+                backupStatusMessage = message
             } catch {
                 backupStatusTitle = "Import fehlgeschlagen"
                 backupStatusMessage = "Die ausgewählte Datei konnte nicht eingelesen werden: \(error.localizedDescription)"
@@ -320,13 +350,17 @@ public struct SettingsView: View {
     }
 
     private func deleteAllSpottings() {
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.warning)
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        for train in allTrains where train.customCoverSpottingID != nil {
+            train.customCoverSpottingID = nil
+        }
         for spot in spottings {
             ImageCompressor.invalidateThumbnail(id: spot.id)
             modelContext.delete(spot)
         }
-        do { try modelContext.save() } catch {
+        do {
+            try modelContext.save()
+        } catch {
             modelContext.rollback()
             backupStatusTitle = "Löschen fehlgeschlagen"
             backupStatusMessage = error.localizedDescription
@@ -334,12 +368,13 @@ public struct SettingsView: View {
     }
 
     private func deleteAllArchivedBingos() {
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.warning)
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
         for game in archivedBingos {
             modelContext.delete(game)
         }
-        do { try modelContext.save() } catch {
+        do {
+            try modelContext.save()
+        } catch {
             modelContext.rollback()
             backupStatusTitle = "Löschen fehlgeschlagen"
             backupStatusMessage = error.localizedDescription
@@ -347,7 +382,8 @@ public struct SettingsView: View {
     }
 }
 
-// MARK: - Bildnachweise (Dynamisch aus TrainModel.photoCatalog)
+// MARK: - Bildnachweise (Dynamisch aus aktiven Katalog-Einträgen, alle 4 Kategorien)
+
 private struct TrainImageAttribution: Identifiable {
     let id: String
     let category: String
@@ -360,18 +396,22 @@ private struct TrainImageAttribution: Identifiable {
 
 struct AttributionSheetView: View {
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \TrainModel.seriesCode) private var trains: [TrainModel]
+    @Query(sort: \TrainModel.seriesCode) private var allTrains: [TrainModel]
     @State private var searchText = ""
+
+    private var activeTrains: [TrainModel] {
+        SpottingService.activeCatalogTrains(from: allTrains)
+    }
 
     private var attributions: [TrainImageAttribution] {
         var entries: [TrainImageAttribution] = []
         var seen = Set<String>()
 
-        for train in trains {
-            let categoryTitle = train.category.rawValue
+        for train in activeTrains {
+            let categoryTitle = train.category.displayName
             let trainTitle = "\(train.commercialName) (\(train.seriesCode))"
-            for photo in train.galleryPhotos {
-                let uniqueKey = "\(train.seriesCode)_\(photo.assetName)"
+            for photo in train.galleryPhotos where photo.assetName != "et_423" {
+                let uniqueKey = "\(train.resolvedCatalogID)_\(photo.assetName)"
                 guard !seen.contains(uniqueKey) else { continue }
                 seen.insert(uniqueKey)
 
@@ -390,7 +430,9 @@ struct AttributionSheetView: View {
         }
 
         if entries.isEmpty {
-            for photo in TrainModel.photoCatalog.values.sorted(by: { $0.assetName < $1.assetName }) {
+            for photo in TrainCatalogData.photoCatalog.values
+                .filter({ $0.assetName != "et_423" })
+                .sorted(by: { $0.assetName < $1.assetName }) {
                 entries.append(
                     TrainImageAttribution(
                         id: photo.assetName,
@@ -424,12 +466,7 @@ struct AttributionSheetView: View {
     }
 
     private var orderedCategories: [String] {
-        let preferred = [
-            TrainCategory.special.rawValue,
-            TrainCategory.highSpeed.rawValue,
-            TrainCategory.regional.rawValue,
-            "Gesamtkatalog"
-        ]
+        let preferred = TrainCategory.allCases.map(\.displayName) + ["Gesamtkatalog"]
         return preferred.filter { (groupedAttributions[$0]?.isEmpty == false) }
     }
 
@@ -444,7 +481,7 @@ struct AttributionSheetView: View {
                             Text("Open-Content Bildnachweise")
                                 .font(.subheadline.weight(.semibold))
                         }
-                        Text("Alle Modell- und Galeriebilder stammen aus Wikimedia Commons und stehen unter freien Creative-Commons-Lizenzen (CC BY / CC BY-SA / CC0). Sie werden in Übereinstimmung mit den jeweiligen Lizenzbestimmungen und Urheberangaben genutzt.")
+                        Text("Alle Modell- und Galeriebilder stammen aus Wikimedia Commons und stehen unter freien Lizenzen (CC BY / CC BY-SA / CC0). Sie werden in Übereinstimmung mit den jeweiligen Urheber- und Lizenzbestimmungen genutzt.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -465,12 +502,11 @@ struct AttributionSheetView: View {
                                             .foregroundStyle(.secondary)
                                         Spacer()
                                         Text(item.license)
-                                            .font(.caption2.weight(.bold))
+                                            .font(AppTheme.Typography.technicalCaption.weight(.bold))
                                             .foregroundStyle(AppTheme.brand)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
-                                            .background(AppTheme.brand.opacity(0.12))
-                                            .clipShape(Capsule())
+                                            .background(AppTheme.brand.opacity(0.12), in: Capsule())
                                     }
 
                                     HStack {
@@ -484,6 +520,7 @@ struct AttributionSheetView: View {
                                                     .font(.caption)
                                                     .foregroundStyle(AppTheme.brand)
                                             }
+                                            .accessibilityLabel("Quelle auf Wikimedia Commons öffnen")
                                         }
                                     }
                                 }

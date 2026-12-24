@@ -345,10 +345,10 @@ public struct DBBingoView: View {
                 .accessibilityLabel("Brett neu mischen")
             }
 
-            AppProgressBar(
+            RailwayProgressTrackView(
                 progress: progress,
                 tint: isBingo ? AppTheme.success : AppTheme.brand,
-                height: 6
+                accessibilityLabel: "Fortschritt bis zum Bingo"
             )
 
             Picker("Rastergröße", selection: gridSizeBinding) {
