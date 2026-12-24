@@ -9,6 +9,23 @@ public struct TrainSammlerBackup: Codable {
     public let appVersion: String
     public let spottings: [SpottingBackupDTO]
     public let bingoGames: [BingoGameBackupDTO]
+    public let customCovers: [CustomCoverBackupDTO]?
+
+    public init(
+        schemaVersion: Int,
+        exportedAt: Date,
+        appVersion: String,
+        spottings: [SpottingBackupDTO],
+        bingoGames: [BingoGameBackupDTO],
+        customCovers: [CustomCoverBackupDTO]? = nil
+    ) {
+        self.schemaVersion = schemaVersion
+        self.exportedAt = exportedAt
+        self.appVersion = appVersion
+        self.spottings = spottings
+        self.bingoGames = bingoGames
+        self.customCovers = customCovers
+    }
 }
 
 public struct SpottingBackupDTO: Codable {
@@ -20,7 +37,44 @@ public struct SpottingBackupDTO: Codable {
     public let stationOrLocationName: String?
     public let notes: String?
     public let trainSeriesCode: String?
+    public let trainCatalogID: String?
     public let photoBase64: String?
+
+    public init(
+        id: UUID,
+        spottedAt: Date,
+        tzNumber: String?,
+        latitude: Double?,
+        longitude: Double?,
+        stationOrLocationName: String?,
+        notes: String?,
+        trainSeriesCode: String?,
+        trainCatalogID: String? = nil,
+        photoBase64: String?
+    ) {
+        self.id = id
+        self.spottedAt = spottedAt
+        self.tzNumber = tzNumber
+        self.latitude = latitude
+        self.longitude = longitude
+        self.stationOrLocationName = stationOrLocationName
+        self.notes = notes
+        self.trainSeriesCode = trainSeriesCode
+        self.trainCatalogID = trainCatalogID
+        self.photoBase64 = photoBase64
+    }
+}
+
+public struct CustomCoverBackupDTO: Codable, Equatable {
+    public let trainCatalogID: String
+    public let trainSeriesCode: String
+    public let spottingID: UUID
+
+    public init(trainCatalogID: String, trainSeriesCode: String, spottingID: UUID) {
+        self.trainCatalogID = trainCatalogID
+        self.trainSeriesCode = trainSeriesCode
+        self.spottingID = spottingID
+    }
 }
 
 public struct BingoGameBackupDTO: Codable {
@@ -67,16 +121,30 @@ public struct BackupFileDocument: FileDocument {
 
 @MainActor
 public enum BackupService {
+    public static let currentSchemaVersion = 2
+
     public struct ImportSummary {
         public let importedSpottings: Int
         public let importedBingos: Int
+        public let restoredCustomCovers: Int
+
+        public init(
+            importedSpottings: Int,
+            importedBingos: Int,
+            restoredCustomCovers: Int = 0
+        ) {
+            self.importedSpottings = importedSpottings
+            self.importedBingos = importedBingos
+            self.restoredCustomCovers = restoredCustomCovers
+        }
     }
 
     public static func createBackupData(
         spottings: [SpottedTrain],
-        archivedBingos: [BingoGame]
+        archivedBingos: [BingoGame],
+        trains: [TrainModel] = []
     ) throws -> Data {
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0"
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.1"
 
         let spottingDTOs = spottings.map { spot in
             SpottingBackupDTO(
@@ -88,6 +156,7 @@ public enum BackupService {
                 stationOrLocationName: spot.stationOrLocationName,
                 notes: spot.notes,
                 trainSeriesCode: spot.trainModel?.seriesCode,
+                trainCatalogID: spot.trainModel?.resolvedCatalogID,
                 photoBase64: spot.photoData?.base64EncodedString()
             )
         }
@@ -118,12 +187,33 @@ public enum BackupService {
             )
         }
 
+        let coverSourceTrains: [TrainModel]
+        if !trains.isEmpty {
+            coverSourceTrains = trains
+        } else {
+            var seenTrainIDs = Set<UUID>()
+            coverSourceTrains = spottings.compactMap { spot in
+                guard let train = spot.trainModel, seenTrainIDs.insert(train.id).inserted else { return nil }
+                return train
+            }
+        }
+
+        let coverDTOs = coverSourceTrains.compactMap { train -> CustomCoverBackupDTO? in
+            guard let cover = train.customCoverSpotting else { return nil }
+            return CustomCoverBackupDTO(
+                trainCatalogID: train.resolvedCatalogID,
+                trainSeriesCode: train.seriesCode,
+                spottingID: cover.id
+            )
+        }
+
         let backup = TrainSammlerBackup(
-            schemaVersion: 1,
+            schemaVersion: currentSchemaVersion,
             exportedAt: Date(),
             appVersion: appVersion,
             spottings: spottingDTOs,
-            bingoGames: bingoDTOs
+            bingoGames: bingoDTOs,
+            customCovers: coverDTOs.isEmpty ? nil : coverDTOs
         )
 
         let encoder = JSONEncoder()
@@ -140,7 +230,7 @@ public enum BackupService {
         decoder.dateDecodingStrategy = .iso8601
         let backup = try decoder.decode(TrainSammlerBackup.self, from: data)
 
-        guard backup.schemaVersion == 1 else {
+        guard backup.schemaVersion == 1 || backup.schemaVersion == 2 else {
             throw LocalizedErrorMessage("Diese Backup-Version wird noch nicht unterstützt.")
         }
         for game in backup.bingoGames {
@@ -151,20 +241,89 @@ public enum BackupService {
                 throw LocalizedErrorMessage("Eine Bingo-Karte in der Datei hat ein ungültiges Raster.")
             }
         }
-        // A failed import must never leave partially inserted rows awaiting autosave.
+
+        // Ein fehlgeschlagener Import darf niemals teilweise eingefügte Zeilen per Autosave hinterlassen.
         let importContext = ModelContext(context.container)
         importContext.autosaveEnabled = false
+
         let existingTrains = try importContext.fetch(FetchDescriptor<TrainModel>())
-        let trainsBySeries = Dictionary(existingTrains.map { ($0.seriesCode, $0) }, uniquingKeysWith: { first, _ in first })
+        var trainsByCatalogID = Dictionary(
+            existingTrains.map { ($0.resolvedCatalogID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var trainsBySeries = Dictionary(
+            existingTrains.map { ($0.seriesCode, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        func getOrCreateLegacy423430() -> TrainModel {
+            let legacyID = TrainCatalogData.legacy423430CatalogID
+            if let existing = trainsByCatalogID[legacyID] {
+                return existing
+            }
+            if let existingBySeries = trainsBySeries["BR 423 / 430"] {
+                existingBySeries.catalogID = legacyID
+                existingBySeries.isLegacyEntry = true
+                existingBySeries.category = .sBahn
+                trainsByCatalogID[legacyID] = existingBySeries
+                return existingBySeries
+            }
+            let legacy = TrainModel(
+                seriesCode: "BR 423 / 430",
+                commercialName: "S-Bahn Triebzug (Altbestand)",
+                designation: "BR 423 oder BR 430 – bitte zuordnen",
+                rarity: .common,
+                category: .sBahn,
+                overviewDescription: "Altbestand-Eintrag aus einer früheren Version. Öffne deine Sichtungen, um sie eindeutig der Baureihe 423 oder 430 zuzuordnen.",
+                assetName: "et_423",
+                maxSpeedKmH: 140,
+                catalogID: legacyID,
+                isLegacyEntry: true
+            )
+            importContext.insert(legacy)
+            trainsByCatalogID[legacyID] = legacy
+            trainsBySeries[legacy.seriesCode] = legacy
+            return legacy
+        }
+
+        func resolveTrain(catalogID: String?, seriesCode: String?) -> TrainModel? {
+            if catalogID == nil && seriesCode == nil {
+                return nil
+            }
+            if let catalogID, !catalogID.isEmpty {
+                if catalogID == TrainCatalogData.legacy423430CatalogID {
+                    return getOrCreateLegacy423430()
+                }
+                if let matched = trainsByCatalogID[catalogID] {
+                    return matched
+                }
+            }
+            if let seriesCode, !seriesCode.isEmpty {
+                if seriesCode == "BR 423 / 430" {
+                    return getOrCreateLegacy423430()
+                }
+                if let matched = trainsBySeries[seriesCode] {
+                    return matched
+                }
+                if let mappedID = TrainCatalogData.legacySeriesCodeToCatalogID[seriesCode],
+                   let matched = trainsByCatalogID[mappedID] {
+                    return matched
+                }
+            }
+            return nil
+        }
 
         let existingSpottings = try importContext.fetch(FetchDescriptor<SpottedTrain>())
-        var existingSpottingIDs = Set(existingSpottings.map(\.id))
+        var spottingsByID = Dictionary(
+            existingSpottings.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
         let existingBingos = try importContext.fetch(FetchDescriptor<BingoGame>())
         var existingBingoIDs = Set(existingBingos.map(\.id))
 
         var importedSpottings = 0
-        for dto in backup.spottings where !existingSpottingIDs.contains(dto.id) {
+        for dto in backup.spottings where spottingsByID[dto.id] == nil {
             let decodedPhoto = dto.photoBase64.flatMap { Data(base64Encoded: $0) }
             if dto.photoBase64 != nil && decodedPhoto == nil {
                 throw LocalizedErrorMessage("Ein Foto im Backup konnte nicht gelesen werden.")
@@ -179,6 +338,8 @@ public enum BackupService {
                 return (lat, lon)
             }()
 
+            let resolvedModel = resolveTrain(catalogID: dto.trainCatalogID, seriesCode: dto.trainSeriesCode)
+
             let spot = SpottedTrain(
                 id: dto.id,
                 spottedAt: dto.spottedAt,
@@ -188,11 +349,25 @@ public enum BackupService {
                 stationOrLocationName: dto.stationOrLocationName,
                 photoData: decodedPhoto,
                 notes: dto.notes,
-                trainModel: dto.trainSeriesCode.flatMap { trainsBySeries[$0] }
+                trainModel: resolvedModel
             )
             importContext.insert(spot)
-            existingSpottingIDs.insert(dto.id)
+            spottingsByID[dto.id] = spot
             importedSpottings += 1
+        }
+
+        var restoredCustomCovers = 0
+        for coverDTO in backup.customCovers ?? [] {
+            guard let train = resolveTrain(catalogID: coverDTO.trainCatalogID, seriesCode: coverDTO.trainSeriesCode),
+                  let spot = spottingsByID[coverDTO.spottingID],
+                  spot.trainModel?.id == train.id,
+                  spot.photoData != nil else {
+                continue
+            }
+            if train.customCoverSpottingID != spot.id {
+                train.customCoverSpottingID = spot.id
+                restoredCustomCovers += 1
+            }
         }
 
         var importedBingos = 0
@@ -229,10 +404,13 @@ public enum BackupService {
         }
 
         try importContext.save()
-        return ImportSummary(importedSpottings: importedSpottings, importedBingos: importedBingos)
+        return ImportSummary(
+            importedSpottings: importedSpottings,
+            importedBingos: importedBingos,
+            restoredCustomCovers: restoredCustomCovers
+        )
     }
 }
-
 
 private struct LocalizedErrorMessage: LocalizedError {
     let errorDescription: String?
