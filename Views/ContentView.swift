@@ -51,7 +51,7 @@ public struct ContentView: View {
                 }
                 .tag(TabItem.stats)
         }
-        .tint(.accentColor)
+        .tint(AppTheme.brand)
     }
 }
 

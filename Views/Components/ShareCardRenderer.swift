@@ -85,12 +85,14 @@ public struct SpottingShareSnapshot: Sendable {
     public let spottedAt: Date
     public let pointsEarned: Int
     public let photoData: Data?
+    public let isUnidentified: Bool
 
     @MainActor
     public init(spot: SpottedTrain) {
         let train = spot.trainModel
-        self.seriesCode = train?.seriesCode ?? "Zugsichtung"
-        self.commercialName = train?.commercialName ?? "Deutsche Bahn / DACH"
+        self.isUnidentified = spot.isUnidentified
+        self.seriesCode = train?.seriesCode ?? "Unbestimmt"
+        self.commercialName = train?.commercialName ?? "Zugsichtung"
         self.assetName = train?.assetName
         self.rarity = train?.rarity
         self.normalizedTz = SpottedTrain.normalizedTz(spot.tzNumber)
@@ -151,6 +153,8 @@ public struct LazySpottingShareCard: Transferable, Sendable {
     }
 }
 
+// MARK: - Bingo Share Card (harmonisiert)
+
 public struct BingoShareCardView: View {
     public let snapshot: BingoShareSnapshot
 
@@ -171,13 +175,12 @@ public struct BingoShareCardView: View {
         let winningIndices = snapshot.winningCellIndices
 
         VStack(alignment: .leading, spacing: 14) {
-            // Header
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("TRAINSAMMLER · DB-BINGO")
-                        .font(.system(size: 10, weight: .heavy))
+                        .font(AppTheme.Typography.technicalCaption.weight(.bold))
                         .foregroundStyle(.secondary)
-                        .tracking(1.0)
+                        .tracking(0.8)
 
                     Text(title)
                         .font(.title3.weight(.bold))
@@ -185,7 +188,7 @@ public struct BingoShareCardView: View {
                         .lineLimit(1)
 
                     Text(snapshot.startedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption2)
+                        .font(AppTheme.Typography.technicalCaption)
                         .foregroundStyle(.secondary)
                 }
 
@@ -202,8 +205,7 @@ public struct BingoShareCardView: View {
                     }
 
                     Text("\(snapshot.checkedIncidentsCount)/\(snapshot.totalNonJokerCount) · +\(snapshot.earnedXP) XP")
-                        .font(.caption2.weight(.bold))
-                        .monospacedDigit()
+                        .font(AppTheme.Typography.technicalCaption.weight(.bold))
                         .foregroundStyle(AppTheme.gold)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -211,14 +213,13 @@ public struct BingoShareCardView: View {
                 }
             }
 
-            // Kompaktes Bingo-Brett
             LazyVGrid(columns: columns, spacing: spacing) {
                 ForEach(snapshot.sortedCells) { cell in
                     let isWinning = winningIndices.contains(cell.positionIndex)
                     VStack(spacing: 3) {
                         Image(systemName: cell.iconName)
                             .font(.system(size: size == 5 ? 10 : 12, weight: .semibold))
-                            .foregroundStyle(cell.isChecked ? .white : AppTheme.brand)
+                            .foregroundStyle(cell.isChecked ? .white : AppTheme.signalRed)
 
                         Text(cell.isJoker ? "FREIFELD" : cell.text)
                             .font(.system(size: size == 5 ? 7.5 : (size == 4 ? 8.5 : 10), weight: cell.isChecked ? .semibold : .medium))
@@ -234,7 +235,7 @@ public struct BingoShareCardView: View {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(
                                 cell.isChecked
-                                    ? (cell.isJoker ? AppTheme.goldFill : (isWinning ? AppTheme.successFill : AppTheme.brand))
+                                    ? (cell.isJoker ? AppTheme.goldFill : (isWinning ? AppTheme.successFill : AppTheme.signalRed))
                                     : Color(uiColor: .secondarySystemBackground)
                             )
                     )
@@ -250,27 +251,28 @@ public struct BingoShareCardView: View {
                     .fill(Color(uiColor: .tertiarySystemBackground))
             )
 
-            // Footer
             HStack {
-                Label("TrainSammler für iPhone", systemImage: "tram.fill")
+                Label("TrainSammler", systemImage: "tram.fill")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text("\(size)×\(size) Karte")
-                    .font(.caption2.weight(.medium))
+                    .font(AppTheme.Typography.technicalCaption)
                     .foregroundStyle(.tertiary)
             }
         }
         .padding(16)
         .frame(width: 360)
-        .background(Color(uiColor: .systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: AppTheme.Radius.hero, style: .continuous)
                 .strokeBorder(AppTheme.borderSubtle, lineWidth: 1)
         )
     }
 }
+
+// MARK: - Spotting Share Card (B3-Fahrkartendesign, ohne QR/DB-Logo/Fake-Daten)
 
 public struct SpottingShareCardView: View {
     public let snapshot: SpottingShareSnapshot
@@ -284,89 +286,125 @@ public struct SpottingShareCardView: View {
         self.snapshot = SpottingShareSnapshot(spot: spot)
     }
 
+    private let headerHeight: CGFloat = 282
+    private let footerHeight: CGFloat = 78
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Zug-Foto oder Katalog-Bild
-            ZStack(alignment: .topLeading) {
-                Group {
-                    if let data = snapshot.photoData, let uiImg = UIImage(data: data) {
-                        Image(uiImage: uiImg)
-                            .resizable()
-                            .scaledToFill()
-                    } else if let asset = snapshot.assetName, let catalogImg = UIImage(named: asset) {
-                        Image(uiImage: catalogImg)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        ZStack {
-                            Color.secondary.opacity(0.12)
-                            Image(systemName: "tram.fill")
-                                .font(.system(size: 48))
-                                .foregroundStyle(AppTheme.brand)
+        let totalHeight = headerHeight + footerHeight + 1
+        let notchRatio = headerHeight / totalHeight
+
+        RailwayTicketCard(
+            cornerRadius: AppTheme.Radius.hero,
+            notchRadius: 9,
+            borderColor: snapshot.rarity == .legendary ? AppTheme.gold.opacity(0.65) : AppTheme.borderStrong,
+            borderLineWidth: snapshot.rarity == .legendary ? 2 : 1,
+            backgroundColor: Color.white,
+            perforationColor: Color.black.opacity(0.18),
+            fixedNotchYRatio: notchRatio
+        ) {
+            VStack(alignment: .leading, spacing: 0) {
+                // Vollflächiges Foto im Kartenkopf
+                ZStack(alignment: .top) {
+                    Group {
+                        if let data = snapshot.photoData, let uiImg = UIImage(data: data) {
+                            Image(uiImage: uiImg)
+                                .resizable()
+                                .scaledToFill()
+                        } else if let asset = snapshot.assetName, let catalogImg = UIImage(named: asset) {
+                            Image(uiImage: catalogImg)
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            ZStack {
+                                Color(red: 0.94, green: 0.94, blue: 0.96)
+                                Image(systemName: "tram.fill")
+                                    .font(.system(size: 48))
+                                    .foregroundStyle(AppTheme.signalRed)
+                            }
                         }
                     }
-                }
-                .frame(width: 328, height: 190)
-                .clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .frame(width: 360, height: 204)
+                    .clipped()
 
-                if let rarity = snapshot.rarity {
-                    RarityBadgeView(rarity: rarity, style: rarity == .legendary ? .glowing : .standard)
-                        .padding(10)
-                }
-            }
-
-            // Zug-Infos
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(snapshot.seriesCode)
-                        .font(.title2.weight(.heavy))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    if let normTz = snapshot.normalizedTz {
-                        Text("Tz \(normTz)")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.secondary)
+                    HStack {
+                        if let rarity = snapshot.rarity {
+                            RarityBadgeView(rarity: rarity, style: rarity == .legendary ? .glowing : .standard)
+                                .background(Color.white.opacity(0.88), in: Capsule())
+                        }
+                        Spacer()
+                        if let normTz = snapshot.normalizedTz {
+                            Text("Tz \(normTz)")
+                                .font(AppTheme.Typography.technicalCaption.weight(.bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Color.black.opacity(0.66), in: Capsule())
+                        }
                     }
+                    .padding(12)
                 }
 
-                Text(snapshot.commercialName)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                // Zugname & monospaced Baureihe
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(snapshot.commercialName)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(Color(red: 0.08, green: 0.08, blue: 0.10))
+                        .lineLimit(1)
 
-                Divider()
-                    .padding(.vertical, 4)
-
-                HStack {
+                    Text(snapshot.seriesCode)
+                        .font(AppTheme.Typography.seriesCodeLarge)
+                        .foregroundStyle(Color(red: 0.36, green: 0.36, blue: 0.40))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 78)
+            }
+            .frame(height: headerHeight)
+        } footer: {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
                     if let station = snapshot.stationOrLocationName {
-                        Label(station, systemImage: "location.fill")
+                        Label(station, systemImage: "mappin.and.ellipse")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(red: 0.15, green: 0.15, blue: 0.18))
                             .lineLimit(1)
                     } else {
-                        Label("Sichtung erfasst", systemImage: "checkmark.seal.fill")
+                        Label("Sichtung", systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(red: 0.15, green: 0.15, blue: 0.18))
                     }
-                    Spacer()
-                    Text(snapshot.spottedAt.formatted(date: .abbreviated, time: .shortened))
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
 
-            HStack {
-                Label("TrainSammler", systemImage: "tram.fill")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(AppTheme.brand)
+                    Text(snapshot.spottedAt.formatted(date: .abbreviated, time: .shortened))
+                        .font(AppTheme.Typography.technicalCaption)
+                        .foregroundStyle(Color(red: 0.42, green: 0.42, blue: 0.46))
+                }
+
                 Spacer()
-                XPBadgePill(xp: snapshot.pointsEarned)
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    if snapshot.isUnidentified {
+                        Text("Offen")
+                            .font(AppTheme.Typography.technicalCaption.weight(.bold))
+                            .foregroundStyle(AppTheme.warning)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(AppTheme.warning.opacity(0.14), in: Capsule())
+                    } else {
+                        XPBadgePill(xp: snapshot.pointsEarned)
+                    }
+
+                    Label("TrainSammler", systemImage: "tram.fill")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(AppTheme.signalRed)
+                }
             }
+            .padding(.horizontal, 16)
+            .frame(height: footerHeight)
         }
-        .padding(16)
         .frame(width: 360)
-        .background(Color(uiColor: .systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(AppTheme.borderSubtle, lineWidth: 1)
-        )
+        .padding(8)
+        .background(Color(red: 0.96, green: 0.96, blue: 0.97))
     }
 }
 

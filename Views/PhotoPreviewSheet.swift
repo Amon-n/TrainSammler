@@ -8,6 +8,7 @@ public struct PhotoPreviewSheet: View {
     let date: Date?
     
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scale: CGFloat = 1.0
     @State private var lastScale: CGFloat = 1.0
     
@@ -27,8 +28,12 @@ public struct PhotoPreviewSheet: View {
     
     public init(spot: SpottedTrain) {
         self.photoData = spot.photoData
-        self.title = spot.trainModel?.seriesCode ?? "Zugsichtung"
-        self.subtitle = spot.tzNumber != nil ? "Tz \(spot.tzNumber!)" : spot.trainModel?.commercialName
+        self.title = spot.isUnidentified ? "Noch zu bestimmen" : (spot.trainModel?.commercialName ?? "Zugsichtung")
+        if let tz = spot.tzNumber, !tz.isEmpty {
+            self.subtitle = spot.trainModel != nil ? "\(spot.trainModel!.seriesCode) · Tz \(tz)" : "Tz \(tz)"
+        } else {
+            self.subtitle = spot.trainModel?.seriesCode
+        }
         self.stationName = spot.stationOrLocationName
         self.date = spot.spottedAt
     }
@@ -51,7 +56,7 @@ public struct PhotoPreviewSheet: View {
                                 .onEnded { _ in
                                     lastScale = scale
                                     if scale < 1.0 {
-                                        withAnimation(.spring()) {
+                                        withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                                             scale = 1.0
                                             lastScale = 1.0
                                         }
@@ -59,7 +64,7 @@ public struct PhotoPreviewSheet: View {
                                 }
                         )
                         .onTapGesture(count: 2) {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            withAnimation(reduceMotion ? nil : AppTheme.Motion.snappy) {
                                 if scale > 1.0 {
                                     scale = 1.0
                                     lastScale = 1.0
@@ -90,11 +95,12 @@ public struct PhotoPreviewSheet: View {
                     
                     HStack {
                         if let station = stationName {
-                            Label(station, systemImage: "location.fill")
+                            Label(station, systemImage: "mappin.and.ellipse")
                         }
                         Spacer()
                         if let date = date {
                             Text(date.formatted(date: .abbreviated, time: .shortened))
+                                .font(AppTheme.Typography.technicalCaption)
                         }
                     }
                     .font(.caption)
