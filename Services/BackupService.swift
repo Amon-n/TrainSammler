@@ -39,6 +39,7 @@ public struct SpottingBackupDTO: Codable {
     public let trainSeriesCode: String?
     public let trainCatalogID: String?
     public let photoBase64: String?
+    public let isPendingIdentification: Bool?
 
     public init(
         id: UUID,
@@ -50,7 +51,8 @@ public struct SpottingBackupDTO: Codable {
         notes: String?,
         trainSeriesCode: String?,
         trainCatalogID: String? = nil,
-        photoBase64: String?
+        photoBase64: String?,
+        isPendingIdentification: Bool? = nil
     ) {
         self.id = id
         self.spottedAt = spottedAt
@@ -62,6 +64,7 @@ public struct SpottingBackupDTO: Codable {
         self.trainSeriesCode = trainSeriesCode
         self.trainCatalogID = trainCatalogID
         self.photoBase64 = photoBase64
+        self.isPendingIdentification = isPendingIdentification
     }
 }
 
@@ -157,7 +160,8 @@ public enum BackupService {
                 notes: spot.notes,
                 trainSeriesCode: spot.trainModel?.seriesCode,
                 trainCatalogID: spot.trainModel?.resolvedCatalogID,
-                photoBase64: spot.photoData?.base64EncodedString()
+                photoBase64: spot.photoData?.base64EncodedString(),
+                isPendingIdentification: spot.isPendingIdentification
             )
         }
 
@@ -339,6 +343,15 @@ public enum BackupService {
             }()
 
             let resolvedModel = resolveTrain(catalogID: dto.trainCatalogID, seriesCode: dto.trainSeriesCode)
+            let isPending: Bool
+            if resolvedModel != nil {
+                isPending = false
+            } else if backup.schemaVersion == 1 {
+                // v1-Backups aus v2.0 enthielten keine „später bestimmen“-Sichtungen; historische 50 XP erhalten.
+                isPending = false
+            } else {
+                isPending = dto.isPendingIdentification ?? true
+            }
 
             let spot = SpottedTrain(
                 id: dto.id,
@@ -349,7 +362,8 @@ public enum BackupService {
                 stationOrLocationName: dto.stationOrLocationName,
                 photoData: decodedPhoto,
                 notes: dto.notes,
-                trainModel: resolvedModel
+                trainModel: resolvedModel,
+                isPendingIdentification: isPending
             )
             importContext.insert(spot)
             spottingsByID[dto.id] = spot

@@ -14,7 +14,21 @@ public struct ContentView: View {
         case stats
     }
     
-    public init() {}
+    public init() {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-demoTab"), args.indices.contains(idx + 1) {
+            switch args[idx + 1].lowercased() {
+            case "spotten": _selectedTab = State(initialValue: .quickSpot)
+            case "dex": _selectedTab = State(initialValue: .catalog)
+            case "bingo": _selectedTab = State(initialValue: .bingo)
+            case "logbuch": _selectedTab = State(initialValue: .history)
+            case "stats": _selectedTab = State(initialValue: .stats)
+            default: break
+            }
+        }
+        #endif
+    }
     
     public var body: some View {
         TabView(selection: $selectedTab) {

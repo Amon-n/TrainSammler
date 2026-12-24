@@ -80,6 +80,16 @@ public struct StatsView: View {
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
             }
+            #if DEBUG
+            .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                if let idx = args.firstIndex(of: "-demoSheet"),
+                   args.indices.contains(idx + 1),
+                   args[idx + 1] == "settings" {
+                    showingSettings = true
+                }
+            }
+            #endif
         }
     }
 
@@ -237,7 +247,7 @@ public struct StatsView: View {
                             .lineLimit(1)
                     }
                     Spacer()
-                    if let tz = spotted.tzNumber, !tz.isEmpty {
+                    if let tz = SpottedTrain.normalizedTz(spotted.tzNumber) {
                         Text("Tz \(tz)")
                             .font(AppTheme.Typography.technicalCaption)
                             .foregroundStyle(.secondary)

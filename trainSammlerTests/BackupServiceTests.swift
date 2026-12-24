@@ -72,9 +72,10 @@ final class BackupServiceTests: XCTestCase {
         XCTAssertTrue(importedLegacy.trainModel?.isLegacyEntry == true)
         XCTAssertEqual(importedLegacy.trainModel?.category, .sBahn)
 
-        let importedUnknown = try XCTUnwrap(spottings.first { $0.id == idUnknown })
-        XCTAssertTrue(importedUnknown.isUnidentified)
-        XCTAssertEqual(importedUnknown.pointsEarned, 0)
+        let importedLegacyUnlinked = try XCTUnwrap(spottings.first { $0.id == idUnknown })
+        XCTAssertTrue(importedLegacyUnlinked.isLegacyUnlinked)
+        XCTAssertFalse(importedLegacyUnlinked.isUnidentified)
+        XCTAssertEqual(importedLegacyUnlinked.pointsEarned, 50)
 
         // Ensure neither BR 423 nor BR 430 was guessed
         let trains = try context.fetch(FetchDescriptor<TrainModel>())
@@ -149,8 +150,40 @@ final class BackupServiceTests: XCTestCase {
         let restoredSpottings = try targetContext.fetch(FetchDescriptor<SpottedTrain>())
         let restoredUnknown = try XCTUnwrap(restoredSpottings.first { $0.id == unknownSpot.id })
         XCTAssertTrue(restoredUnknown.isUnidentified)
+        XCTAssertEqual(restoredUnknown.pointsEarned, 0)
         XCTAssertEqual(restoredUnknown.notes, "Später bestimmen")
         XCTAssertNotNil(restoredUnknown.photoData)
+    }
+
+    func testShareCardPNGRenderOutputsValidPNG() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let trains = try context.fetch(FetchDescriptor<TrainModel>())
+        let ice = try XCTUnwrap(trains.first { $0.catalogID == "ice_3neo" })
+        let photo = TestSupport.makeTestPhotoData(color: .systemRed)
+        let (spot, _) = try SpottingService.saveSpotting(
+            for: ice,
+            tzNumber: "Tz 8012",
+            stationOrLocationName: "Köln Hbf",
+            notes: "Test Export",
+            photoData: photo,
+            context: context
+        )
+
+        let renderedSpot = try XCTUnwrap(ShareCardRenderer.renderSpottingCard(spot: spot))
+        let spotPNG = try XCTUnwrap(renderedSpot.uiImage.pngData())
+        XCTAssertGreaterThan(spotPNG.count, 10_000)
+        XCTAssertEqual(spotPNG.prefix(8), Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+
+        let cell = BingoCell(text: "Verspätung", iconName: "clock", rarityRaw: BingoRarity.common.rawValue, isChecked: true, positionIndex: 0)
+        let game = BingoGame(gridSize: 3, travelTitle: "Testfahrt", cells: (0..<9).map { i in
+            i == 0 ? cell : BingoCell(text: "Feld \(i)", iconName: "tram.fill", rarityRaw: BingoRarity.everyday.rawValue, positionIndex: i)
+        })
+        let renderedBingo = try XCTUnwrap(ShareCardRenderer.renderBingoCard(game: game))
+        let bingoPNG = try XCTUnwrap(renderedBingo.uiImage.pngData())
+        XCTAssertGreaterThan(bingoPNG.count, 10_000)
     }
 
     func testImportWithCorruptPhotoRollsBackAtomically() throws {

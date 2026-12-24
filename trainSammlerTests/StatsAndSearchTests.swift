@@ -147,6 +147,13 @@ final class StatsAndSearchTests: XCTestCase {
         let alias554 = SpottingService.filteredTrains(activeTrains: active, searchText: "554")
         XCTAssertTrue(alias554.contains { $0.catalogID == "coradia_ilint" })
 
+        let br554 = SpottingService.filteredTrains(activeTrains: active, searchText: "BR 554")
+        XCTAssertEqual(br554.first(where: { $0.catalogID == "coradia_ilint" })?.seriesCode, "BR 554")
+
+        // Former incorrect BR 654 code must NOT match Coradia iLint
+        let old654 = SpottingService.filteredTrains(activeTrains: active, searchText: "654")
+        XCTAssertFalse(old654.contains { $0.catalogID == "coradia_ilint" })
+
         let akku = SpottingService.filteredTrains(activeTrains: active, searchText: "Akku")
         XCTAssertTrue(akku.contains { $0.catalogID == "mireo_plus_b" })
         XCTAssertTrue(akku.contains { $0.catalogID == "flirt_akku" })
@@ -161,5 +168,82 @@ final class StatsAndSearchTests: XCTestCase {
         let diacriticInsensitive = SpottingService.filteredTrains(activeTrains: active, searchText: "Munchen S-Bahn")
         XCTAssertTrue(diacriticInsensitive.contains { $0.catalogID == "s_bahn_br423" })
         XCTAssertTrue(diacriticInsensitive.contains { $0.catalogID == "s_bahn_br420" })
+    }
+
+    func testLegacyV20OrphanKeeps50XPWhileNewUnidentifiedGets0XP() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let trains = try context.fetch(FetchDescriptor<TrainModel>())
+        let legacyOrphan = SpottedTrain(
+            spottedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            stationOrLocationName: "Alte Sicherung",
+            trainModel: nil,
+            isPendingIdentification: false
+        )
+        context.insert(legacyOrphan)
+        let pending = try SpottingService.saveUnidentifiedSpotting(
+            spottedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            stationOrLocationName: "Neues Foto",
+            photoData: TestSupport.makeTestPhotoData(color: .gray),
+            context: context
+        )
+        try context.save()
+
+        XCTAssertTrue(legacyOrphan.isLegacyUnlinked)
+        XCTAssertEqual(legacyOrphan.pointsEarned, 50)
+        XCTAssertTrue(pending.isUnidentified)
+        XCTAssertEqual(pending.pointsEarned, 0)
+
+        let stats = StatsCalculator.computeStats(allTrains: trains, allSpottings: [legacyOrphan, pending])
+        XCTAssertEqual(stats.totalScore, 50)
+        XCTAssertEqual(stats.totalSpottings, 1)
+        XCTAssertEqual(stats.unidentifiedSpottingCount, 1)
+    }
+
+    func testV20RegioCommuterAchievementPreservedAcrossBR423430MigrationAndClarification() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let legacy = TrainModel(
+            seriesCode: "BR 423 / 430",
+            commercialName: "S-Bahn Triebzug (Altbestand)",
+            rarity: .common,
+            category: .sBahn,
+            assetName: "s_bahn_br423",
+            catalogID: TrainCatalogData.legacy423430CatalogID,
+            isLegacyEntry: true
+        )
+        context.insert(legacy)
+        let sLegacy = SpottedTrain(spottedAt: Date(timeIntervalSince1970: 1_700_000_000), trainModel: legacy)
+        context.insert(sLegacy)
+
+        let trainsBefore = try context.fetch(FetchDescriptor<TrainModel>())
+        let byID = Dictionary(trainsBefore.map { ($0.resolvedCatalogID, $0) }, uniquingKeysWith: { first, _ in first })
+        var allSpots: [SpottedTrain] = [sLegacy]
+        for id in ["desiro_hc", "talent_2", "flirt_3", "mireo"] {
+            let (s, _) = try SpottingService.saveSpotting(for: try XCTUnwrap(byID[id]), context: context)
+            allSpots.append(s)
+        }
+        try context.save()
+
+        let statsAfterUpgrade = StatsCalculator.computeStats(allTrains: trainsBefore, allSpottings: allSpots)
+        let xpBeforeClarify = statsAfterUpgrade.totalScore
+        let rankBeforeClarify = statsAfterUpgrade.userRank
+        XCTAssertEqual(statsAfterUpgrade.achievements.first(where: { $0.id == "regio_commuter" })?.currentValue, 5)
+        XCTAssertTrue(statsAfterUpgrade.achievements.first(where: { $0.id == "regio_commuter" })?.isUnlocked ?? false)
+
+        // Clarify legacy BR 423/430 spotting as BR 423 -> XP, rank, and regio_commuter must stay identical (no double XP!)
+        let br423 = try XCTUnwrap(byID["s_bahn_br423"])
+        try SpottingService.identify(spot: sLegacy, as: br423, context: context)
+        let trainsAfter = try context.fetch(FetchDescriptor<TrainModel>())
+        let statsAfterClarify = StatsCalculator.computeStats(allTrains: trainsAfter, allSpottings: allSpots)
+
+        XCTAssertEqual(statsAfterClarify.totalScore, xpBeforeClarify)
+        XCTAssertEqual(statsAfterClarify.userRank, rankBeforeClarify)
+        XCTAssertEqual(statsAfterClarify.achievements.first(where: { $0.id == "regio_commuter" })?.currentValue, 5)
+        XCTAssertTrue(statsAfterClarify.achievements.first(where: { $0.id == "regio_commuter" })?.isUnlocked ?? false)
     }
 }

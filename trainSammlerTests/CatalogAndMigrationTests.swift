@@ -257,6 +257,148 @@ final class CatalogAndMigrationTests: XCTestCase {
         XCTAssertEqual(legacy.spottings.count, 1)
         XCTAssertEqual(legacy.spottings.first?.notes, "v2.0 S-Bahn")
     }
+
+    func testFullV20PersistentStoreUpgradeAndBingoPreservationAndBackupRoundtrip() throws {
+        let storeURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("trainSammler-v20-full-upgrade-\(UUID().uuidString).store")
+        defer {
+            let base = storeURL.path
+            for suffix in ["", "-shm", "-wal"] {
+                try? FileManager.default.removeItem(atPath: base + suffix)
+            }
+        }
+
+        let baseDate = Date(timeIntervalSince1970: 1_750_000_000)
+        let photoICE = TestSupport.makeTestPhotoData(color: .systemRed)
+        let photoSBahn = TestSupport.makeTestPhotoData(color: .systemGreen)
+
+        // Step 1: Populate a representative persistent v2.0 SQLite store
+        do {
+            let v20Schema = Schema([
+                V20MigrationFixture.TrainModel.self,
+                V20MigrationFixture.SpottedTrain.self,
+                V20MigrationFixture.BingoGame.self,
+                V20MigrationFixture.BingoCell.self
+            ])
+            let v20Container = try ModelContainer(for: v20Schema, configurations: [ModelConfiguration(schema: v20Schema, url: storeURL)])
+            let ctx = v20Container.mainContext
+
+            func makeTrain(_ code: String, _ name: String, _ rarity: RarityTier, _ cat: TrainCategory, _ asset: String, _ vmax: Int) -> V20MigrationFixture.TrainModel {
+                let t = V20MigrationFixture.TrainModel(seriesCode: code, commercialName: name, rarityRaw: rarity.rawValue, categoryRaw: cat.rawValue, overviewDescription: "v2.0", assetName: asset, maxSpeedKmH: vmax)
+                ctx.insert(t)
+                return t
+            }
+
+            let br408 = makeTrain("BR 408", "ICE 3neo", .rare, .highSpeed, "ice_3neo", 320)
+            let br412 = makeTrain("BR 412", "ICE 4", .common, .highSpeed, "ice_4", 265)
+            let br462 = makeTrain("BR 462", "Desiro HC", .uncommon, .regional, "desiro_hc", 160)
+            let br442 = makeTrain("BR 442", "Talent 2", .common, .regional, "talent_2", 160)
+            let br1428 = makeTrain("BR 1428 / 1429", "FLIRT 3", .common, .regional, "flirt_3", 160)
+            let br425 = makeTrain("BR 425", "ET 425", .common, .regional, "et_425", 160)
+            let br423430 = makeTrain("BR 423 / 430", "S-Bahn Triebzug", .common, .regional, "et_423", 140)
+
+            let spots: [V20MigrationFixture.SpottedTrain] = [
+                .init(spottedAt: baseDate.addingTimeInterval(3600), tzNumber: "Tz 8012", latitude: 50.9429, longitude: 6.9589, stationOrLocationName: "Köln Hbf", photoData: photoICE, notes: "ICE 3neo", trainModel: br408),
+                .init(spottedAt: baseDate.addingTimeInterval(7200), tzNumber: "462 083", latitude: 51.2199, longitude: 6.7943, stationOrLocationName: "Düsseldorf Hbf", notes: "RRX", trainModel: br462),
+                .init(spottedAt: baseDate.addingTimeInterval(10800), tzNumber: "442 101", latitude: 51.3455, longitude: 12.3822, stationOrLocationName: "Leipzig Hbf", notes: "Talent 2", trainModel: br442),
+                .init(spottedAt: baseDate.addingTimeInterval(14400), tzNumber: "1428 005", latitude: 49.4793, longitude: 8.4696, stationOrLocationName: "Mannheim Hbf", notes: "FLIRT 3", trainModel: br1428),
+                .init(spottedAt: baseDate.addingTimeInterval(18000), tzNumber: "425 818", latitude: 49.5535, longitude: 8.6634, stationOrLocationName: "Weinheim", notes: "Quietschie", trainModel: br425),
+                // Mehrfachsichtungen
+                .init(spottedAt: baseDate.addingTimeInterval(21600), tzNumber: "Tz 9001", latitude: 52.5251, longitude: 13.3694, stationOrLocationName: "Berlin Hbf", notes: "Erste ICE 4", trainModel: br412),
+                .init(spottedAt: baseDate.addingTimeInterval(25200), tzNumber: "Tz 9002", latitude: 52.5251, longitude: 13.3694, stationOrLocationName: "Berlin Hbf", notes: "Zweite ICE 4", trainModel: br412),
+                // BR 423 / 430 mit Foto, Notiz, Tz, Standort & GPS
+                .init(spottedAt: baseDate.addingTimeInterval(28800), tzNumber: "423/430 Test", latitude: 50.1071, longitude: 8.6638, stationOrLocationName: "Frankfurt Hbf", photoData: photoSBahn, notes: "v2.0 S-Bahn Foto", trainModel: br423430),
+            ]
+            for s in spots { ctx.insert(s) }
+
+            func insertGame(title: String, archived: Bool, bingoWon: Bool, checkedCount: Int) {
+                let g = V20MigrationFixture.BingoGame(startedAt: baseDate, gridSize: 3)
+                g.travelTitle = title
+                g.isArchived = archived
+                g.isBingoAchieved = bingoWon
+                g.completedAt = archived ? baseDate.addingTimeInterval(3600) : nil
+                for i in 0..<9 {
+                    let c = V20MigrationFixture.BingoCell(text: "Ereignis \(i + 1)", positionIndex: i)
+                    c.rarityRaw = i < 3 ? BingoRarity.common.rawValue : BingoRarity.everyday.rawValue
+                    c.isChecked = i < checkedCount
+                    c.game = g
+                    ctx.insert(c)
+                }
+                ctx.insert(g)
+            }
+            insertGame(title: "v2.0 Sieg", archived: true, bingoWon: true, checkedCount: 3)
+            insertGame(title: "v2.0 Fahrt", archived: true, bingoWon: false, checkedCount: 2)
+            insertGame(title: "v2.0 Aktiv", archived: false, bingoWon: false, checkedCount: 3)
+            try ctx.save()
+        }
+
+        // Step 2: Reopen persistent store with live v2.1 schema & seed
+        let v21Schema = Schema([TrainModel.self, SpottedTrain.self, BingoGame.self, BingoCell.self])
+        let v21Container = try ModelContainer(for: v21Schema, configurations: [ModelConfiguration(schema: v21Schema, url: storeURL)])
+        let ctx = v21Container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: ctx)
+
+        let trains = try ctx.fetch(FetchDescriptor<TrainModel>())
+        let spottings = try ctx.fetch(FetchDescriptor<SpottedTrain>())
+        let bingos = try ctx.fetch(FetchDescriptor<BingoGame>())
+        let active = SpottingService.activeCatalogTrains(from: trains)
+
+        XCTAssertEqual(active.count, 50)
+        XCTAssertEqual(trains.count, 51)
+        XCTAssertEqual(spottings.count, 8)
+        XCTAssertEqual(spottings.filter { $0.photoData != nil }.count, 2)
+        XCTAssertEqual(spottings.filter { $0.notes?.isEmpty == false }.count, 8)
+        XCTAssertEqual(spottings.filter { $0.tzNumber?.isEmpty == false }.count, 8)
+        XCTAssertEqual(spottings.filter { $0.latitude != nil && $0.longitude != nil }.count, 8)
+        XCTAssertEqual(bingos.filter(\.isArchived).count, 2)
+        XCTAssertEqual(bingos.filter { !$0.isArchived }.count, 1)
+        XCTAssertEqual(bingos.first(where: { !$0.isArchived })?.checkedIncidentsCount, 3)
+
+        // Ensure BR 423 / 430 moved safely to legacy without guessing
+        let legacy = try XCTUnwrap(trains.first { $0.catalogID == TrainCatalogData.legacy423430CatalogID })
+        XCTAssertTrue(legacy.isLegacyEntry)
+        XCTAssertEqual(legacy.spottings.count, 1)
+        XCTAssertEqual(legacy.spottings.first?.notes, "v2.0 S-Bahn Foto")
+        XCTAssertFalse(active.first(where: { $0.catalogID == "s_bahn_br423" })?.isSpotted ?? true)
+        XCTAssertFalse(active.first(where: { $0.catalogID == "s_bahn_br430" })?.isSpotted ?? true)
+
+        // Verify XP, Rank & Regio-Pendler achievement preserved cleanly
+        // Expected spotting XP: 408(1025) + 462(525) + 442(225) + 1428(225) + 425(225) + 412#1(225) + 412#2(125) + legacy(225) = 2800
+        // Expected Bingo XP: Sieg(3*25 + 150 = 225) + Fahrt(2*25 = 50) = 275; Total = 3075
+        let stats = StatsCalculator.computeStats(allTrains: trains, allSpottings: spottings, bingoGames: bingos)
+        XCTAssertEqual(stats.spottingScore, 2800)
+        XCTAssertEqual(stats.bingoScore, 275)
+        XCTAssertEqual(stats.totalScore, 3075)
+        XCTAssertEqual(stats.userRank, .master)
+        XCTAssertTrue(stats.achievements.first(where: { $0.id == "regio_commuter" })?.isUnlocked ?? false)
+        XCTAssertTrue(stats.achievements.first(where: { $0.id == "bingo_champ" })?.isUnlocked ?? false)
+        XCTAssertEqual(stats.unidentifiedSpottingCount, 0)
+
+        // Step 3: Export v2 backup including a custom cover & pending spotting and roundtrip cleanly
+        let ice = try XCTUnwrap(active.first { $0.catalogID == "ice_3neo" })
+        let coverSpot = try XCTUnwrap(ice.spottings.first)
+        try SpottingService.setCustomCover(coverSpot, for: ice, context: ctx)
+        let pending = try SpottingService.saveUnidentifiedSpotting(stationOrLocationName: "Hamm", notes: "Offen", photoData: photoICE, context: ctx)
+
+        let v2Data = try BackupService.createBackupData(
+            spottings: try ctx.fetch(FetchDescriptor<SpottedTrain>()),
+            archivedBingos: bingos.filter(\.isArchived),
+            trains: trains
+        )
+        let rtContainer = try TestSupport.makeInMemoryContainer()
+        let rtCtx = rtContainer.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: rtCtx)
+        let summary = try BackupService.importBackup(from: v2Data, context: rtCtx)
+        XCTAssertEqual(summary.importedSpottings, 9)
+        XCTAssertEqual(summary.importedBingos, 2)
+        XCTAssertEqual(summary.restoredCustomCovers, 1)
+
+        let rtTrains = try rtCtx.fetch(FetchDescriptor<TrainModel>())
+        let rtSpots = try rtCtx.fetch(FetchDescriptor<SpottedTrain>())
+        XCTAssertEqual(rtTrains.first(where: { $0.catalogID == "ice_3neo" })?.customCoverSpotting?.id, coverSpot.id)
+        XCTAssertEqual(rtSpots.first(where: { $0.id == pending.id })?.isUnidentified, true)
+        XCTAssertEqual(rtSpots.first(where: { $0.id == pending.id })?.pointsEarned, 0)
+    }
 }
 
 private enum V20MigrationFixture {

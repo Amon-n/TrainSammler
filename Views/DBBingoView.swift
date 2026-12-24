@@ -274,9 +274,9 @@ public struct DBBingoView: View {
             if isBingo {
                 return "Bingo erreicht!"
             } else if remaining == 1 {
-                return "Nur noch 1 Treffer bis zum Bingo!"
+                return "Noch 1 Treffer!"
             } else {
-                return "Beste Reihe: \(bestLine)/\(size) · \(checkedCount)/\(totalCount) Treffer"
+                return "Reihe \(bestLine)/\(size) · \(checkedCount)/\(totalCount) Treffer"
             }
         }()
 

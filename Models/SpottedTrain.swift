@@ -17,8 +17,12 @@ public final class SpottedTrain: Identifiable {
     
     public var notes: String?
     
-    // Verknüpfung zum Zug-Modell (Katalog-Eintrag; nil = unbestimmte Sichtung)
+    // Verknüpfung zum Zug-Modell (Katalog-Eintrag; nil = unbestimmte Sichtung oder Altbestand-Waise aus v2.0)
     public var trainModel: TrainModel?
+    
+    /// true = in v2.1 bewusst als „Erst fotografieren, später bestimmen“ erfasst (0 XP bis zur Zuordnung).
+    /// false mit trainModel == nil = etwaige v2.0-Altbestand-Waise (behält ihre historischen 50 XP).
+    public var isPendingIdentification: Bool = false
     
     public init(
         id: UUID = UUID(),
@@ -29,7 +33,8 @@ public final class SpottedTrain: Identifiable {
         stationOrLocationName: String? = nil,
         photoData: Data? = nil,
         notes: String? = nil,
-        trainModel: TrainModel? = nil
+        trainModel: TrainModel? = nil,
+        isPendingIdentification: Bool = false
     ) {
         self.id = id
         self.spottedAt = spottedAt
@@ -40,10 +45,15 @@ public final class SpottedTrain: Identifiable {
         self.photoData = photoData
         self.notes = notes
         self.trainModel = trainModel
+        self.isPendingIdentification = trainModel == nil ? isPendingIdentification : false
     }
 
     public var isUnidentified: Bool {
-        trainModel == nil
+        trainModel == nil && isPendingIdentification
+    }
+
+    public var isLegacyUnlinked: Bool {
+        trainModel == nil && !isPendingIdentification
     }
 
     public var isLegacyAmbiguousSeries: Bool {
@@ -57,9 +67,11 @@ public final class SpottedTrain: Identifiable {
     }
     
     // Berechnete Punkte für diese Sichtung basierend auf der Seltenheit des Zuges.
-    // Unbestimmte Sichtungen geben bewusst 0 XP, bis sie einer Baureihe zugeordnet wurden.
+    // Neue unbestimmte Sichtungen geben 0 XP bis zur Zuordnung; v2.0-Altbestand-Waisen behalten ihre 50 XP.
     public var pointsEarned: Int {
-        guard let trainModel else { return 0 }
+        guard let trainModel else {
+            return isPendingIdentification ? 0 : 50
+        }
         let earlier = trainModel.spottings.filter {
             $0.spottedAt < spottedAt || ($0.spottedAt == spottedAt && $0.id.uuidString < id.uuidString)
         }

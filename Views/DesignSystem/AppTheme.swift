@@ -10,11 +10,11 @@ public enum AppTheme {
 
     // MARK: - Semantische Marken- & Statusfarben
 
-    /// Primäre Marken- und Aktionsfarbe (Signalrot #EC0016 via AccentColor).
-    public static let brand = Color.accentColor
-
-    /// Explizites Signalrot (#EC0016) für Renderings außerhalb des Asset-Kontexts (z. B. Share-Cards).
+    /// Explizites Signalrot (#EC0016) für Marken- und Aktionsflächen auf allen Plattformen.
     public static let signalRed = Color(red: 0xEC / 255.0, green: 0x00 / 255.0, blue: 0x16 / 255.0)
+
+    /// Primäre Marken- und Aktionsfarbe (Signalrot #EC0016, passend zu AccentColor).
+    public static let brand = signalRed
 
     /// Edler Markenbühnen-Verlauf für Hero-Header, App-Emblem und Share-Cards.
     public static let brandHeroGradient = LinearGradient(

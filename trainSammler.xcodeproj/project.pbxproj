@@ -46,6 +46,7 @@
 		D0924F72EF9A2AFC9CC65A9C /* SpottingServiceAndCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90EE85AC2E1F8D7E9D9BD4DF /* SpottingServiceAndCoverTests.swift */; };
 		C61BD4FC35CE8AE52A2E1AF0 /* StatsAndSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20C50178AA78FB7BC3DCCF0 /* StatsAndSearchTests.swift */; };
 		F19F639982431002A580067F /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26870B4E73F88E9215E2DBC8 /* TestSupport.swift */; };
+		A10E6259AC82E03B3A410785 /* VisualReviewExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60360BE2C16FEB05A9CE1446 /* VisualReviewExportTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +102,7 @@
 		90EE85AC2E1F8D7E9D9BD4DF /* SpottingServiceAndCoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/SpottingServiceAndCoverTests.swift"; sourceTree = "<group>"; };
 		E20C50178AA78FB7BC3DCCF0 /* StatsAndSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/StatsAndSearchTests.swift"; sourceTree = "<group>"; };
 		26870B4E73F88E9215E2DBC8 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/TestSupport.swift"; sourceTree = "<group>"; };
+		60360BE2C16FEB05A9CE1446 /* VisualReviewExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "trainSammlerTests/VisualReviewExportTests.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -172,6 +174,7 @@
 				90EE85AC2E1F8D7E9D9BD4DF /* SpottingServiceAndCoverTests.swift */,
 				E20C50178AA78FB7BC3DCCF0 /* StatsAndSearchTests.swift */,
 				26870B4E73F88E9215E2DBC8 /* TestSupport.swift */,
+				60360BE2C16FEB05A9CE1446 /* VisualReviewExportTests.swift */,
 			);
 			name = trainSammlerTests;
 			sourceTree = "<group>";
@@ -325,6 +328,7 @@
 				D0924F72EF9A2AFC9CC65A9C /* SpottingServiceAndCoverTests.swift in Sources */,
 				C61BD4FC35CE8AE52A2E1AF0 /* StatsAndSearchTests.swift in Sources */,
 				F19F639982431002A580067F /* TestSupport.swift in Sources */,
+				A10E6259AC82E03B3A410785 /* VisualReviewExportTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -673,7 +673,7 @@ public struct TrainDetailView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: AppTheme.Spacing.xs) {
                         ForEach(tzUnits, id: \.self) { tz in
-                            Label("Tz \(tz)", systemImage: "number")
+                            Label("Tz \(SpottedTrain.normalizedTz(tz) ?? tz)", systemImage: "number")
                                 .font(AppTheme.Typography.technicalCaption.weight(.semibold))
                                 .foregroundStyle(AppTheme.brand)
                                 .padding(.horizontal, 10)
@@ -745,7 +745,7 @@ public struct TrainDetailView: View {
                                         .lineLimit(1)
 
                                     HStack(spacing: 6) {
-                                        if let tz = spot.tzNumber, !tz.isEmpty {
+                                        if let tz = SpottedTrain.normalizedTz(spot.tzNumber) {
                                             Text("Tz \(tz)")
                                                 .font(AppTheme.Typography.technicalCaption)
                                                 .foregroundStyle(.secondary)

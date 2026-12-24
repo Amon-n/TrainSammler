@@ -31,7 +31,24 @@ public struct TrainCatalogView: View {
         }
     }
 
-    public init() {}
+    public init(initialCategoryForReview: TrainCategory? = nil) {
+        if let initialCategoryForReview {
+            _selectedCategory = State(initialValue: initialCategoryForReview)
+            return
+        }
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-demoCategory"), args.indices.contains(idx + 1) {
+            switch args[idx + 1].lowercased() {
+            case "sbahn": _selectedCategory = State(initialValue: .sBahn)
+            case "regio": _selectedCategory = State(initialValue: .regional)
+            case "highspeed": _selectedCategory = State(initialValue: .highSpeed)
+            case "special": _selectedCategory = State(initialValue: .special)
+            default: break
+            }
+        }
+        #endif
+    }
 
     private var activeTrains: [TrainModel] {
         SpottingService.activeCatalogTrains(from: allTrains)
@@ -144,6 +161,21 @@ public struct TrainCatalogView: View {
             .sheet(item: $inspectedTrain) { train in
                 TrainDetailView(train: train)
             }
+            #if DEBUG
+            .onAppear {
+                guard inspectedTrain == nil else { return }
+                let args = ProcessInfo.processInfo.arguments
+                guard let idx = args.firstIndex(of: "-demoSheet"), args.indices.contains(idx + 1) else { return }
+                switch args[idx + 1] {
+                case "detailSpotted":
+                    inspectedTrain = activeTrains.first(where: { $0.catalogID == "ice_3neo" }) ?? activeTrains.first(where: \.isSpotted)
+                case "detailUnspotted":
+                    inspectedTrain = activeTrains.first(where: { $0.catalogID == "mireo_plus_b" && !$0.isSpotted }) ?? activeTrains.first(where: { !$0.isSpotted })
+                default:
+                    break
+                }
+            }
+            #endif
         }
     }
 

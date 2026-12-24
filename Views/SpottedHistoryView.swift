@@ -335,12 +335,12 @@ public struct SpottedHistoryView: View {
         }
         .buttonStyle(ScalePressButtonStyle())
         .contextMenu {
-            if spot.isUnidentified || spot.isLegacyAmbiguousSeries {
+            if spot.isUnidentified || spot.isLegacyUnlinked || spot.isLegacyAmbiguousSeries {
                 Button {
                     identifyingSpot = spot
                 } label: {
                     Label(
-                        spot.isUnidentified ? "Baureihe bestimmen" : "Zu BR 423 oder 430 zuordnen",
+                        (spot.isUnidentified || spot.isLegacyUnlinked) ? "Baureihe bestimmen" : "Zu BR 423 oder 430 zuordnen",
                         systemImage: "sparkle.magnifyingglass"
                     )
                 }
@@ -587,6 +587,7 @@ public struct SpottingRow: View {
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.88)
 
                         Spacer()
 
@@ -609,7 +610,7 @@ public struct SpottingRow: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        if let tz = spot.tzNumber, !tz.isEmpty {
+                        if let tz = SpottedTrain.normalizedTz(spot.tzNumber) {
                             Text("· Tz \(tz)")
                                 .font(AppTheme.Typography.technicalCaption)
                                 .foregroundStyle(.secondary)
@@ -1077,7 +1078,7 @@ private struct MapSpotDetailSheet: View {
                         }
 
                         HStack(spacing: 8) {
-                            if let tz = spot.tzNumber, !tz.isEmpty {
+                            if let tz = SpottedTrain.normalizedTz(spot.tzNumber) {
                                 Text("Tz \(tz)")
                                     .font(AppTheme.Typography.technicalCaption)
                                     .foregroundStyle(AppTheme.brand)

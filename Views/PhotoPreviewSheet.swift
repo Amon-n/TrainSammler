@@ -29,7 +29,7 @@ public struct PhotoPreviewSheet: View {
     public init(spot: SpottedTrain) {
         self.photoData = spot.photoData
         self.title = spot.isUnidentified ? "Noch zu bestimmen" : (spot.trainModel?.commercialName ?? "Zugsichtung")
-        if let tz = spot.tzNumber, !tz.isEmpty {
+        if let tz = SpottedTrain.normalizedTz(spot.tzNumber) {
             self.subtitle = spot.trainModel != nil ? "\(spot.trainModel!.seriesCode) · Tz \(tz)" : "Tz \(tz)"
         } else {
             self.subtitle = spot.trainModel?.seriesCode

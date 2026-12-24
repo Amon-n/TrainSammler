@@ -104,7 +104,8 @@ public enum SpottingService {
             stationOrLocationName: normalizedOptional(stationOrLocationName),
             photoData: photoData,
             notes: normalizedOptional(notes),
-            trainModel: nil
+            trainModel: nil,
+            isPendingIdentification: true
         )
 
         context.insert(newSpot)
@@ -168,7 +169,7 @@ public enum SpottingService {
         stationOrLocationName: String? = nil,
         context: ModelContext
     ) throws -> IdentificationResult {
-        guard spot.isUnidentified || spot.isLegacyAmbiguousSeries else {
+        guard spot.isUnidentified || spot.isLegacyUnlinked || spot.isLegacyAmbiguousSeries else {
             throw SpottingError.alreadyIdentified
         }
         guard !targetTrain.isLegacyEntry else {
@@ -192,6 +193,7 @@ public enum SpottingService {
         spot.notes = effectiveNotes
         spot.stationOrLocationName = effectiveStation
         spot.trainModel = targetTrain
+        spot.isPendingIdentification = false
 
         // Leeren Altbestand-Eintrag entfernen, sobald dessen letzte Sichtung eindeutig geklärt wurde.
         if let previousTrain,
@@ -301,6 +303,9 @@ public enum SpottingService {
         }
 
         spot.trainModel = trainModel
+        if trainModel != nil {
+            spot.isPendingIdentification = false
+        }
         spot.stationOrLocationName = normalizedOptional(stationOrLocationName)
         spot.tzNumber = normalizedOptional(tzNumber)
         spot.notes = normalizedOptional(notes)

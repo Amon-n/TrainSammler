@@ -130,21 +130,21 @@ IMAGES = [
         "description": "Vierteiliger Stadler KISS der ODEG im charakteristischen grün-gelben Landesdesign.",
         "category": "Regionalverkehr",
     },
-    # 7. BR 654 Alstom Coradia iLint
+    # 7. BR 554 Alstom Coradia iLint
     {
         "asset": "coradia_ilint",
         "file": "File:LR25 RMV iLINT Frankfurt Hbf.jpg",
-        "train": "Alstom Coradia iLint (BR 654)",
+        "train": "Alstom Coradia iLint (BR 554)",
         "label": "Coradia iLint (Wasserstoffzug)",
-        "description": "Wasserstoff-Triebzug mit Brennstoffzellen-Antrieb (BR 654 / 554) im RMV-Einsatz in Frankfurt Hbf.",
+        "description": "Wasserstoff-Triebzug mit Brennstoffzellen-Antrieb (BR 554) im RMV-Einsatz in Frankfurt Hbf.",
         "category": "Regionalverkehr",
     },
     {
         "asset": "coradia_ilint_side",
         "file": "File:Coradia iLint Velim.jpg",
-        "train": "Alstom Coradia iLint (BR 654)",
+        "train": "Alstom Coradia iLint (BR 554)",
         "label": "Coradia iLint Seitenansicht",
-        "description": "Typische Wasserstofftanks und Brennstoffzellen-Aggregate auf dem Dach des BR 654.",
+        "description": "Typische Wasserstofftanks und Brennstoffzellen-Aggregate auf dem Dach des Coradia iLint (BR 554).",
         "category": "Regionalverkehr",
     },
     # 8. BR 563 Siemens Mireo Plus B

@@ -1026,12 +1026,12 @@ public enum TrainCatalogData {
         ),
         TrainCatalogEntry(
             id: "coradia_ilint",
-            seriesCode: "BR 654",
+            seriesCode: "BR 554",
             commercialName: "Alstom Coradia iLint",
             designation: "Wasserstoff-Brennstoffzellenzug",
             rarity: .rare,
             category: .regional,
-            overviewDescription: "Weltweit erster Serien-Wasserstoffzug von Alstom (im deutschen Regelbetrieb meist als BR 554 geführt). Er fährt lokal emissionsfrei mit Brennstoffzellen auf nicht elektrifizierten Strecken.",
+            overviewDescription: "Weltweit erster Serien-Wasserstoffzug von Alstom (offizielle deutsche Baureihe 554 gemäß DB-Systemverbund/TLS-554). Er fährt lokal emissionsfrei mit Brennstoffzellen auf nicht elektrifizierten Strecken.",
             assetName: "coradia_ilint",
             maxSpeedKmH: 140,
             propulsion: .hydrogen,
@@ -1040,7 +1040,7 @@ public enum TrainCatalogData {
             builtFromYear: 2018,
             regions: ["Niedersachsen (Elbe-Weser)", "Hessen (Taunus / RMV)"],
             operators: ["EVB", "Start Taunus (DB)"],
-            searchKeywords: ["iLint", "Coradia iLint", "654", "554", "BR 654", "BR 554", "Wasserstoff", "Hydrogen", "Brennstoffzelle", "Alstom"],
+            searchKeywords: ["iLint", "Coradia iLint", "554", "BR 554", "Wasserstoff", "Hydrogen", "Brennstoffzelle", "Alstom"],
             galleryAssetNames: ["coradia_ilint", "coradia_ilint_side"],
             spotterFeatures: [
                 SpotterFeature(icon: "drop.fill", title: "Wasserstoff-Dachaufbauten", description: "Auf dem Dach sitzen markante verkleidete Wasserstofftanks und Brennstoffzellen anstelle von Stromabnehmern."),
@@ -1768,10 +1768,10 @@ public enum TrainCatalogData {
         "coradia_continental": TrainPhotoDetail(
             assetName: "coradia_continental",
             label: "Coradia Continental (BR 1440)",
-            characteristicDescription: "Elektrischer Triebzug mit dem markanten, freundlichen Frontlächeln („Grinsekatze“).",
-            photographer: "Metrophil44",
+            characteristicDescription: "Elektrischer Triebzug 1440 020 mit dem markanten, freundlichen Frontlächeln („Grinsekatze“) und Dach-Antriebstechnik.",
+            photographer: "Alex Noble",
             license: "CC0 1.0",
-            commonsUrl: "https://commons.wikimedia.org/wiki/File:DB-Baureihe_1440-Alstom_Coradia_Continental_in_Hagen_Hbf.jpg"
+            commonsUrl: "https://commons.wikimedia.org/wiki/File:20230611_DB_Regio_1440020.jpg"
         ),
         "coradia_continental_front": TrainPhotoDetail(
             assetName: "coradia_continental_front",
@@ -2008,7 +2008,7 @@ public enum TrainCatalogData {
         "coradia_ilint": TrainPhotoDetail(
             assetName: "coradia_ilint",
             label: "Coradia iLint (Wasserstoffzug)",
-            characteristicDescription: "Wasserstoff-Triebzug mit Brennstoffzellen-Antrieb (BR 654 / 554) im RMV-Einsatz in Frankfurt Hbf.",
+            characteristicDescription: "Wasserstoff-Triebzug mit Brennstoffzellen-Antrieb (BR 554) im RMV-Einsatz in Frankfurt Hbf.",
             photographer: "E235JREMU",
             license: "CC BY-SA 4.0",
             commonsUrl: "https://commons.wikimedia.org/wiki/File:LR25_RMV_iLINT_Frankfurt_Hbf.jpg"
@@ -2016,7 +2016,7 @@ public enum TrainCatalogData {
         "coradia_ilint_side": TrainPhotoDetail(
             assetName: "coradia_ilint_side",
             label: "Coradia iLint Seitenansicht",
-            characteristicDescription: "Typische Wasserstofftanks und Brennstoffzellen-Aggregate auf dem Dach des BR 654.",
+            characteristicDescription: "Typische Wasserstofftanks und Brennstoffzellen-Aggregate auf dem Dach des Coradia iLint (BR 554).",
             photographer: "Plutowiki",
             license: "CC0 1.0",
             commonsUrl: "https://commons.wikimedia.org/wiki/File:Coradia_iLint_Velim.jpg"

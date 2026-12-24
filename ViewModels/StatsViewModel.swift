@@ -176,12 +176,13 @@ public final class StatsCalculator {
         allSpottings: [SpottedTrain],
         bingoGames: [BingoGame] = []
     ) -> TrainStats {
-        // Unbestimmte Sichtungen (ohne zugeordnete Baureihe) erzeugen bewusst keine XP und zählen nicht in Statistiken/Achievements.
-        let identifiedSpottings = allSpottings.filter { $0.trainModel != nil }
-        let unidentifiedSpottingCount = allSpottings.count - identifiedSpottings.count
+        // Neue unbestimmte Sichtungen (isPendingIdentification == true) erzeugen bewusst keine XP und zählen nicht in Statistiken/Achievements.
+        // Etwaige v2.0-Altbestand-Waisen (trainModel == nil && !isPendingIdentification) behalten ihre historischen 50 XP.
+        let countedSpottings = allSpottings.filter { !$0.isUnidentified }
+        let unidentifiedSpottingCount = allSpottings.count - countedSpottings.count
         let activeTrains = allTrains.filter { !$0.isLegacyEntry }
 
-        let totalSpottings = identifiedSpottings.count
+        let totalSpottings = countedSpottings.count
         let totalTrainsInCatalog = activeTrains.count
         let uniqueTrainsSpotted = activeTrains.filter { $0.isSpotted }.count
 
@@ -195,11 +196,15 @@ public final class StatsCalculator {
         var seenTzPerModel: [UUID: Set<String>] = [:]
         var uniqueTzCount = 0
 
-        let sortedSpottings = identifiedSpottings.sorted {
+        let sortedSpottings = countedSpottings.sorted {
             $0.spottedAt < $1.spottedAt || ($0.spottedAt == $1.spottedAt && $0.id.uuidString < $1.id.uuidString)
         }
         for spot in sortedSpottings {
-            guard let model = spot.trainModel else { continue }
+            guard let model = spot.trainModel else {
+                // v2.0-Altbestand-Waise: historische 50 XP erhalten
+                spottingScore += 50
+                continue
+            }
             let basePoints = model.rarity.points
             if !creditedModels.contains(model.id) {
                 spottingScore += basePoints * 2
@@ -232,14 +237,14 @@ public final class StatsCalculator {
             return CategoryProgress(category: category, spottedCount: spottedInCat, totalCount: trainsInCat.count)
         }
 
-        // 4. Rarity Verteilung der bestimmten Sichtungen
+        // 4. Rarity Verteilung der gezählten Sichtungen
         let rarityCounts: [RarityCount] = RarityTier.allCases.map { rarity in
-            let count = identifiedSpottings.filter { $0.trainModel?.rarity == rarity }.count
+            let count = countedSpottings.filter { $0.trainModel?.rarity == rarity }.count
             return RarityCount(rarity: rarity, count: count)
         }
 
         // 5. Seltenster Fund (bevorzugt seltener Zug -> eigenes Foto -> neuestes Datum)
-        let rarestSpot = identifiedSpottings.sorted { lhs, rhs in
+        let rarestSpot = countedSpottings.filter { $0.trainModel != nil }.sorted { lhs, rhs in
             let lhsRarity = lhs.trainModel?.rarity ?? .common
             let rhsRarity = rhs.trainModel?.rarity ?? .common
             if lhsRarity != rhsRarity {
@@ -263,11 +268,17 @@ public final class StatsCalculator {
         let spottedAlternativeClean = activeTrains.filter {
             ($0.propulsion?.isAlternativeCleanPropulsion == true) && $0.isSpotted
         }.count
-        let localTransitSpottingCount = identifiedSpottings.filter {
+        let localTransitSpottingCount = countedSpottings.filter {
             $0.trainModel?.category.isLocalTransit == true
         }.count
-        let photoSpotCount = identifiedSpottings.filter { $0.photoData != nil }.count
-        let uniqueStations = Set(identifiedSpottings.compactMap { spot -> String? in
+        // Abwärtskompatibilität für „Regio-Pendler“: In v2.0 lag BR 423 / 430 in .regional;
+        // damit bestehende Nutzer beim Upgrade keinen Fortschritt verlieren, zählt Nahverkehr (inkl. Altbestand ohne Doppelzählung).
+        let spottedLocalTransitActive = activeTrains.filter { $0.category.isLocalTransit && $0.isSpotted }.count
+        let hasSpottedLegacy423430 = allTrains.contains { $0.isLegacyEntry && $0.catalogID == TrainCatalogData.legacy423430CatalogID && $0.isSpotted }
+        let isBR423Or430Spotted = activeTrains.contains { ($0.catalogID == "s_bahn_br423" || $0.catalogID == "s_bahn_br430") && $0.isSpotted }
+        let regioCommuterProgress = spottedLocalTransitActive + ((hasSpottedLegacy423430 && !isBR423Or430Spotted) ? 1 : 0)
+        let photoSpotCount = countedSpottings.filter { $0.photoData != nil }.count
+        let uniqueStations = Set(countedSpottings.compactMap { spot -> String? in
             let s = spot.stationOrLocationName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return s.isEmpty ? nil : s.lowercased()
         }).count
@@ -304,10 +315,10 @@ public final class StatsCalculator {
             SpotterAchievement(
                 id: "regio_commuter",
                 title: "Regio-Pendler",
-                description: "5 Regional-Baureihen",
+                description: "5 Nahverkehrs-Baureihen",
                 icon: "map.fill",
                 color: .green,
-                currentValue: spottedRegional,
+                currentValue: regioCommuterProgress,
                 targetValue: 5
             ),
             SpotterAchievement(
