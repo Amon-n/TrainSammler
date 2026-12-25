@@ -12,7 +12,7 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 > **Plattformstatus:**
 > - **iOS (`ios/`):** Aktiv implementiert (**Version 2.1**, iOS 17+).
 > - **Gemeinsame Datenbasis (`shared/`):** **Phase B auf `main` gemerged (`b70f76a`)** (Single Source of Truth für Katalog, Fotos, DB-Bingo, Regeln, Design-Tokens, Schemas & Golden Fixtures).
-> - **Android (`android/`):** **WP4 Grundgerüst auf `feature/android-foundation` umgesetzt** (native App mit Kotlin, Jetpack Compose & Material 3, Version `2.1.0`; Room & Fachfunktionen ab WP5).
+> - **Android (`android/`):** **WP4 gemerged (`6aba376`); WP5 (Data & Domain Core) auf `feature/android-domain` umgesetzt** (native App mit Kotlin, Jetpack Compose, Material 3, Room `2.7.2`, DataStore `1.1.7`, `PhotoFileStore`, Domain-Logik, DB-Bingo-Engine & 98/98 Tests, Version `2.1.0`; Fach-UI folgt ab WP6).
 
 ---
 
@@ -53,7 +53,7 @@ trainsammler/
 │   ├── Gemfile              # Ruby/Bundler für iOS-Fastlane
 │   ├── Info.plist
 │   └── AGENTS.md
-├── android/                 # Native Android-App (WP4 Grundgerüst auf feature/android-foundation, inkl. Gradle Wrapper & AGENTS.md)
+├── android/                 # Native Android-App (WP4 gemerged, WP5 Data & Domain Core auf feature/android-domain)
 ├── shared/                  # Single Source of Truth (Phase B auf feature/shared-catalog)
 │   ├── catalog/             # trains.json (50 Züge + Legacy), photos.json (107 Fotos, 34 focalPoints)
 │   ├── assets/trains/       # 107 lizenzierte JPEG-Quelldateien
