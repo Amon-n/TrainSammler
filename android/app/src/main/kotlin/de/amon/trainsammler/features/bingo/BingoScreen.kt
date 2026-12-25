@@ -20,7 +20,7 @@ import de.amon.trainsammler.domain.model.SharedResourceSummary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BingoScreen(
-    summary: SharedResourceSummary,
+    summary: SharedResourceSummary?,
     modifier: Modifier = Modifier,
 ) {
     val colors = TrainSammlerTheme.colors
@@ -52,7 +52,7 @@ fun BingoScreen(
                     title = "DB-Bingo für ICE- & IC-Fahrten folgt in WP7",
                     description = "Die gemeinsamen Bingo-Ereignisse aus shared/bingo/incidents.json sind bereits gebündelt und validiert. Brettgenerator (3×3, 4×4, 5×5), Alltagsnah/Chaos-Mix, Feldtausch, Archiv und Share-Cards folgen in WP7.",
                     metrics = listOf(
-                        "Ereignisse geladen" to summary.bingoIncidentCount.toString(),
+                        "Ereignisse geladen" to (summary?.bingoIncidentCount?.toString() ?: "—"),
                         "Geltungsbereich" to "ICE / IC",
                     ),
                 )

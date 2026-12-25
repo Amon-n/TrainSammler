@@ -92,13 +92,14 @@ fun FoundationStatusCard(
                     metrics.forEach { (label, value) ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = value,

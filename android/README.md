@@ -100,6 +100,7 @@ cd android
 android/
 ├── AGENTS.md                 # Plattformspezifische Android-Regeln
 ├── README.md                 # Diese Anleitung
+├── version.properties        # Zentrale Versionsquelle (versionName, versionCode) für Gradle & CI
 ├── build.gradle.kts          # Root-Plugin-Deklarationen
 ├── settings.gradle.kts       # Repository- & Moduldefinition (:app)
 ├── gradle.properties         # Konservative 8-GB-RAM-Gradle-Einstellungen
@@ -141,6 +142,7 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 - **Technischer Nachweis in WP4:** Der Tab **Train-Dex** lädt zur Laufzeit alle 50 aktiven Baureihen inklusive echter Fotos und kuratierter `focalPoint`-Ausschnitte offline über Coil 3 (ohne Netzwerkmodul).
 - **Farbtokens:** 8-stellige Hex-Strings in `tokens.json` liegen als `#RRGGBBAA` vor; Android nutzt deshalb explizit das `rgba`-Float-Array (`ColorValueDto.toComposeColor()`).
+- **WP4-Review-Absicherung:** Versionsdaten (`android/version.properties`) und APK-Inhalt/SHA-256 werden dynamisch über `scripts/android/verify_apk.py` (inkl. Negativtests in `scripts/android/test_verify_apk.py`) geprüft — ohne fest einprogrammierte Bild-/Dateianzahlen.
 
 ---
 

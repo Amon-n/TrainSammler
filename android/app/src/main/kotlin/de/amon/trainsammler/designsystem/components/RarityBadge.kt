@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -24,23 +25,42 @@ import de.amon.trainsammler.domain.model.RarityTier
 fun RarityBadge(
     rarity: RarityTier,
     modifier: Modifier = Modifier,
+    onPhoto: Boolean = false,
 ) {
     val colors = TrainSammlerTheme.colors
-    val tint = when (rarity) {
-        RarityTier.COMMON -> MaterialTheme.colorScheme.onSurfaceVariant
-        RarityTier.UNCOMMON -> colors.uncommon
-        RarityTier.RARE -> colors.rare
-        RarityTier.LEGENDARY -> colors.gold
+    val tint = if (onPhoto) {
+        when (rarity) {
+            RarityTier.LEGENDARY -> Color(0xFFF5C442)
+            else -> Color.White
+        }
+    } else {
+        when (rarity) {
+            RarityTier.COMMON -> MaterialTheme.colorScheme.onSurfaceVariant
+            RarityTier.UNCOMMON -> colors.uncommon
+            RarityTier.RARE -> colors.rare
+            RarityTier.LEGENDARY -> colors.gold
+        }
     }
-    val background = when (rarity) {
-        RarityTier.COMMON -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-        RarityTier.UNCOMMON, RarityTier.RARE -> tint.copy(alpha = 0.14f)
-        RarityTier.LEGENDARY -> colors.gold.copy(alpha = 0.18f)
+    val background = if (onPhoto) {
+        Color.Black.copy(alpha = 0.72f)
+    } else {
+        when (rarity) {
+            RarityTier.COMMON -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+            RarityTier.UNCOMMON, RarityTier.RARE -> tint.copy(alpha = 0.14f)
+            RarityTier.LEGENDARY -> colors.gold.copy(alpha = 0.18f)
+        }
     }
-    val borderColor = when (rarity) {
-        RarityTier.COMMON -> colors.borderSubtle
-        RarityTier.UNCOMMON, RarityTier.RARE -> tint.copy(alpha = 0.32f)
-        RarityTier.LEGENDARY -> colors.gold.copy(alpha = 0.48f)
+    val borderColor = if (onPhoto) {
+        when (rarity) {
+            RarityTier.LEGENDARY -> Color(0xFFF5C442).copy(alpha = 0.70f)
+            else -> Color.White.copy(alpha = 0.36f)
+        }
+    } else {
+        when (rarity) {
+            RarityTier.COMMON -> colors.borderSubtle
+            RarityTier.UNCOMMON, RarityTier.RARE -> tint.copy(alpha = 0.32f)
+            RarityTier.LEGENDARY -> colors.gold.copy(alpha = 0.48f)
+        }
     }
     val icon = when (rarity) {
         RarityTier.COMMON -> TrainSammlerIcons.CircleDot

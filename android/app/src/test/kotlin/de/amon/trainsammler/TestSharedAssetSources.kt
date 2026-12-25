@@ -41,3 +41,12 @@ internal fun generatedSharedAssetsDir(): File {
         require(it.isDirectory) { "Generiertes Asset-Verzeichnis existiert nicht: ${it.absolutePath}" }
     }
 }
+
+internal fun sharedRepoDir(): File {
+    val path = requireNotNull(System.getProperty("trainsammler.sharedRepoDir")) {
+        "System-Property 'trainsammler.sharedRepoDir' fehlt."
+    }
+    return File(path).also {
+        require(it.isDirectory) { "Shared-Repository-Verzeichnis existiert nicht: ${it.absolutePath}" }
+    }
+}

@@ -126,6 +126,7 @@ class SharedResourceLoader(
         if (dto.photos.isEmpty()) {
             throw SharedResourceLoadException.InvalidCatalogData("PhotoCatalog ist leer.")
         }
+        validateFocalPoint(dto.defaultFocalPoint, "defaultFocalPoint")
         val seenAssets = HashSet<String>(dto.photos.size)
         for (photo in dto.photos) {
             if (!seenAssets.add(photo.assetName)) {
@@ -133,18 +134,22 @@ class SharedResourceLoader(
                     "Doppelter assetName '${photo.assetName}'.",
                 )
             }
-            if (!photo.focalPoint.x.isFinite() || photo.focalPoint.x !in 0.0..1.0 ||
-                !photo.focalPoint.y.isFinite() || photo.focalPoint.y !in 0.0..1.0
-            ) {
-                throw SharedResourceLoadException.InvalidCatalogData(
-                    "Ungültiger focalPoint für '${photo.assetName}'.",
-                )
-            }
+            validateFocalPoint(photo.focalPoint, photo.assetName)
             if (photo.license !in dto.allowedLicenses) {
                 throw SharedResourceLoadException.InvalidCatalogData(
                     "Nicht zugelassene Lizenz '${photo.license}' bei '${photo.assetName}'.",
                 )
             }
+        }
+    }
+
+    private fun validateFocalPoint(focalPoint: FocalPointDto, label: String) {
+        if (!focalPoint.x.isFinite() || focalPoint.x !in 0.0..1.0 ||
+            !focalPoint.y.isFinite() || focalPoint.y !in 0.0..1.0
+        ) {
+            throw SharedResourceLoadException.InvalidCatalogData(
+                "Ungültiger focalPoint für '$label'.",
+            )
         }
     }
 
@@ -168,6 +173,17 @@ class SharedResourceLoader(
         }
 
         val photosByName = photoCatalog?.photos?.associateBy { it.assetName }
+        if (photosByName != null) {
+            val legacyRefs = listOf(dto.legacyPlaceholder.assetName) + dto.legacyPlaceholder.galleryAssetNames
+            for (ref in legacyRefs) {
+                if (ref !in photosByName) {
+                    throw SharedResourceLoadException.InvalidCatalogData(
+                        "Fehlende Foto-Referenz '$ref' in legacyPlaceholder.",
+                    )
+                }
+            }
+        }
+
         val seenCatalogIds = HashSet<String>(dto.trains.size)
 
         for (train in dto.trains) {
@@ -179,6 +195,11 @@ class SharedResourceLoader(
             if (!seenCatalogIds.add(train.catalogId)) {
                 throw SharedResourceLoadException.InvalidCatalogData(
                     "Doppelte catalogID '${train.catalogId}'.",
+                )
+            }
+            if (train.assetName.isBlank()) {
+                throw SharedResourceLoadException.InvalidCatalogData(
+                    "Leerer assetName bei Zug '${train.catalogId}'.",
                 )
             }
             if (photosByName != null) {
@@ -198,6 +219,14 @@ class SharedResourceLoader(
                         throw SharedResourceLoadException.MissingAsset(imagePath)
                     }
                 }
+            }
+        }
+
+        for ((seriesCode, targetId) in dto.legacySeriesCodeToCatalogId) {
+            if (targetId !in seenCatalogIds) {
+                throw SharedResourceLoadException.InvalidCatalogData(
+                    "legacySeriesCodeToCatalogID['$seriesCode'] verweist auf unbekannte catalogID '$targetId'.",
+                )
             }
         }
     }
@@ -256,6 +285,27 @@ class SharedResourceLoader(
                 "uniqueTzBonusPoints muss 25 sein (gefunden: ${dto.spotting.uniqueTzBonusPoints}).",
             )
         }
+        if (dto.progression.levelStepXP < 1 || dto.progression.minLevel < 1) {
+            throw SharedResourceLoadException.InvalidRuleData(
+                "levelStepXP und minLevel müssen >= 1 sein.",
+            )
+        }
+        val requiredRanks = setOf("beginner", "scout", "enthusiast", "master", "legend")
+        val rankIds = dto.progression.ranks.map { it.id }.toSet()
+        if (!rankIds.containsAll(requiredRanks)) {
+            throw SharedResourceLoadException.InvalidRuleData(
+                "Pflicht-Ränge fehlen in progression.ranks.",
+            )
+        }
+        var prevScore = -1
+        for (rank in dto.progression.ranks) {
+            if (rank.minScore < prevScore) {
+                throw SharedResourceLoadException.InvalidRuleData(
+                    "progression.ranks ist nicht aufsteigend nach minScore sortiert.",
+                )
+            }
+            prevScore = rank.minScore
+        }
         if (dto.bingo.eligibleTrainScope != EXPECTED_BINGO_SCOPE) {
             throw SharedResourceLoadException.InvalidRuleData(
                 "bingo.eligibleTrainScope muss '$EXPECTED_BINGO_SCOPE' sein.",
@@ -266,9 +316,45 @@ class SharedResourceLoader(
                 "bingo.bingoBonusXP muss 150 sein (gefunden: ${dto.bingo.bingoBonusXP}).",
             )
         }
-        if (dto.progression.ranks.isEmpty() || dto.achievements.isEmpty()) {
+        for (size in listOf(3, 4, 5)) {
+            val key = size.toString()
+            val pair = dto.bingo.quotas[key]
+                ?: throw SharedResourceLoadException.InvalidRuleData(
+                    "bingo.quotas['$key'] fehlt.",
+                )
+            val expectedCells = size * size - (if (dto.bingo.jokerPositionByGridSize[key] != null) 1 else 0)
+            for ((modeName, values) in listOf("realistic" to pair.realistic, "chaos" to pair.chaos)) {
+                if (values.size != 4 || values.any { it < 0 } || values.sum() != expectedCells) {
+                    throw SharedResourceLoadException.InvalidRuleData(
+                        "bingo.quotas['$key'].$modeName muss 4 nicht-negative Werte mit Summe $expectedCells enthalten.",
+                    )
+                }
+            }
+        }
+        if (dto.achievements.isEmpty()) {
             throw SharedResourceLoadException.InvalidRuleData(
-                "Ränge oder Achievements dürfen nicht leer sein.",
+                "Achievements dürfen nicht leer sein.",
+            )
+        }
+        val seenAchievementIds = HashSet<String>(dto.achievements.size)
+        for (ach in dto.achievements) {
+            if (ach.id.isBlank() || !seenAchievementIds.add(ach.id)) {
+                throw SharedResourceLoadException.InvalidRuleData(
+                    "Leere oder doppelte Achievement-ID '${ach.id}'.",
+                )
+            }
+            if (ach.metric.isBlank()) {
+                throw SharedResourceLoadException.InvalidRuleData(
+                    "Leere metric bei Achievement '${ach.id}'.",
+                )
+            }
+        }
+    }
+
+    private fun validateRgba(rgba: List<Double>, token: String) {
+        if (rgba.size != 4 || rgba.any { !it.isFinite() || it !in 0.0..1.0 }) {
+            throw SharedResourceLoadException.InvalidDesignTokenData(
+                "Token '$token' benötigt genau 4 finite RGBA-Komponenten in [0.0, 1.0].",
             )
         }
     }
@@ -281,24 +367,46 @@ class SharedResourceLoader(
                 EXPECTED_SCHEMA_VERSION,
             )
         }
+        if (dto.colors.bingoRarity.isEmpty() ||
+            dto.spacing.isEmpty() ||
+            dto.radius.isEmpty() ||
+            dto.shadow.isEmpty() ||
+            dto.motion.isEmpty()
+        ) {
+            throw SharedResourceLoadException.InvalidDesignTokenData(
+                "Mindestens eine Pflicht-Token-Gruppe ist leer.",
+            )
+        }
         val requiredAdaptive = listOf(
             "brandFill", "brandText", "success", "gold", "legendaryGlow",
             "uncommon", "rare", "warning", "canvas", "surface", "surfaceElevated",
             "tileBackground", "chipBackground", "progressTrack", "borderSubtle", "borderStrong",
         )
         for (key in requiredAdaptive) {
-            val token = dto.colors.adaptive[key]
-                ?: throw SharedResourceLoadException.InvalidDesignTokenData(
-                    "Adaptiver Farb-Token '$key' fehlt.",
-                )
-            if (token.light.rgba.size != 4 || token.dark.rgba.size != 4) {
+            if (key !in dto.colors.adaptive) {
                 throw SharedResourceLoadException.InvalidDesignTokenData(
-                    "Adaptiver Farb-Token '$key' benötigt genau 4 RGBA-Komponenten.",
+                    "Adaptiver Farb-Token '$key' fehlt.",
                 )
             }
         }
-        if (dto.colors.solid["signalRed"]?.rgba?.size != 4) {
-            throw SharedResourceLoadException.InvalidDesignTokenData("Solid-Token 'signalRed' fehlt.")
+        for ((key, token) in dto.colors.adaptive) {
+            validateRgba(token.light.rgba, "colors.adaptive.$key.light")
+            validateRgba(token.dark.rgba, "colors.adaptive.$key.dark")
+        }
+        val requiredSolid = listOf("signalRed", "successFill", "goldFill", "warningFill")
+        for (key in requiredSolid) {
+            if (key !in dto.colors.solid) {
+                throw SharedResourceLoadException.InvalidDesignTokenData(
+                    "Solid-Token '$key' fehlt.",
+                )
+            }
+        }
+        for ((key, token) in dto.colors.solid) {
+            validateRgba(token.rgba, "colors.solid.$key")
+        }
+        for ((key, token) in dto.colors.bingoRarity) {
+            validateRgba(token.light.rgba, "colors.bingoRarity.$key.light")
+            validateRgba(token.dark.rgba, "colors.bingoRarity.$key.dark")
         }
         val requiredGradients = listOf("brandHeroGradient", "legendaryBorderGradient", "cardPhotoScrim")
         for (key in requiredGradients) {
@@ -309,6 +417,20 @@ class SharedResourceLoader(
                     "Gradient '$key' benötigt mindestens 2 Stops.",
                 )
             }
+        }
+        for ((key, grad) in dto.colors.gradients) {
+            if (grad.stops.isEmpty()) {
+                throw SharedResourceLoadException.InvalidDesignTokenData(
+                    "Leere Stops bei Gradient '$key'.",
+                )
+            }
+            grad.stops.forEachIndexed { idx, stop ->
+                validateRgba(stop.rgba, "colors.gradients.$key.stops[$idx]")
+            }
+        }
+        for ((key, shadow) in dto.shadow) {
+            validateRgba(shadow.light.rgba, "shadow.$key.light")
+            validateRgba(shadow.dark.rgba, "shadow.$key.dark")
         }
     }
 

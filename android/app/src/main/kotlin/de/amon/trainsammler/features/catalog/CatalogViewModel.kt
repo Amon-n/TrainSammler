@@ -1,8 +1,11 @@
 package de.amon.trainsammler.features.catalog
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
 import de.amon.trainsammler.data.repository.SharedCatalogRepository
 import de.amon.trainsammler.domain.model.CatalogTrain
 import de.amon.trainsammler.domain.model.SharedResourceSummary
@@ -34,7 +37,12 @@ sealed interface CatalogUiState {
 
 class CatalogViewModel(
     private val repository: SharedCatalogRepository,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
+    private val initialCategory: TrainCategory? = savedStateHandle
+        .get<String>(KEY_SELECTED_CATEGORY)
+        ?.let { stored -> TrainCategory.entries.firstOrNull { it.jsonValue == stored } }
+
     private val _uiState = MutableStateFlow<CatalogUiState>(CatalogUiState.Loading)
     val uiState: StateFlow<CatalogUiState> = _uiState.asStateFlow()
 
@@ -43,6 +51,7 @@ class CatalogViewModel(
     }
 
     fun selectCategory(category: TrainCategory?) {
+        savedStateHandle[KEY_SELECTED_CATEGORY] = category?.jsonValue
         _uiState.update { current ->
             if (current is CatalogUiState.Ready) {
                 current.copy(selectedCategory = category)
@@ -56,9 +65,14 @@ class CatalogViewModel(
         viewModelScope.launch {
             runCatching { repository.loadCatalogSnapshot() }
                 .onSuccess { snapshot ->
+                    val restoredCategory = savedStateHandle
+                        .get<String>(KEY_SELECTED_CATEGORY)
+                        ?.let { stored -> TrainCategory.entries.firstOrNull { it.jsonValue == stored } }
+                        ?: initialCategory
                     _uiState.value = CatalogUiState.Ready(
                         allTrains = snapshot.trains,
                         summary = snapshot.summary,
+                        selectedCategory = restoredCategory,
                     )
                 }
                 .onFailure { error ->
@@ -70,14 +84,22 @@ class CatalogViewModel(
     }
 
     companion object {
+        const val KEY_SELECTED_CATEGORY = "selected_category"
+
         fun factory(repository: SharedCatalogRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                override fun <T : ViewModel> create(
+                    modelClass: Class<T>,
+                    extras: CreationExtras,
+                ): T {
                     require(modelClass.isAssignableFrom(CatalogViewModel::class.java)) {
                         "Unbekannte ViewModel-Klasse: ${modelClass.name}"
                     }
-                    return CatalogViewModel(repository) as T
+                    return CatalogViewModel(
+                        repository = repository,
+                        savedStateHandle = extras.createSavedStateHandle(),
+                    ) as T
                 }
             }
     }

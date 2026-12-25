@@ -1,7 +1,11 @@
+import java.io.StringReader
+import java.util.Properties
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
+import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
@@ -10,6 +14,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.testing.Test
+import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -82,7 +87,7 @@ abstract class SyncSharedAssetsTask : DefaultTask() {
             throw GradleException("Bildverzeichnis fehlt unter shared/: ${imagesSource.absolutePath}")
         }
         val jpgFiles = imagesSource.listFiles { file ->
-            file.isFile && file.extension.equals("jpg", ignoreCase = true)
+            file.isFile && file.name.endsWith(".jpg")
         }?.sortedBy { it.name }.orEmpty()
 
         if (jpgFiles.isEmpty()) {
@@ -97,6 +102,37 @@ abstract class SyncSharedAssetsTask : DefaultTask() {
     }
 }
 
+class SharedAssetsTestArgsProvider(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val generatedAssetsDir: Provider<Directory>,
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val sharedRepoDir: Provider<Directory>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> = listOf(
+        "-Dtrainsammler.generatedSharedAssetsDir=${generatedAssetsDir.get().asFile.resolve("shared").absolutePath}",
+        "-Dtrainsammler.sharedRepoDir=${sharedRepoDir.get().asFile.absolutePath}",
+    )
+}
+
+val versionPropertiesFile = rootProject.layout.projectDirectory.file("version.properties")
+val versionPropsText = providers.fileContents(versionPropertiesFile).asText
+val versionProps = Properties().apply {
+    val raw = versionPropsText.orNull
+        ?: throw GradleException("Versionsdatei fehlt: ${versionPropertiesFile.asFile.absolutePath}")
+    load(StringReader(raw))
+}
+val appVersionName = versionProps.getProperty("versionName")?.trim().orEmpty()
+val appVersionCodeRaw = versionProps.getProperty("versionCode")?.trim().orEmpty()
+val appVersionCode = appVersionCodeRaw.toIntOrNull()
+if (appVersionName.isBlank()) {
+    throw GradleException("Ungültiges oder fehlendes 'versionName' in android/version.properties.")
+}
+if (appVersionCode == null || appVersionCode <= 0) {
+    throw GradleException("Ungültiges oder fehlendes 'versionCode' (> 0 erwartet) in android/version.properties: '$appVersionCodeRaw'.")
+}
+
 val sharedRootDir = rootProject.layout.projectDirectory.dir("../shared")
 
 android {
@@ -107,8 +143,8 @@ android {
         applicationId = "de.amon.trainsammler"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "2.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -182,15 +218,18 @@ androidComponents {
 }
 
 tasks.withType<Test>().configureEach {
-    dependsOn("syncSharedAssetsDebug")
-    val generatedDebugAssets = layout.buildDirectory.dir("generated/assets/syncSharedAssetsDebug/shared")
-    systemProperty(
-        "trainsammler.generatedSharedAssetsDir",
-        generatedDebugAssets.get().asFile.absolutePath,
-    )
-    systemProperty(
-        "trainsammler.sharedRepoDir",
-        sharedRootDir.asFile.absolutePath,
+    val syncTaskName = if (name.contains("Release", ignoreCase = true)) {
+        "syncSharedAssetsRelease"
+    } else {
+        "syncSharedAssetsDebug"
+    }
+    val syncTask = tasks.named<SyncSharedAssetsTask>(syncTaskName)
+    dependsOn(syncTask)
+    jvmArgumentProviders.add(
+        SharedAssetsTestArgsProvider(
+            generatedAssetsDir = syncTask.flatMap { it.outputDir },
+            sharedRepoDir = providers.provider { sharedRootDir },
+        ),
     )
 }
 

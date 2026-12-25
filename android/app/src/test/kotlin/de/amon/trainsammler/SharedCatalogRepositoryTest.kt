@@ -10,17 +10,25 @@ import org.junit.Test
 
 class SharedCatalogRepositoryTest {
     @Test
-    fun loadsAllTrainsWithCuratedFocalPointsAndAssetUris() = runTest {
+    fun loadsAllTrainsWithNaturalSortingCuratedFocalPointsAndAssetUris() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val loader = SharedResourceLoader(FileSystemSharedAssetSource(generatedSharedAssetsDir()))
+        val expectedBundle = loader.validateAllResources()
         val repository = SharedCatalogRepository(loader = loader, ioDispatcher = dispatcher)
 
         val snapshot = repository.loadCatalogSnapshot()
 
-        assertEquals(50, snapshot.trains.size)
-        assertEquals("2.1", snapshot.summary.catalogVersion)
-        assertEquals(107, snapshot.summary.photoCount)
-        assertEquals(240, snapshot.summary.bingoIncidentCount)
+        assertEquals(expectedBundle.trainCatalog.trains.size, snapshot.trains.size)
+        assertEquals(expectedBundle.trainCatalog.catalogVersion, snapshot.summary.catalogVersion)
+        assertEquals(expectedBundle.photoCatalog.photos.size, snapshot.summary.photoCount)
+        assertEquals(expectedBundle.bingoCatalog.incidents.size, snapshot.summary.bingoIncidentCount)
+
+        // Natürliche Sortierung (wie iOS localizedStandardCompare): BR 146 vor BR 1428
+        val idx146 = snapshot.trains.indexOfFirst { it.seriesCode == "BR 146 + Dosto" }
+        val idx1428 = snapshot.trains.indexOfFirst { it.seriesCode == "BR 1428 / 1429" }
+        assertTrue("BR 146 + Dosto erwartet", idx146 >= 0)
+        assertTrue("BR 1428 / 1429 erwartet", idx1428 >= 0)
+        assertTrue("Natürliche Sortierung verletzt: BR 146 ($idx146) muss vor BR 1428 ($idx1428) liegen", idx146 < idx1428)
 
         val regenbogen = snapshot.trains.single { it.catalogId == "ice_regenbogen" }
         assertEquals(0.15f, regenbogen.primaryPhoto.focalPoint.x, 0.001f)

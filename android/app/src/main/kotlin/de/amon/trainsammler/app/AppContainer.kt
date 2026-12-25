@@ -2,11 +2,17 @@ package de.amon.trainsammler.app
 
 import android.content.Context
 import de.amon.trainsammler.data.repository.SharedCatalogRepository
+import de.amon.trainsammler.data.repository.toSummary
 import de.amon.trainsammler.data.shared.AndroidAssetSource
 import de.amon.trainsammler.data.shared.DesignTokensDto
 import de.amon.trainsammler.data.shared.SharedAssetSource
 import de.amon.trainsammler.data.shared.SharedResourceLoader
+import de.amon.trainsammler.data.shared.ValidatedSharedBundle
 import de.amon.trainsammler.domain.model.SharedResourceSummary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Einfache manuelle Dependency Injection ohne Hilt/Dagger.
@@ -18,23 +24,24 @@ class AppContainer(context: Context) {
     val assetSource: SharedAssetSource = AndroidAssetSource(appContext.assets)
     val resourceLoader: SharedResourceLoader = SharedResourceLoader(assetSource)
 
-    // Synchron beim App-Start validiert und gecacht (nur ~60 KB JSON-Dateien).
-    private val validatedBundle by lazy { resourceLoader.validateAllResources() }
+    // Nur das kleine `tokens.json` (~11 KB) wird synchron für das initiale Theme benötigt.
+    val designTokens: DesignTokensDto by lazy { resourceLoader.loadDesignTokens() }
 
-    val designTokens: DesignTokensDto
-        get() = validatedBundle.designTokens
+    private val bundleMutex = Mutex()
+    private var cachedBundle: ValidatedSharedBundle? = null
 
-    val summary: SharedResourceSummary
-        get() = SharedResourceSummary(
-            catalogVersion = validatedBundle.trainCatalog.catalogVersion,
-            activeTrainCount = validatedBundle.trainCatalog.trains.size,
-            photoCount = validatedBundle.photoCatalog.photos.size,
-            bingoIncidentCount = validatedBundle.bingoCatalog.incidents.size,
-            rankCount = validatedBundle.gamificationRules.progression.ranks.size,
-            achievementCount = validatedBundle.gamificationRules.achievements.size,
-        )
+    suspend fun getValidatedBundle(): ValidatedSharedBundle = withContext(Dispatchers.IO) {
+        bundleMutex.withLock {
+            cachedBundle ?: resourceLoader.validateAllResources().also { cachedBundle = it }
+        }
+    }
+
+    suspend fun loadSummary(): SharedResourceSummary = getValidatedBundle().toSummary()
 
     val catalogRepository: SharedCatalogRepository by lazy {
-        SharedCatalogRepository(loader = resourceLoader)
+        SharedCatalogRepository(
+            loader = resourceLoader,
+            bundleProvider = ::getValidatedBundle,
+        )
     }
 }

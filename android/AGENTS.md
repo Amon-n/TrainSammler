@@ -6,7 +6,7 @@ Ergänzt die zentralen Regeln in [../AGENTS.md](../AGENTS.md) für alle Arbeiten
 
 - **Ziel:** Natives Android-Einzelmodulprojekt (`:app`), Kotlin `2.2.21`, Jetpack Compose, Material 3, Coroutines/Flow, Navigation Compose (Type-safe Routes), manuelle DI via `AppContainer`.
 - **Unveränderbare Kennungen:** Application-ID `de.amon.trainsammler` (Debug: `de.amon.trainsammler.debug`). Nach dem ersten Google-Play-Upload dauerhaft unveränderbar.
-- **Versionierung:** Gemeinsame fachliche Produktversion (`versionName = "2.1.0"`), unabhängiger technischer `versionCode` (aktuell `1`).
+- **Versionierung:** Gemeinsame fachliche Produktversion (`versionName`) und unabhängiger technischer `versionCode` werden zentral in `android/version.properties` gepflegt (Single Source of Truth für Gradle und `scripts/android/verify_apk.py`).
 - **SDK-Konfiguration:** `minSdk = 26`, `targetSdk = 36`, `compileSdk = 36`.
 - **Shared-Ressourcen (SSOT):** Produktdaten unter `shared/` dürfen niemals manuell nach `android/` kopiert werden. Die Gradle-Task `SyncSharedAssetsTask` (`android/app/build.gradle.kts`) bindet per Allowlist ausschließlich die 5 Produkt-JSONs (`trains.json`, `photos.json`, `incidents.json`, `gamification.json`, `tokens.json`) sowie `*.jpg` aus `shared/assets/trains/` in `assets/shared/` ein. Fixtures, Schemas, Dokumentation, Skripte und Secrets dürfen niemals im APK landen.
 - **Design-Tokens & Farben:** 8-stellige Hex-Werte in `shared/design/tokens.json` liegen im Format `#RRGGBBAA` (nicht Android `#AARRGGBB`). Compose-Farben müssen immer über das `rgba`-Float-Array (`ColorValueDto.toComposeColor()`) erzeugt werden. Dynamic Color bleibt standardmäßig deaktiviert (`false`).
@@ -29,10 +29,12 @@ cd android
 ./gradlew --stop
 ```
 
-## Shared-Checks (vor Änderungen an Katalog-/Datenverträgen)
+## Shared- & APK-Checks (vor Änderungen an Katalog-/Datenverträgen bzw. Builds)
 
 ```bash
 python3 scripts/shared/validate_shared.py
 python3 scripts/shared/sync_assets.py --check
 python3 scripts/shared/test_shared_tooling.py --require-shared
+python3 scripts/android/test_verify_apk.py
+python3 scripts/android/verify_apk.py
 ```

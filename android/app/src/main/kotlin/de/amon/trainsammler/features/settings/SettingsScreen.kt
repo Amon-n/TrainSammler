@@ -35,7 +35,7 @@ import de.amon.trainsammler.domain.model.SharedResourceSummary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    summary: SharedResourceSummary,
+    summary: SharedResourceSummary?,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -79,7 +79,7 @@ fun SettingsScreen(
                         "Produktversion" to BuildConfig.VERSION_NAME,
                         "Buildnummer (versionCode)" to BuildConfig.VERSION_CODE.toString(),
                         "Application-ID" to BuildConfig.APPLICATION_ID,
-                        "Katalogversion" to summary.catalogVersion,
+                        "Katalogversion" to (summary?.catalogVersion ?: "—"),
                     ),
                 )
             }
@@ -126,10 +126,10 @@ fun SettingsScreen(
                     title = "Backup v2 Export/Import folgt in WP7",
                     description = "Manuelle lokale Sicherungen im plattformübergreifenden Format v2 (inkl. v1-Import) werden über das Storage Access Framework in WP7 umgesetzt.",
                     metrics = listOf(
-                        "Baureihen (shared/)" to summary.activeTrainCount.toString(),
-                        "Fotos (shared/)" to summary.photoCount.toString(),
-                        "Bingo-Ereignisse" to summary.bingoIncidentCount.toString(),
-                        "Achievements" to summary.achievementCount.toString(),
+                        "Baureihen (shared/)" to (summary?.activeTrainCount?.toString() ?: "—"),
+                        "Fotos (shared/)" to (summary?.photoCount?.toString() ?: "—"),
+                        "Bingo-Ereignisse" to (summary?.bingoIncidentCount?.toString() ?: "—"),
+                        "Achievements" to (summary?.achievementCount?.toString() ?: "—"),
                     ),
                 )
             }
@@ -164,13 +164,14 @@ private fun SettingsInfoCard(
             rows.forEach { (label, value) ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = value,

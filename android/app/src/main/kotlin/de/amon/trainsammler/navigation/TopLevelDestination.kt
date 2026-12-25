@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import de.amon.trainsammler.R
 import de.amon.trainsammler.designsystem.icons.TrainSammlerIcons
+import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -26,37 +27,37 @@ data object SettingsRoute
 
 enum class TopLevelDestination(
     val route: Any,
-    val qualifiedRouteName: String,
+    val routeClass: KClass<*>,
     @param:StringRes val labelRes: Int,
     val icon: ImageVector,
 ) {
     SPOTTING(
         route = SpottingRoute,
-        qualifiedRouteName = SpottingRoute::class.qualifiedName!!,
+        routeClass = SpottingRoute::class,
         labelRes = R.string.nav_spotting,
         icon = TrainSammlerIcons.Spotting,
     ),
     CATALOG(
         route = CatalogRoute,
-        qualifiedRouteName = CatalogRoute::class.qualifiedName!!,
+        routeClass = CatalogRoute::class,
         labelRes = R.string.nav_catalog,
         icon = TrainSammlerIcons.TrainDex,
     ),
     BINGO(
         route = BingoRoute,
-        qualifiedRouteName = BingoRoute::class.qualifiedName!!,
+        routeClass = BingoRoute::class,
         labelRes = R.string.nav_bingo,
         icon = TrainSammlerIcons.Bingo,
     ),
     LOGBOOK(
         route = LogbookRoute,
-        qualifiedRouteName = LogbookRoute::class.qualifiedName!!,
+        routeClass = LogbookRoute::class,
         labelRes = R.string.nav_logbook,
         icon = TrainSammlerIcons.Logbook,
     ),
     STATISTICS(
         route = StatisticsRoute,
-        qualifiedRouteName = StatisticsRoute::class.qualifiedName!!,
+        routeClass = StatisticsRoute::class,
         labelRes = R.string.nav_statistics,
         icon = TrainSammlerIcons.Statistics,
     ),

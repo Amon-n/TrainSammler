@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import de.amon.trainsammler.app.AppContainer
+import de.amon.trainsammler.domain.model.SharedResourceSummary
 import de.amon.trainsammler.features.bingo.BingoScreen
 import de.amon.trainsammler.features.catalog.CatalogScreen
 import de.amon.trainsammler.features.catalog.CatalogViewModel
@@ -19,6 +20,7 @@ import de.amon.trainsammler.features.statistics.StatisticsScreen
 fun TrainSammlerNavHost(
     navController: NavHostController,
     appContainer: AppContainer,
+    summary: SharedResourceSummary?,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -27,7 +29,7 @@ fun TrainSammlerNavHost(
         modifier = modifier,
     ) {
         composable<SpottingRoute> {
-            SpottingScreen(summary = appContainer.summary)
+            SpottingScreen(summary = summary)
         }
         composable<CatalogRoute> {
             val viewModel: CatalogViewModel = viewModel(
@@ -36,20 +38,20 @@ fun TrainSammlerNavHost(
             CatalogScreen(viewModel = viewModel)
         }
         composable<BingoRoute> {
-            BingoScreen(summary = appContainer.summary)
+            BingoScreen(summary = summary)
         }
         composable<LogbookRoute> {
             LogbookScreen()
         }
         composable<StatisticsRoute> {
             StatisticsScreen(
-                summary = appContainer.summary,
+                summary = summary,
                 onOpenSettings = { navController.navigate(SettingsRoute) },
             )
         }
         composable<SettingsRoute> {
             SettingsScreen(
-                summary = appContainer.summary,
+                summary = summary,
                 onNavigateBack = { navController.popBackStack() },
             )
         }

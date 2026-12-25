@@ -73,6 +73,7 @@ fun TrainCatalogCard(
         if (isLegendary) {
             RarityBadge(
                 rarity = train.rarity,
+                onPhoto = true,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp),

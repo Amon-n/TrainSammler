@@ -60,7 +60,7 @@ jobs:
           echo "Geänderte Dateien:"
           echo "$CHANGED_FILES"
 
-          if grep -qE '^(android/|shared/|scripts/shared/|scripts/android/|\.github/workflows/ci-android\.yml$|\.github/workflows/ci-shared\.yml$|\.github/workflows/release-android\.yml$)' <<< "$CHANGED_FILES"; then
+          if grep -E '^(android/|shared/|scripts/shared/|scripts/android/|\.github/workflows/ci-android\.yml$|\.github/workflows/ci-shared\.yml$|\.github/workflows/release-android\.yml$)' <<< "$CHANGED_FILES" >/dev/null; then
             echo "run_android=true" >> "$GITHUB_OUTPUT"
             echo "Relevante Android-/Shared-/Workflow-Änderung erkannt."
           else
@@ -99,8 +99,25 @@ jobs:
 
       - name: Gradle-Caching einrichten
         uses: gradle/actions/setup-gradle@v4
-        with:
-          build-root-directory: android
+
+      - name: Android SDK & Build-Tools prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          if [ ! -d "${SDK_ROOT}/platforms/android-36" ] || [ ! -d "${SDK_ROOT}/build-tools/36.0.0" ]; then
+            SDKMANAGER=$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -z "$SDKMANAGER" ]; then
+              echo "FEHLER: sdkmanager nicht gefunden unter ${SDK_ROOT}/cmdline-tools."
+              exit 1
+            fi
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
+          fi
+          test -d "${SDK_ROOT}/platforms/android-36"
+          test -x "${SDK_ROOT}/build-tools/36.0.0/aapt2"
+          echo "Android SDK bereit unter ${SDK_ROOT} (android-36, build-tools 36.0.0)."
 
       - name: JVM-Unit-Tests ausführen
         working-directory: android
@@ -114,80 +131,12 @@ jobs:
         working-directory: android
         run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
 
-      - name: APK-Inhalt, Versionen & Berechtigungen prüfen
+      - name: APK-Audit-Skript testen & Debug-/Release-APKs prüfen
         shell: bash
         run: |
           set -euo pipefail
-          AAPT2=$(find "${ANDROID_HOME}/build-tools" -name aapt2 | sort -V | tail -n 1)
-          test -n "$AAPT2"
-          echo "Verwende aapt2: $AAPT2"
-
-          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          RELEASE_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$DEBUG_APK"
-          test -f "$RELEASE_APK"
-
-          DEBUG_BADGING=$("$AAPT2" dump badging "$DEBUG_APK")
-          RELEASE_BADGING=$("$AAPT2" dump badging "$RELEASE_APK")
-          echo "$DEBUG_BADGING" | head -n 5
-          echo "$RELEASE_BADGING" | head -n 5
-
-          grep -q "name='de.amon.trainsammler.debug' versionCode='1' versionName='2.1.0'" <<< "$DEBUG_BADGING"
-          grep -q "name='de.amon.trainsammler' versionCode='1' versionName='2.1.0'" <<< "$RELEASE_BADGING"
-
-          check_permissions() {
-            local apk="$1"
-            local expected_pkg="$2"
-            local allowed="${expected_pkg}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-            local perms
-            perms=$("$AAPT2" dump permissions "$apk")
-            echo "Berechtigungen in $apk:"
-            echo "$perms"
-            while IFS= read -r line; do
-              if [[ "$line" == uses-permission:* ]]; then
-                if [[ "$line" != *"name='${allowed}'"* ]]; then
-                  echo "FEHLER: Unerwartete Berechtigung in $apk: $line"
-                  exit 1
-                fi
-              fi
-            done <<< "$perms"
-          }
-
-          check_permissions "$DEBUG_APK" "de.amon.trainsammler.debug"
-          check_permissions "$RELEASE_APK" "de.amon.trainsammler"
-
-          python3 - <<'PYEOF'
-          import zipfile, sys
-
-          expected_jsons = {
-              "assets/shared/catalog/trains.json",
-              "assets/shared/catalog/photos.json",
-              "assets/shared/bingo/incidents.json",
-              "assets/shared/rules/gamification.json",
-              "assets/shared/design/tokens.json",
-          }
-          forbidden_markers = ("fixtures/", "schemas/", ".schema.json", ".md", "scripts/", "generated_images/", ".jks", ".keystore", ".p12", ".p8")
-
-          for apk_path in (
-              "android/app/build/outputs/apk/debug/app-debug.apk",
-              "android/app/build/outputs/apk/release/app-release-unsigned.apk",
-          ):
-              with zipfile.ZipFile(apk_path, "r") as zf:
-                  names = zf.namelist()
-              shared_assets = [n for n in names if n.startswith("assets/shared/")]
-              missing_jsons = expected_jsons - set(shared_assets)
-              if missing_jsons:
-                  sys.exit(f"FEHLER: Fehlende JSONs in {apk_path}: {sorted(missing_jsons)}")
-              jpgs = [n for n in shared_assets if n.startswith("assets/shared/assets/trains/") and n.endswith(".jpg")]
-              if len(jpgs) != 107:
-                  sys.exit(f"FEHLER: Erwartet 107 JPEGs in {apk_path}, gefunden: {len(jpgs)}")
-              if len(shared_assets) != 112:
-                  sys.exit(f"FEHLER: Erwartet exakt 112 Dateien unter assets/shared/ in {apk_path}, gefunden: {len(shared_assets)}")
-              for n in names:
-                  if n.startswith("assets/") and any(m in n.lower() for m in forbidden_markers):
-                      sys.exit(f"FEHLER: Verbotenes Asset in {apk_path}: {n}")
-              print(f"OK: {apk_path} enthält exakt 5 JSONs + 107 JPEGs und keine verbotenen Assets.")
-          PYEOF
+          python3 scripts/android/test_verify_apk.py
+          python3 scripts/android/verify_apk.py
 
   android-ci-gate:
     name: Android CI Gate
@@ -198,11 +147,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Gesamtergebnis bewerten
+        shell: bash
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           RUN_ANDROID: ${{ needs.changes.outputs.run_android }}
           ANDROID_RESULT: ${{ needs.android-build-and-test.result }}
         run: |
+          set -euo pipefail
           echo "changes=${CHANGES_RESULT}, run_android=${RUN_ANDROID}, android-build-and-test=${ANDROID_RESULT}"
           if [ "$CHANGES_RESULT" != "success" ]; then
             echo "FEHLER: Pfadprüfung fehlgeschlagen (${CHANGES_RESULT})."

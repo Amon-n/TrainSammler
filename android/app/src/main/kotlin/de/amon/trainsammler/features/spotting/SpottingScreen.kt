@@ -33,7 +33,7 @@ import de.amon.trainsammler.domain.model.SharedResourceSummary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpottingScreen(
-    summary: SharedResourceSummary,
+    summary: SharedResourceSummary?,
     modifier: Modifier = Modifier,
 ) {
     val colors = TrainSammlerTheme.colors
@@ -96,7 +96,7 @@ fun SpottingScreen(
                             color = Color.White,
                         )
                         Text(
-                            text = "Offline-fähiges Android-Grundgerüst auf Basis von shared/ v${summary.catalogVersion}.",
+                            text = "Offline-fähiges Android-Grundgerüst auf Basis von shared/ v${summary?.catalogVersion ?: "—"}.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.90f),
                         )
@@ -110,10 +110,10 @@ fun SpottingScreen(
                     title = "Schnell-Sichtung folgt in WP5/WP6",
                     description = "Kamera, Mediathek (Photo Picker), optionaler Standortstempel, manuelle Bahnhofsangabe sowie unbestimmte Sichtungen (0 XP) werden nach der Room-Datenbank (WP5) in WP6 umgesetzt.",
                     metrics = listOf(
-                        "Aktive Baureihen (shared/)" to summary.activeTrainCount.toString(),
-                        "Katalogfotos (offline)" to summary.photoCount.toString(),
-                        "DB-Bingo-Ereignisse" to summary.bingoIncidentCount.toString(),
-                        "Achievements" to summary.achievementCount.toString(),
+                        "Aktive Baureihen (shared/)" to (summary?.activeTrainCount?.toString() ?: "—"),
+                        "Katalogfotos (offline)" to (summary?.photoCount?.toString() ?: "—"),
+                        "DB-Bingo-Ereignisse" to (summary?.bingoIncidentCount?.toString() ?: "—"),
+                        "Achievements" to (summary?.achievementCount?.toString() ?: "—"),
                     ),
                 )
             }

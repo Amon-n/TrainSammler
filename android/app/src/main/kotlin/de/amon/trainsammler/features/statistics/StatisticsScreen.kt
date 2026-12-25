@@ -25,7 +25,7 @@ import de.amon.trainsammler.domain.model.SharedResourceSummary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatisticsScreen(
-    summary: SharedResourceSummary,
+    summary: SharedResourceSummary?,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,8 +67,8 @@ fun StatisticsScreen(
                     title = "XP, Ränge & Achievements folgen in WP5/WP6",
                     description = "Die gemeinsamen Gamification-Regeln aus shared/rules/gamification.json sind bereits eingebunden und validiert. Berechnung, Kategorie-Fortschritt und Achievements folgen in WP5/WP6.",
                     metrics = listOf(
-                        "Ränge (shared/)" to summary.rankCount.toString(),
-                        "Achievements (shared/)" to summary.achievementCount.toString(),
+                        "Ränge (shared/)" to (summary?.rankCount?.toString() ?: "—"),
+                        "Achievements (shared/)" to (summary?.achievementCount?.toString() ?: "—"),
                     ),
                 )
             }
