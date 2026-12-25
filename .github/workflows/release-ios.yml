@@ -10,42 +10,68 @@ on:
         description: "Zur ausdrücklichen Bestätigung RELEASE eingeben"
         required: true
         type: string
+      allow_rerelease:
+        description: "Nur aktivieren, um denselben Commit bewusst erneut für TestFlight zu bauen"
+        required: false
+        type: boolean
+        default: false
+      allow_older_main_commit:
+        description: "Nur aktivieren, um bewusst einen älteren Commit aus main erneut zu bauen"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-ios
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build & Upload iOS to TestFlight
-    runs-on: macos-26
-    timeout-minutes: 40
-
+  preflight:
+    name: Validate release preconditions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Release-Freigabe & Branch-Zugehörigkeit prüfen
+      - name: Release-Freigabe, Branch-Stand, CI-Status & Duplikatschutz prüfen
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           CONFIRM_RELEASE: ${{ inputs.confirm_release }}
+          ALLOW_RERELEASE: ${{ inputs.allow_rerelease }}
+          ALLOW_OLDER_MAIN: ${{ inputs.allow_older_main_commit }}
           REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
+          set -euo pipefail
+
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$CONFIRM_RELEASE" != "RELEASE" ]; then
             echo "FEHLER: Manuelle Auslösung abgebrochen — confirm_release muss exakt 'RELEASE' lauten."
             exit 1
           fi
 
           git fetch origin main
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "FEHLER: Release ist nur für Commits zulässig, die bereits in origin/main enthalten sind."
-            exit 1
+          HEAD_SHA=$(git rev-parse HEAD)
+          MAIN_SHA=$(git rev-parse origin/main)
+          echo "HEAD_SHA=${HEAD_SHA} | MAIN_SHA=${MAIN_SHA}"
+
+          if [ "$HEAD_SHA" != "$MAIN_SHA" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$ALLOW_OLDER_MAIN" = "true" ] && git merge-base --is-ancestor HEAD origin/main; then
+              echo "WARNUNG: Bewusstes Release eines älteren Commits aus origin/main wurde freigegeben."
+            else
+              echo "FEHLER: Release ist standardmäßig nur für den aktuellen Stand von origin/main (${MAIN_SHA}) zulässig."
+              echo "Für bewusste erneute Builds älterer main-Commits workflow_dispatch mit allow_older_main_commit=true verwenden."
+              exit 1
+            fi
           fi
 
           MARKETING_VERSION=$(python3 -c '
@@ -67,6 +93,53 @@ jobs:
               exit 1
             fi
           fi
+
+          echo "Prüfe abgeschlossenen erfolgreichen ci-ios.yml-Lauf für ${HEAD_SHA}..."
+          CI_RUNS_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci-ios.yml/runs?head_sha=${HEAD_SHA}&status=completed&per_page=100")
+          CI_RUNS_JSON="$CI_RUNS_JSON" python3 -c '
+          import json, os, sys
+          data = json.loads(os.environ["CI_RUNS_JSON"])
+          success_runs = [r for r in data.get("workflow_runs", []) if r.get("conclusion") == "success"]
+          if not success_runs:
+              sys.exit("FEHLER: Kein erfolgreich abgeschlossener ci-ios.yml-Lauf für diesen Commit gefunden.")
+          latest = success_runs[0]
+          print(f"OK: Verifizierter iOS-CI-Lauf #{latest.get(\"run_number\")} ({latest.get(\"html_url\")})")
+          '
+
+          echo "Prüfe auf frühere erfolgreiche TestFlight-Releases für ${HEAD_SHA}..."
+          RELEASE_RUNS_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/release-ios.yml/runs?head_sha=${HEAD_SHA}&status=completed&per_page=100")
+          PRIOR_SUCCESS=$(RELEASE_RUNS_JSON="$RELEASE_RUNS_JSON" CURRENT_RUN_ID="$GITHUB_RUN_ID" python3 -c '
+          import json, os
+          data = json.loads(os.environ["RELEASE_RUNS_JSON"])
+          current_id = int(os.environ["CURRENT_RUN_ID"])
+          prior = [
+              r for r in data.get("workflow_runs", [])
+              if int(r.get("id", 0)) != current_id and r.get("conclusion") == "success"
+          ]
+          if prior:
+              print(prior[0].get("html_url", "unbekannt"))
+          ')
+          if [ -n "$PRIOR_SUCCESS" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$ALLOW_RERELEASE" = "true" ]; then
+              echo "WARNUNG: Dieser Commit wurde bereits erfolgreich veröffentlicht (${PRIOR_SUCCESS}), aber allow_rerelease=true wurde gesetzt."
+            else
+              echo "FEHLER: Dieser Commit wurde bereits erfolgreich über release-ios.yml veröffentlicht: ${PRIOR_SUCCESS}"
+              echo "Für einen bewussten erneuten Build workflow_dispatch mit allow_rerelease=true verwenden."
+              exit 1
+            fi
+          else
+            echo "OK: Kein früheres erfolgreiches Release für ${HEAD_SHA} gefunden."
+          fi
+
+  deploy:
+    name: Build & Upload iOS to TestFlight
+    needs: preflight
+    runs-on: macos-26
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
       - name: Neuestes Xcode (26+) auswählen
         uses: maxim-lobanov/setup-xcode@v1
@@ -101,3 +174,4 @@ jobs:
         working-directory: ios
         run: |
           rm -f certificate.p12 fastlane/*.mobileprovision trainSammler.ipa trainSammler.app.dSYM.zip
+          security delete-keychain ci_keychain 2>/dev/null || true

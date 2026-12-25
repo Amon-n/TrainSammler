@@ -22,7 +22,7 @@ Dokumentiert die sichere Überführung der bestehenden iOS-App in ein Monorepo (
 4. **Skript-Pfadauflösung & `ios/AGENTS.md`:** Arbeitsverzeichnisunabhängige Pfade in `scripts/ios/*`, `scripts/archive/README.md`, `ios/AGENTS.md`.
 5. **CI/CD-Migration:** `.github/workflows/testflight.yml` ersetzen durch:
    - `.github/workflows/ci-ios.yml` (pfadgefilterte Build-/Test-Prüfung + stabiler Gate-Job `iOS CI Gate`)
-   - `.github/workflows/release-ios.yml` (ausschließlich Tags `ios-v*` oder `workflow_dispatch`, mit Main-Ancestor-Check und Concurrency-Schutz).
+   - `.github/workflows/release-ios.yml` (ausschließlich Tags `ios-v*` oder `workflow_dispatch`, mit Ubuntu-Preflight-Job für `HEAD == origin/main`-Prüfung, Verifikation eines grünen `ci-ios.yml`-Laufs, Duplikatschutz desselben Commits mit expliziten Opt-ins `allow_rerelease`/`allow_older_main_commit`, `concurrency`-Schutz und Keychain-Cleanup).
 
 ### Erforderliche GitHub-Einstellungen nach Merge von Phase A
 - **Branch Protection für `main`:**

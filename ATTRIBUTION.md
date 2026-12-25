@@ -2,7 +2,7 @@
 
 Alle in **TrainSammler** (Stand Version 2.1) verwendeten Zug- und Galeriebilder stammen aus [Wikimedia Commons](https://commons.wikimedia.org) und unterliegen freien Creative-Commons-Lizenzen (**CC BY**, **CC BY-SA**, **CC0 1.0**) oder sind gemeinfrei (**Public Domain**). Es werden keine NC-/ND-Lizenzen und keine KI-generierten Zugfotos verwendet.
 
-Die nachfolgende Liste ist vollständig und konsistent zu `TrainCatalogData.photoCatalog` in [`Models/TrainCatalogMetadata.swift`](Models/TrainCatalogMetadata.swift).
+Die nachfolgende Liste ist vollständig und konsistent zu `TrainCatalogData.photoCatalog` in [`ios/Models/TrainCatalogMetadata.swift`](ios/Models/TrainCatalogMetadata.swift).
 
 ---
 

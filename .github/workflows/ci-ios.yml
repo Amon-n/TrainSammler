@@ -55,7 +55,7 @@ jobs:
             exit 0
           fi
 
-          CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          CHANGED_FILES=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")
           echo "Geänderte Dateien:"
           echo "$CHANGED_FILES"
 
@@ -135,8 +135,11 @@ jobs:
           SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "${APP_PATH}/Info.plist")
           echo "Bundle-ID: $BUNDLE_ID | Short Version: $SHORT_VER"
           test "$BUNDLE_ID" = "de.amon.trainSammler"
-          if strings "${APP_PATH}/trainSammler" | grep -qE "DemoLaunchHarness|-demoState|-verifyUpgradeReport|-demoTab|-demoCategory|-demoSheet"; then
-            echo "FEHLER: DEBUG-Harness-Symbole im Release-Binary gefunden!"
+          test -n "$SHORT_VER"
+          FOUND_DEBUG=$(strings "${APP_PATH}/trainSammler" | grep -E "DemoLaunchHarness|-demoState|-verifyUpgradeReport|-demoTab|-demoCategory|-demoSheet" || true)
+          if [ -n "$FOUND_DEBUG" ]; then
+            echo "FEHLER: DEBUG-Harness-Symbole im Release-Binary gefunden:"
+            echo "$FOUND_DEBUG"
             exit 1
           fi
           echo "Release-Binary ist frei von DEBUG-Harness-Symbolen."
@@ -152,16 +155,29 @@ jobs:
       - name: Gesamtergebnis bewerten
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
+          RUN_IOS: ${{ needs.changes.outputs.run_ios }}
           IOS_RESULT: ${{ needs.ios-build-and-test.result }}
         run: |
-          echo "changes=${CHANGES_RESULT}, ios-build-and-test=${IOS_RESULT}"
+          echo "changes=${CHANGES_RESULT}, run_ios=${RUN_IOS}, ios-build-and-test=${IOS_RESULT}"
           if [ "$CHANGES_RESULT" != "success" ]; then
-            echo "Pfadprüfung fehlgeschlagen."
+            echo "FEHLER: Pfadprüfung fehlgeschlagen (${CHANGES_RESULT})."
             exit 1
           fi
-          if [ "$IOS_RESULT" = "success" ] || [ "$IOS_RESULT" = "skipped" ]; then
-            echo "iOS CI Gate bestanden."
-            exit 0
+          if [ "$RUN_IOS" = "true" ]; then
+            if [ "$IOS_RESULT" = "success" ]; then
+              echo "iOS CI Gate bestanden (iOS-Build & Tests erfolgreich)."
+              exit 0
+            fi
+            echo "FEHLER: iOS-Build war erforderlich (run_ios=true), aber Ergebnis ist '${IOS_RESULT}'."
+            exit 1
+          elif [ "$RUN_IOS" = "false" ]; then
+            if [ "$IOS_RESULT" = "skipped" ] || [ "$IOS_RESULT" = "success" ]; then
+              echo "iOS CI Gate bestanden (keine iOS-relevanten Änderungen; macOS-Build übersprungen)."
+              exit 0
+            fi
+            echo "FEHLER: Unerwartetes Ergebnis für ios-build-and-test bei run_ios=false: '${IOS_RESULT}'."
+            exit 1
+          else
+            echo "FEHLER: Ungültiger run_ios-Output '${RUN_IOS}'."
+            exit 1
           fi
-          echo "iOS Build/Test fehlgeschlagen (${IOS_RESULT})."
-          exit 1
