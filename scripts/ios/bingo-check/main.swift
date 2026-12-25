@@ -4,21 +4,26 @@
 import Foundation
 
 let fm = FileManager.default
-let scriptRepoRoot = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent() // bingo-check
-    .deletingLastPathComponent() // ios
-    .deletingLastPathComponent() // scripts
-    .deletingLastPathComponent() // repo root
-let candidates: [String] = {
-    if let explicit = CommandLine.arguments.dropFirst().first, !explicit.isEmpty {
-        return [explicit]
-    }
-    return [
-        scriptRepoRoot.appendingPathComponent("ios/Assets.xcassets/BingoCatalog.dataset/incidents.json").path,
-        "ios/Assets.xcassets/BingoCatalog.dataset/incidents.json",
-        "Assets.xcassets/BingoCatalog.dataset/incidents.json"
-    ]
-}()
+let relativeTarget = "ios/Assets.xcassets/BingoCatalog.dataset/incidents.json"
+var candidates: [String] = []
+if let explicit = CommandLine.arguments.dropFirst().first, !explicit.isEmpty {
+    candidates.append(explicit)
+}
+if #filePath.hasPrefix("/") {
+    let scriptRepoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent() // bingo-check
+        .deletingLastPathComponent() // ios
+        .deletingLastPathComponent() // scripts
+        .deletingLastPathComponent() // repo root
+    candidates.append(scriptRepoRoot.appendingPathComponent(relativeTarget).path)
+}
+candidates.append(contentsOf: [
+    relativeTarget,
+    "../\(relativeTarget)",
+    "../../\(relativeTarget)",
+    "../../../\(relativeTarget)",
+    "Assets.xcassets/BingoCatalog.dataset/incidents.json"
+])
 guard let path = candidates.first(where: { fm.fileExists(atPath: $0) }) else {
     fputs("Fehler: incidents.json nicht gefunden. Geprüfte Pfade: \(candidates.joined(separator: ", "))\n", stderr)
     exit(1)
