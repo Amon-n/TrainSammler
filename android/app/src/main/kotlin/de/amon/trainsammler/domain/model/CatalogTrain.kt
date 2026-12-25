@@ -24,6 +24,27 @@ data class TrainPhoto(
     val license: String,
 )
 
+data class SpotterFeature(
+    val iconKey: String,
+    val title: String,
+    val description: String,
+)
+
+data class LegacyTrainPlaceholder(
+    val catalogId: String,
+    val seriesCode: String,
+    val commercialName: String,
+    val displayTitle: String,
+    val designation: String?,
+    val rarity: RarityTier,
+    val category: TrainCategory,
+    val overviewDescription: String,
+    val assetName: String,
+    val maxSpeedKmH: Int?,
+    val galleryAssetNames: List<String> = emptyList(),
+    val spotterFeatures: List<SpotterFeature> = emptyList(),
+)
+
 data class CatalogTrain(
     val catalogId: String,
     val seriesCode: String,
@@ -39,6 +60,11 @@ data class CatalogTrain(
     val builtFromYear: Int?,
     val overviewDescription: String,
     val primaryPhoto: TrainPhoto,
+    val regions: List<String> = emptyList(),
+    val operators: List<String> = emptyList(),
+    val searchKeywords: List<String> = emptyList(),
+    val galleryAssetNames: List<String> = emptyList(),
+    val spotterFeatures: List<SpotterFeature> = emptyList(),
 )
 
 data class SharedResourceSummary(

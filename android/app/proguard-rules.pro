@@ -1,6 +1,6 @@
 # TrainSammler Android ProGuard / R8 Rules
-# kotlinx.serialization bringt eigene Consumer-ProGuard-Regeln mit.
-# Explizite Keep-Regeln fuer zukuenftige Room-/Backup-DTOs folgen ab WP5/WP7.
+# kotlinx.serialization und Room bringen eigene Consumer-ProGuard-Regeln mit.
+# Explizite Keep-Regeln fuer Backup-DTOs folgen in WP7.
 
 -keepattributes *Annotation*,InnerClasses,Signature
 
@@ -9,3 +9,9 @@
     public static *** INSTANCE;
     public *** serializer();
 }
+
+# Room Database Konstruktoren und Entitaeten
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep class de.amon.trainsammler.data.local.entity.** { *; }
