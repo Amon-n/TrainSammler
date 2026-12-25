@@ -866,7 +866,11 @@ public struct TrainDetailView: View {
                     HStack {
                         Image(systemName: "location.fill")
                             .foregroundStyle(AppTheme.brandText)
-                        Text(locationManager.currentPlaceName.isEmpty ? "Standort wird ermittelt..." : locationManager.currentPlaceName)
+                        Text(
+                            locationManager.isLocationStale
+                                ? "Standort veraltet"
+                                : (locationManager.currentPlaceName.isEmpty ? "Standort wird ermittelt..." : locationManager.currentPlaceName)
+                        )
                             .font(.subheadline)
                     }
 
@@ -987,7 +991,7 @@ public struct TrainDetailView: View {
     }
 
     private func saveDirectSpot() {
-        let coord = locationManager.lastLocation?.coordinate
+        let coord = locationManager.freshLocation?.coordinate
         do {
             let (_, reward) = try SpottingService.saveSpotting(
                 for: train,
@@ -995,7 +999,7 @@ public struct TrainDetailView: View {
                 tzNumber: tzInput,
                 latitude: coord?.latitude,
                 longitude: coord?.longitude,
-                stationOrLocationName: QuickSpotViewModel.sanitizeStationName(locationManager.currentPlaceName),
+                stationOrLocationName: locationManager.freshPlaceName,
                 notes: notesInput,
                 photoData: capturedPhotoData,
                 context: modelContext

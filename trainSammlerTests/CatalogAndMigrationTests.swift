@@ -273,6 +273,9 @@ final class CatalogAndMigrationTests: XCTestCase {
         let photoSBahn = TestSupport.makeTestPhotoData(color: .systemGreen)
 
         // Step 1: Populate a representative persistent v2.0 SQLite store
+        let expectedTrainIDs: [String: UUID]
+        let preservedSpotIDs: Set<UUID>
+        let expectedBingoIDs: Set<UUID>
         do {
             let v20Schema = Schema([
                 V20MigrationFixture.TrainModel.self,
@@ -297,8 +300,18 @@ final class CatalogAndMigrationTests: XCTestCase {
             let br425 = makeTrain("BR 425", "ET 425", .common, .regional, "et_425", 160)
             let br423430 = makeTrain("BR 423 / 430", "S-Bahn Triebzug", .common, .regional, "et_423", 140)
 
+            expectedTrainIDs = [
+                "BR 408": br408.id,
+                "BR 412": br412.id,
+                "BR 462": br462.id
+            ]
+            let s408 = V20MigrationFixture.SpottedTrain(spottedAt: baseDate.addingTimeInterval(3600), tzNumber: "Tz 8012", latitude: 50.9429, longitude: 6.9589, stationOrLocationName: "Köln Hbf", photoData: photoICE, notes: "ICE 3neo", trainModel: br408)
+            let sSBahn1 = V20MigrationFixture.SpottedTrain(spottedAt: baseDate.addingTimeInterval(28800), tzNumber: "423/430 Test", latitude: 50.1071, longitude: 8.6638, stationOrLocationName: "Frankfurt Hbf", photoData: photoSBahn, notes: "v2.0 S-Bahn Foto", trainModel: br423430)
+            let sSBahn2 = V20MigrationFixture.SpottedTrain(spottedAt: baseDate.addingTimeInterval(32400), tzNumber: "423/430 Zwei", latitude: 48.1402, longitude: 11.5599, stationOrLocationName: "München Hbf", notes: "v2.0 S-Bahn Zweite", trainModel: br423430)
+            let sOrphan = V20MigrationFixture.SpottedTrain(spottedAt: baseDate.addingTimeInterval(36000), tzNumber: nil, latitude: 53.5527, longitude: 10.0067, stationOrLocationName: "Hamburg Hbf", notes: "v2.0 ohne Zuordnung", trainModel: nil)
+
             let spots: [V20MigrationFixture.SpottedTrain] = [
-                .init(spottedAt: baseDate.addingTimeInterval(3600), tzNumber: "Tz 8012", latitude: 50.9429, longitude: 6.9589, stationOrLocationName: "Köln Hbf", photoData: photoICE, notes: "ICE 3neo", trainModel: br408),
+                s408,
                 .init(spottedAt: baseDate.addingTimeInterval(7200), tzNumber: "462 083", latitude: 51.2199, longitude: 6.7943, stationOrLocationName: "Düsseldorf Hbf", notes: "RRX", trainModel: br462),
                 .init(spottedAt: baseDate.addingTimeInterval(10800), tzNumber: "442 101", latitude: 51.3455, longitude: 12.3822, stationOrLocationName: "Leipzig Hbf", notes: "Talent 2", trainModel: br442),
                 .init(spottedAt: baseDate.addingTimeInterval(14400), tzNumber: "1428 005", latitude: 49.4793, longitude: 8.4696, stationOrLocationName: "Mannheim Hbf", notes: "FLIRT 3", trainModel: br1428),
@@ -306,36 +319,46 @@ final class CatalogAndMigrationTests: XCTestCase {
                 // Mehrfachsichtungen
                 .init(spottedAt: baseDate.addingTimeInterval(21600), tzNumber: "Tz 9001", latitude: 52.5251, longitude: 13.3694, stationOrLocationName: "Berlin Hbf", notes: "Erste ICE 4", trainModel: br412),
                 .init(spottedAt: baseDate.addingTimeInterval(25200), tzNumber: "Tz 9002", latitude: 52.5251, longitude: 13.3694, stationOrLocationName: "Berlin Hbf", notes: "Zweite ICE 4", trainModel: br412),
-                // BR 423 / 430 mit Foto, Notiz, Tz, Standort & GPS
-                .init(spottedAt: baseDate.addingTimeInterval(28800), tzNumber: "423/430 Test", latitude: 50.1071, longitude: 8.6638, stationOrLocationName: "Frankfurt Hbf", photoData: photoSBahn, notes: "v2.0 S-Bahn Foto", trainModel: br423430),
+                // Zwei BR 423 / 430 Sichtungen (eine mit Foto) & eine verwaiste v2.0-Sichtung
+                sSBahn1,
+                sSBahn2,
+                sOrphan
             ]
             for s in spots { ctx.insert(s) }
+            preservedSpotIDs = Set(spots.map(\.id))
 
+            var collectedBingoIDs = Set<UUID>()
             func insertGame(title: String, archived: Bool, bingoWon: Bool, checkedCount: Int) {
                 let g = V20MigrationFixture.BingoGame(startedAt: baseDate, gridSize: 3)
                 g.travelTitle = title
                 g.isArchived = archived
                 g.isBingoAchieved = bingoWon
                 g.completedAt = archived ? baseDate.addingTimeInterval(3600) : nil
+                var cells: [V20MigrationFixture.BingoCell] = []
                 for i in 0..<9 {
                     let c = V20MigrationFixture.BingoCell(text: "Ereignis \(i + 1)", positionIndex: i)
                     c.rarityRaw = i < 3 ? BingoRarity.common.rawValue : BingoRarity.everyday.rawValue
                     c.isChecked = i < checkedCount
-                    c.game = g
+                    c.didCelebrateRare = (i == 0 && checkedCount > 0)
                     ctx.insert(c)
+                    cells.append(c)
                 }
+                g.cells = cells
                 ctx.insert(g)
+                collectedBingoIDs.insert(g.id)
             }
             insertGame(title: "v2.0 Sieg", archived: true, bingoWon: true, checkedCount: 3)
             insertGame(title: "v2.0 Fahrt", archived: true, bingoWon: false, checkedCount: 2)
             insertGame(title: "v2.0 Aktiv", archived: false, bingoWon: false, checkedCount: 3)
             try ctx.save()
+            expectedBingoIDs = collectedBingoIDs
         }
 
-        // Step 2: Reopen persistent store with live v2.1 schema & seed
+        // Step 2: Reopen persistent store with live v2.1 schema & seed twice (idempotency check)
         let v21Schema = Schema([TrainModel.self, SpottedTrain.self, BingoGame.self, BingoCell.self])
         let v21Container = try ModelContainer(for: v21Schema, configurations: [ModelConfiguration(schema: v21Schema, url: storeURL)])
         let ctx = v21Container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: ctx)
         try DataSeeder.seedCatalogIfNeeded(context: ctx)
 
         let trains = try ctx.fetch(FetchDescriptor<TrainModel>())
@@ -345,36 +368,60 @@ final class CatalogAndMigrationTests: XCTestCase {
 
         XCTAssertEqual(active.count, 50)
         XCTAssertEqual(trains.count, 51)
-        XCTAssertEqual(spottings.count, 8)
+        XCTAssertEqual(spottings.count, 10)
+        for (seriesCode, oldID) in expectedTrainIDs {
+            XCTAssertEqual(trains.first(where: { $0.seriesCode == seriesCode })?.id, oldID)
+        }
+        XCTAssertEqual(Set(spottings.map(\.id)), preservedSpotIDs)
+        XCTAssertEqual(Set(bingos.map(\.id)), expectedBingoIDs)
         XCTAssertEqual(spottings.filter { $0.photoData != nil }.count, 2)
-        XCTAssertEqual(spottings.filter { $0.notes?.isEmpty == false }.count, 8)
-        XCTAssertEqual(spottings.filter { $0.tzNumber?.isEmpty == false }.count, 8)
-        XCTAssertEqual(spottings.filter { $0.latitude != nil && $0.longitude != nil }.count, 8)
+        XCTAssertEqual(spottings.filter { $0.notes?.isEmpty == false }.count, 10)
+        XCTAssertEqual(spottings.filter { $0.tzNumber?.isEmpty == false }.count, 9)
+        XCTAssertEqual(spottings.filter { $0.latitude != nil && $0.longitude != nil }.count, 10)
         XCTAssertEqual(bingos.filter(\.isArchived).count, 2)
         XCTAssertEqual(bingos.filter { !$0.isArchived }.count, 1)
         XCTAssertEqual(bingos.first(where: { !$0.isArchived })?.checkedIncidentsCount, 3)
+        XCTAssertEqual(bingos.first(where: { !$0.isArchived })?.cells.first(where: { $0.positionIndex == 0 })?.didCelebrateRare, true)
 
-        // Ensure BR 423 / 430 moved safely to legacy without guessing
+        // Ensure v2.0 orphan spotting preserves legacy 50 XP and is NOT treated as pending v2.1 identification
+        let orphan = try XCTUnwrap(spottings.first { $0.notes == "v2.0 ohne Zuordnung" })
+        XCTAssertTrue(orphan.isLegacyUnlinked)
+        XCTAssertFalse(orphan.isUnidentified)
+        XCTAssertEqual(orphan.pointsEarned, 50)
+
+        // Ensure BR 423 / 430 moved safely to legacy without guessing (2 spottings)
         let legacy = try XCTUnwrap(trains.first { $0.catalogID == TrainCatalogData.legacy423430CatalogID })
         XCTAssertTrue(legacy.isLegacyEntry)
-        XCTAssertEqual(legacy.spottings.count, 1)
-        XCTAssertEqual(legacy.spottings.first?.notes, "v2.0 S-Bahn Foto")
+        XCTAssertEqual(legacy.spottings.count, 2)
         XCTAssertFalse(active.first(where: { $0.catalogID == "s_bahn_br423" })?.isSpotted ?? true)
         XCTAssertFalse(active.first(where: { $0.catalogID == "s_bahn_br430" })?.isSpotted ?? true)
 
         // Verify XP, Rank & Regio-Pendler achievement preserved cleanly
-        // Expected spotting XP: 408(1025) + 462(525) + 442(225) + 1428(225) + 425(225) + 412#1(225) + 412#2(125) + legacy(225) = 2800
-        // Expected Bingo XP: Sieg(3*25 + 150 = 225) + Fahrt(2*25 = 50) = 275; Total = 3075
+        // Expected spotting XP: 408(1025) + 462(525) + 442(225) + 1428(225) + 425(225) + 412#1(225) + 412#2(125) + legacy#1(225) + legacy#2(125) + orphan(50) = 2975
+        // Expected Bingo XP: Sieg(3*25 + 150 = 225) + Fahrt(2*25 = 50) = 275; Total = 3250
         let stats = StatsCalculator.computeStats(allTrains: trains, allSpottings: spottings, bingoGames: bingos)
-        XCTAssertEqual(stats.spottingScore, 2800)
+        XCTAssertEqual(stats.spottingScore, 2975)
         XCTAssertEqual(stats.bingoScore, 275)
-        XCTAssertEqual(stats.totalScore, 3075)
+        XCTAssertEqual(stats.totalScore, 3250)
         XCTAssertEqual(stats.userRank, .master)
         XCTAssertTrue(stats.achievements.first(where: { $0.id == "regio_commuter" })?.isUnlocked ?? false)
         XCTAssertTrue(stats.achievements.first(where: { $0.id == "bingo_champ" })?.isUnlocked ?? false)
         XCTAssertEqual(stats.unidentifiedSpottingCount, 0)
 
-        // Step 3: Export v2 backup including a custom cover & pending spotting and roundtrip cleanly
+        // Step 3: Step-by-step manual clarification of both BR 423 / 430 spottings
+        let br423 = try XCTUnwrap(active.first { $0.catalogID == "s_bahn_br423" })
+        let br430 = try XCTUnwrap(active.first { $0.catalogID == "s_bahn_br430" })
+        let legacySpot1 = try XCTUnwrap(spottings.first { $0.notes == "v2.0 S-Bahn Foto" })
+        let legacySpot2 = try XCTUnwrap(spottings.first { $0.notes == "v2.0 S-Bahn Zweite" })
+        try SpottingService.identify(spot: legacySpot1, as: br423, context: ctx)
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<TrainModel>()).filter(\.isLegacyEntry).count, 1)
+        XCTAssertEqual(legacy.spottings.count, 1)
+        try SpottingService.identify(spot: legacySpot2, as: br430, context: ctx)
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<TrainModel>()).filter(\.isLegacyEntry).count, 0)
+        XCTAssertEqual(br423.spotCount, 1)
+        XCTAssertEqual(br430.spotCount, 1)
+
+        // Step 4: Export v2 backup including a custom cover & pending spotting and roundtrip cleanly
         let ice = try XCTUnwrap(active.first { $0.catalogID == "ice_3neo" })
         let coverSpot = try XCTUnwrap(ice.spottings.first)
         try SpottingService.setCustomCover(coverSpot, for: ice, context: ctx)
@@ -383,13 +430,13 @@ final class CatalogAndMigrationTests: XCTestCase {
         let v2Data = try BackupService.createBackupData(
             spottings: try ctx.fetch(FetchDescriptor<SpottedTrain>()),
             archivedBingos: bingos.filter(\.isArchived),
-            trains: trains
+            trains: try ctx.fetch(FetchDescriptor<TrainModel>())
         )
         let rtContainer = try TestSupport.makeInMemoryContainer()
         let rtCtx = rtContainer.mainContext
         try DataSeeder.seedCatalogIfNeeded(context: rtCtx)
         let summary = try BackupService.importBackup(from: v2Data, context: rtCtx)
-        XCTAssertEqual(summary.importedSpottings, 9)
+        XCTAssertEqual(summary.importedSpottings, 11)
         XCTAssertEqual(summary.importedBingos, 2)
         XCTAssertEqual(summary.restoredCustomCovers, 1)
 
@@ -398,6 +445,8 @@ final class CatalogAndMigrationTests: XCTestCase {
         XCTAssertEqual(rtTrains.first(where: { $0.catalogID == "ice_3neo" })?.customCoverSpotting?.id, coverSpot.id)
         XCTAssertEqual(rtSpots.first(where: { $0.id == pending.id })?.isUnidentified, true)
         XCTAssertEqual(rtSpots.first(where: { $0.id == pending.id })?.pointsEarned, 0)
+        XCTAssertEqual(rtSpots.first(where: { $0.id == orphan.id })?.isLegacyUnlinked, true)
+        XCTAssertEqual(rtSpots.first(where: { $0.id == orphan.id })?.pointsEarned, 50)
     }
 }
 
@@ -482,8 +531,8 @@ private enum V20MigrationFixture {
         var gridSize: Int
         var travelTitle: String?
         var isBingoAchieved: Bool
-        var isArchived: Bool
-        @Relationship(deleteRule: .cascade, inverse: \BingoCell.game)
+        var isArchived: Bool = false
+        @Relationship(deleteRule: .cascade)
         var cells: [BingoCell] = []
 
         init(id: UUID = UUID(), startedAt: Date = Date(), gridSize: Int = 3) {
@@ -498,17 +547,17 @@ private enum V20MigrationFixture {
     @Model
     final class BingoCell {
         var id: UUID
+        var catalogID: String?
+        var rule: String?
+        var didCelebrateRare: Bool = false
         var text: String
         var iconName: String
         var rarityRaw: String
         var isChecked: Bool
         var isJoker: Bool
         var positionIndex: Int
-        var likelihoodPercent: Int
-        var category: String
-        var catalogID: String?
-        var rule: String?
-        var game: BingoGame?
+        var likelihoodPercent: Int = 50
+        var category: String = "Allgemein"
 
         init(id: UUID = UUID(), text: String = "", positionIndex: Int = 0) {
             self.id = id
@@ -519,7 +568,7 @@ private enum V20MigrationFixture {
             self.isJoker = false
             self.positionIndex = positionIndex
             self.likelihoodPercent = 50
-            self.category = "Standard"
+            self.category = "Allgemein"
         }
     }
 }

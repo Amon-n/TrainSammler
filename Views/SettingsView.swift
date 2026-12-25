@@ -358,6 +358,9 @@ public struct SettingsView: View {
             ImageCompressor.invalidateThumbnail(id: spot.id)
             modelContext.delete(spot)
         }
+        for legacyTrain in allTrains where legacyTrain.isLegacyEntry {
+            modelContext.delete(legacyTrain)
+        }
         do {
             try modelContext.save()
         } catch {

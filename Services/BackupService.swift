@@ -290,13 +290,13 @@ public enum BackupService {
             return legacy
         }
 
-        func resolveTrain(catalogID: String?, seriesCode: String?) -> TrainModel? {
+        func resolveTrain(catalogID: String?, seriesCode: String?, createLegacyIfNeeded: Bool = true) -> TrainModel? {
             if catalogID == nil && seriesCode == nil {
                 return nil
             }
             if let catalogID, !catalogID.isEmpty {
                 if catalogID == TrainCatalogData.legacy423430CatalogID {
-                    return getOrCreateLegacy423430()
+                    return createLegacyIfNeeded ? getOrCreateLegacy423430() : trainsByCatalogID[catalogID]
                 }
                 if let matched = trainsByCatalogID[catalogID] {
                     return matched
@@ -304,7 +304,9 @@ public enum BackupService {
             }
             if let seriesCode, !seriesCode.isEmpty {
                 if seriesCode == "BR 423 / 430" {
-                    return getOrCreateLegacy423430()
+                    return createLegacyIfNeeded
+                        ? getOrCreateLegacy423430()
+                        : (trainsByCatalogID[TrainCatalogData.legacy423430CatalogID] ?? trainsBySeries[seriesCode])
                 }
                 if let matched = trainsBySeries[seriesCode] {
                     return matched
@@ -328,9 +330,18 @@ public enum BackupService {
 
         var importedSpottings = 0
         for dto in backup.spottings where spottingsByID[dto.id] == nil {
-            let decodedPhoto = dto.photoBase64.flatMap { Data(base64Encoded: $0) }
-            if dto.photoBase64 != nil && decodedPhoto == nil {
-                throw LocalizedErrorMessage("Ein Foto im Backup konnte nicht gelesen werden.")
+            let decodedPhoto: Data?
+            if let rawBase64 = dto.photoBase64 {
+                let trimmed = rawBase64.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty {
+                    decodedPhoto = nil
+                } else if let data = Data(base64Encoded: trimmed), !data.isEmpty {
+                    decodedPhoto = data
+                } else {
+                    throw LocalizedErrorMessage("Ein Foto im Backup konnte nicht gelesen werden.")
+                }
+            } else {
+                decodedPhoto = nil
             }
 
             let validCoords: (lat: Double, lon: Double)? = {
@@ -372,7 +383,11 @@ public enum BackupService {
 
         var restoredCustomCovers = 0
         for coverDTO in backup.customCovers ?? [] {
-            guard let train = resolveTrain(catalogID: coverDTO.trainCatalogID, seriesCode: coverDTO.trainSeriesCode),
+            guard let train = resolveTrain(
+                catalogID: coverDTO.trainCatalogID,
+                seriesCode: coverDTO.trainSeriesCode,
+                createLegacyIfNeeded: false
+            ),
                   let spot = spottingsByID[coverDTO.spottingID],
                   spot.trainModel?.id == train.id,
                   spot.photoData != nil else {

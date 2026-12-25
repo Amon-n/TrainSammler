@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 import SwiftUI
 import SwiftData
 import PhotosUI
@@ -36,6 +37,9 @@ public final class QuickSpotViewModel {
         if !trimmed.isEmpty {
             return trimmed
         }
+        if locationManager.isLocationStale {
+            return "Standort veraltet"
+        }
         return locationManager.currentPlaceName
     }
     
@@ -50,9 +54,9 @@ public final class QuickSpotViewModel {
         }
         
         isSaving = true
-        let coordinate = customStationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? locationManager.lastLocation?.coordinate : nil
-        let stationToSave = Self.sanitizeStationName(effectiveStationName)
+        let trimmedCustom = customStationName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let coordinate: CLLocationCoordinate2D? = trimmedCustom.isEmpty ? locationManager.freshLocation?.coordinate : nil
+        let stationToSave: String? = trimmedCustom.isEmpty ? locationManager.freshPlaceName : trimmedCustom
 
         do {
             let (_, reward) = try SpottingService.saveSpotting(
@@ -90,9 +94,9 @@ public final class QuickSpotViewModel {
 
     public func saveUnidentifiedSpotting(context: ModelContext) -> Bool {
         isSaving = true
-        let coordinate = customStationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? locationManager.lastLocation?.coordinate : nil
-        let stationToSave = Self.sanitizeStationName(effectiveStationName)
+        let trimmedCustom = customStationName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let coordinate: CLLocationCoordinate2D? = trimmedCustom.isEmpty ? locationManager.freshLocation?.coordinate : nil
+        let stationToSave: String? = trimmedCustom.isEmpty ? locationManager.freshPlaceName : trimmedCustom
 
         do {
             _ = try SpottingService.saveUnidentifiedSpotting(
@@ -149,7 +153,8 @@ public final class QuickSpotViewModel {
               !trimmed.contains("wird ermittelt"),
               !trimmed.contains("deaktiviert"),
               !trimmed.contains("nicht verfügbar"),
-              !trimmed.contains("unbekannt")
+              !trimmed.contains("unbekannt"),
+              !trimmed.contains("veraltet")
         else {
             return nil
         }

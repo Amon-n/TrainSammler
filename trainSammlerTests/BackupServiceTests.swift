@@ -219,4 +219,96 @@ final class BackupServiceTests: XCTestCase {
         XCTAssertThrowsError(try BackupService.importBackup(from: corruptJSON, context: context))
         XCTAssertEqual(try context.fetch(FetchDescriptor<SpottedTrain>()).count, 0)
     }
+
+    func testImportDanglingLegacyCoverEmptyBase64AndDuplicateUUIDs() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let dupID = UUID()
+        let missingSpotID = UUID()
+        let json = """
+        {
+          "appVersion": "2.1",
+          "bingoGames": [],
+          "customCovers": [
+            {
+              "spottingID": "\(missingSpotID.uuidString)",
+              "trainCatalogID": "\(TrainCatalogData.legacy423430CatalogID)",
+              "trainSeriesCode": "BR 423 / 430"
+            }
+          ],
+          "exportedAt": "2026-06-01T10:00:00Z",
+          "schemaVersion": 2,
+          "spottings": [
+            {
+              "id": "\(dupID.uuidString)",
+              "spottedAt": "2026-06-01T08:00:00Z",
+              "trainCatalogID": "ice_4",
+              "trainSeriesCode": "BR 412",
+              "photoBase64": ""
+            },
+            {
+              "id": "\(dupID.uuidString)",
+              "spottedAt": "2026-06-01T08:05:00Z",
+              "trainCatalogID": "ice_4",
+              "trainSeriesCode": "BR 412",
+              "photoBase64": null
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let summary = try BackupService.importBackup(from: json, context: context)
+        XCTAssertEqual(summary.importedSpottings, 1)
+        XCTAssertEqual(summary.restoredCustomCovers, 0)
+
+        let spottings = try context.fetch(FetchDescriptor<SpottedTrain>())
+        XCTAssertEqual(spottings.count, 1)
+        XCTAssertNil(spottings.first?.photoData)
+
+        // Dangling custom cover must NOT create an orphan legacy BR 423 / 430 TrainModel
+        let trains = try context.fetch(FetchDescriptor<TrainModel>())
+        XCTAssertTrue(trains.filter(\.isLegacyEntry).isEmpty)
+    }
+
+    func testImportFailureDoesNotModifyExistingSpottings() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let ice = try XCTUnwrap(try context.fetch(FetchDescriptor<TrainModel>()).first { $0.catalogID == "ice_3neo" })
+        let (existingSpot, _) = try SpottingService.saveSpotting(for: ice, notes: "Bestand", context: context)
+
+        let badJSON = """
+        {
+          "appVersion": "2.1",
+          "bingoGames": [],
+          "exportedAt": "2026-06-01T10:00:00Z",
+          "schemaVersion": 2,
+          "spottings": [
+            {
+              "id": "\(UUID().uuidString)",
+              "spottedAt": "2026-06-01T08:00:00Z",
+              "trainCatalogID": "ice_4",
+              "trainSeriesCode": "BR 412",
+              "photoBase64": null
+            },
+            {
+              "id": "\(UUID().uuidString)",
+              "spottedAt": "2026-06-01T09:00:00Z",
+              "trainCatalogID": "ice_3neo",
+              "trainSeriesCode": "BR 408",
+              "photoBase64": "NOT_VALID_BASE64!!!"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        XCTAssertThrowsError(try BackupService.importBackup(from: badJSON, context: context))
+        let remaining = try context.fetch(FetchDescriptor<SpottedTrain>())
+        XCTAssertEqual(remaining.count, 1)
+        XCTAssertEqual(remaining.first?.id, existingSpot.id)
+        XCTAssertEqual(remaining.first?.notes, "Bestand")
+    }
 }

@@ -7,8 +7,12 @@ public enum ImageCompressor {
     private static let thumbnailCache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 200
+        cache.totalCostLimit = 64 * 1024 * 1024
         return cache
     }()
+
+    @MainActor
+    private static var cachedSizesByID: [UUID: Set<Int>] = [:]
 
     /// Komprimiert rohe Bilddaten (z. B. 12–48 MP aus der Fotomediathek) auf eine speicherschonende Größe.
     public static func compress(
@@ -54,7 +58,8 @@ public enum ImageCompressor {
         data: Data,
         maxPixelSize: CGFloat = 240
     ) -> UIImage? {
-        let key = "\(id.uuidString)_\(Int(maxPixelSize))" as NSString
+        let pixelSize = Int(maxPixelSize)
+        let key = "\(id.uuidString)_\(pixelSize)" as NSString
         if let cached = thumbnailCache.object(forKey: key) {
             return cached
         }
@@ -69,12 +74,16 @@ public enum ImageCompressor {
         if let source = CGImageSourceCreateWithData(data as CFData, nil),
            let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
             let thumb = UIImage(cgImage: cgImage)
-            thumbnailCache.setObject(thumb, forKey: key)
+            let cost = cgImage.bytesPerRow * cgImage.height
+            thumbnailCache.setObject(thumb, forKey: key, cost: cost)
+            cachedSizesByID[id, default: []].insert(pixelSize)
             return thumb
         }
 
         if let fallback = UIImage(data: data) {
-            thumbnailCache.setObject(fallback, forKey: key)
+            let cost = Int(fallback.size.width * fallback.size.height * 4)
+            thumbnailCache.setObject(fallback, forKey: key, cost: max(0, cost))
+            cachedSizesByID[id, default: []].insert(pixelSize)
             return fallback
         }
         return nil
@@ -83,7 +92,9 @@ public enum ImageCompressor {
     /// Entfernt gecachte Thumbnails einer Sichtung nach Bildbearbeitung oder Löschung.
     @MainActor
     public static func invalidateThumbnail(id: UUID) {
-        for size in [160, 180, 200, 220, 240, 400, 600, 800] {
+        let trackedSizes = cachedSizesByID.removeValue(forKey: id) ?? []
+        let knownSizes: Set<Int> = [160, 180, 200, 220, 240, 320, 400, 600, 800, 1200]
+        for size in trackedSizes.union(knownSizes) {
             thumbnailCache.removeObject(forKey: "\(id.uuidString)_\(size)" as NSString)
         }
     }

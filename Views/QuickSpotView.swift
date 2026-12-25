@@ -242,7 +242,7 @@ public struct QuickSpotView: View {
 
             Button {
                 tempStationInput = viewModel.customStationName.isEmpty
-                    ? (viewModel.locationManager.currentPlaceName.contains("wird ermittelt") ? "" : viewModel.locationManager.currentPlaceName)
+                    ? (QuickSpotViewModel.sanitizeStationName(viewModel.effectiveStationName) ?? "")
                     : viewModel.customStationName
                 showingStationAlert = true
             } label: {

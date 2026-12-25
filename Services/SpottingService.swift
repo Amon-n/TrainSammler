@@ -305,6 +305,8 @@ public enum SpottingService {
         spot.trainModel = trainModel
         if trainModel != nil {
             spot.isPendingIdentification = false
+        } else if previousTrain != nil {
+            spot.isPendingIdentification = true
         }
         spot.stationOrLocationName = normalizedOptional(stationOrLocationName)
         spot.tzNumber = normalizedOptional(tzNumber)

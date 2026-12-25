@@ -196,4 +196,84 @@ final class SpottingServiceAndCoverTests: XCTestCase {
         XCTAssertEqual(stats.spottingScore, 450)
         XCTAssertEqual(stats.uniqueTzCount, 2)
     }
+
+    func testUpdateSpottingUnassignsToPendingAndPreservesLegacyUnlinkedXP() throws {
+        let container = try TestSupport.makeInMemoryContainer()
+        let context = container.mainContext
+        try DataSeeder.seedCatalogIfNeeded(context: context)
+
+        let ice = try XCTUnwrap(try context.fetch(FetchDescriptor<TrainModel>()).first { $0.catalogID == "ice_3neo" })
+        let photo = TestSupport.makeTestPhotoData(color: .systemBlue)
+        let (spot, _) = try SpottingService.saveSpotting(for: ice, photoData: photo, context: context)
+        try SpottingService.setCustomCover(spot, for: ice, context: context)
+
+        // Setting trainModel = nil on an identified spotting turns it back into pending (0 XP) and clears custom cover
+        try SpottingService.updateSpotting(
+            spot,
+            trainModel: nil,
+            stationOrLocationName: "Köln Hbf",
+            tzNumber: nil,
+            notes: "Unklar",
+            spottedAt: spot.spottedAt,
+            photoData: photo,
+            context: context
+        )
+        XCTAssertTrue(spot.isUnidentified)
+        XCTAssertTrue(spot.isPendingIdentification)
+        XCTAssertEqual(spot.pointsEarned, 0)
+        XCTAssertNil(ice.customCoverSpottingID)
+
+        // Editing metadata on a v2.0 legacy unlinked spotting preserves isPendingIdentification == false and 50 XP
+        let legacyOrphan = SpottedTrain(trainModel: nil, isPendingIdentification: false)
+        context.insert(legacyOrphan)
+        try context.save()
+
+        try SpottingService.updateSpotting(
+            legacyOrphan,
+            trainModel: nil,
+            stationOrLocationName: "Bremen Hbf",
+            tzNumber: nil,
+            notes: "Aktualisierte Notiz",
+            spottedAt: legacyOrphan.spottedAt,
+            photoData: nil,
+            context: context
+        )
+        XCTAssertTrue(legacyOrphan.isLegacyUnlinked)
+        XCTAssertFalse(legacyOrphan.isPendingIdentification)
+        XCTAssertEqual(legacyOrphan.pointsEarned, 50)
+    }
+
+    func testImageCompressorInvalidatesNewThumbnailSizes() throws {
+        let id = UUID()
+        let redData = TestSupport.makeTestPhotoData(color: .red)
+        let blueData = TestSupport.makeTestPhotoData(color: .blue)
+
+        for size: CGFloat in [320, 600, 1200] {
+            let initial = try XCTUnwrap(ImageCompressor.thumbnail(id: id, data: redData, maxPixelSize: size))
+            let cached = try XCTUnwrap(ImageCompressor.thumbnail(id: id, data: blueData, maxPixelSize: size))
+            XCTAssertTrue(initial === cached, "Expected cache hit for size \(size) before invalidation")
+        }
+
+        ImageCompressor.invalidateThumbnail(id: id)
+
+        for size: CGFloat in [320, 600, 1200] {
+            let refreshed = try XCTUnwrap(ImageCompressor.thumbnail(id: id, data: blueData, maxPixelSize: size))
+            // Compare average redness vs blueness of returned thumbnail
+            let cgImage = try XCTUnwrap(refreshed.cgImage)
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            let ctx = CGContext(
+                data: &pixel,
+                width: 1,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+            ctx?.draw(cgImage, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertGreaterThan(pixel[2], pixel[0], "Expected refreshed blue thumbnail for size \(size) after invalidation")
+        }
+        ImageCompressor.invalidateThumbnail(id: id)
+    }
 }
