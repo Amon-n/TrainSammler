@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized high-speed train front silhouette centered inside 66x66 safe zone (21..87) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,28 C41.5,28 36,36 36,47 L36,64 C36,69.5 40.5,74 46,74 L62,74 C67.5,74 72,69.5 72,64 L72,47 C72,36 66.5,28 54,28 Z M42,45 C42,40.5 46,36 54,36 C62,36 66,40.5 66,45 L66,52 L42,52 Z M44,62 C45.93,62 47.5,63.57 47.5,65.5 C47.5,67.43 45.93,69 44,69 C42.07,69 40.5,67.43 40.5,65.5 C40.5,63.57 42.07,62 44,62 Z M64,62 C65.93,62 67.5,63.57 67.5,65.5 C67.5,67.43 65.93,69 64,69 C62.07,69 60.5,67.43 60.5,65.5 C60.5,63.57 62.07,62 64,62 Z" />
+    <path
+        android:pathData="M43,75 L37,82 M65,75 L71,82 M40,79 L68,79"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

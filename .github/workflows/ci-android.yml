@@ -1,0 +1,179 @@
+name: Android CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect relevant Android changes
+    runs-on: ubuntu-latest
+    outputs:
+      run_android: ${{ steps.filter.outputs.run_android }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prüfe betroffene Pfade
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            echo "Manueller Lauf: Android CI wird ausgeführt."
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE_SHA="$PR_BASE_SHA"
+          else
+            BASE_SHA="$PUSH_BEFORE_SHA"
+          fi
+
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            echo "Basis-Commit nicht eindeutig verfügbar: Android CI wird sicherheitshalber ausgeführt."
+            exit 0
+          fi
+
+          CHANGED_FILES=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "Geänderte Dateien:"
+          echo "$CHANGED_FILES"
+
+          if grep -E '^(android/|shared/|scripts/shared/|scripts/android/|\.github/workflows/ci-android\.yml$|\.github/workflows/ci-shared\.yml$|\.github/workflows/release-android\.yml$)' <<< "$CHANGED_FILES" >/dev/null; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            echo "Relevante Android-/Shared-/Workflow-Änderung erkannt."
+          else
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
+            echo "Keine Android-relevanten Änderungen — Android-Build wird übersprungen."
+          fi
+
+  android-build-and-test:
+    name: Android Build, Lint, Tests & APK Check
+    needs: changes
+    if: needs.changes.outputs.run_android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Python 3 einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Shared-Daten & Sync-Konsistenz prüfen
+        run: |
+          python3 scripts/shared/validate_shared.py
+          python3 scripts/shared/sync_assets.py --check
+
+      - name: Gradle Wrapper validieren
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: JDK 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Gradle-Caching einrichten
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK & Build-Tools prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          if [ ! -d "${SDK_ROOT}/platforms/android-36" ] || [ ! -d "${SDK_ROOT}/build-tools/36.0.0" ]; then
+            SDKMANAGER=$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -z "$SDKMANAGER" ]; then
+              echo "FEHLER: sdkmanager nicht gefunden unter ${SDK_ROOT}/cmdline-tools."
+              exit 1
+            fi
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
+          fi
+          test -d "${SDK_ROOT}/platforms/android-36"
+          test -x "${SDK_ROOT}/build-tools/36.0.0/aapt2"
+          echo "Android SDK bereit unter ${SDK_ROOT} (android-36, build-tools 36.0.0)."
+
+      - name: JVM-Unit-Tests ausführen
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Android Lint prüfen
+        working-directory: android
+        run: ./gradlew :app:lintDebug --stacktrace
+
+      - name: Debug- und unsignierten Release-Build erstellen
+        working-directory: android
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+
+      - name: APK-Audit-Skript testen & Debug-/Release-APKs prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/android/test_verify_apk.py
+          python3 scripts/android/verify_apk.py
+
+  android-ci-gate:
+    name: Android CI Gate
+    needs:
+      - changes
+      - android-build-and-test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gesamtergebnis bewerten
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RUN_ANDROID: ${{ needs.changes.outputs.run_android }}
+          ANDROID_RESULT: ${{ needs.android-build-and-test.result }}
+        run: |
+          set -euo pipefail
+          echo "changes=${CHANGES_RESULT}, run_android=${RUN_ANDROID}, android-build-and-test=${ANDROID_RESULT}"
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "FEHLER: Pfadprüfung fehlgeschlagen (${CHANGES_RESULT})."
+            exit 1
+          fi
+          if [ "$RUN_ANDROID" = "true" ]; then
+            if [ "$ANDROID_RESULT" = "success" ]; then
+              echo "Android CI Gate bestanden (Build, Lint, Unit-Tests & APK-Check erfolgreich)."
+              exit 0
+            fi
+            echo "FEHLER: Android-Build war erforderlich (run_android=true), aber Ergebnis ist '${ANDROID_RESULT}'."
+            exit 1
+          elif [ "$RUN_ANDROID" = "false" ]; then
+            if [ "$ANDROID_RESULT" = "skipped" ] || [ "$ANDROID_RESULT" = "success" ]; then
+              echo "Android CI Gate bestanden (keine Android-relevanten Änderungen; Android-Build übersprungen)."
+              exit 0
+            fi
+            echo "FEHLER: Unerwartetes Ergebnis für android-build-and-test bei run_android=false: '${ANDROID_RESULT}'."
+            exit 1
+          else
+            echo "FEHLER: Ungültiger run_android-Output '${RUN_ANDROID}'."
+            exit 1
+          fi

@@ -45,10 +45,18 @@ xcodebuild test -project ios/trainSammler.xcodeproj -scheme trainSammler \
 - **Lokal auf dem integrierten Stand von `feature/shared-catalog`:** Siehe Abschlussbericht (alle gemeinsamen Validierungen, Sync-Idempotenz, `test_shared_tooling.py`, `bingo-check`, `xcodebuild test` und unsigned Release-Build ausgeführt).
 - **GitHub Actions:** Echte `ci-shared.yml`- und `ci-ios.yml`-Läufe erfolgen erst auf GitHub nach Push/PR und werden nicht durch lokale Läufe ersetzt.
 
-## 3. Geplant (Android)
+## 3. Android-Tests & CI (WP4 auf `feature/android-foundation`)
 
-- **Android-Tests (`android/app/src/test/`):** JVM-Unit-Tests (JUnit, Turbine, Coroutines Test, Robolectric) gegen dieselben Golden Test Fixtures (`shared/fixtures/` G01–G12 & `bingo_invariants.json`) sowie Backup-Streaming/Rollback.
-- **Android-CI (`ci-android.yml`):** Pfadgefiltert (`lintDebug`, `testDebugUnitTest`, `assembleDebug`) mit stabilem Gate-Job.
+- **JVM-Unit-Tests (`android/app/src/test/kotlin/de/amon/trainsammler/`):**
+  - `SharedResourceLoaderTest`: Prüft `validateAllResources()` dynamisch gegen `shared/` sowie strukturelle Invarianten (mind. 50 aktive Züge, alle 4 Kategorien belegt, genau 1 Legacy-Foto `et_423`, kuratierte `focalPoint`-Overrides, `ICE_IC_ONLY`, Ränge & Achievements) und 10 Negativtests (fehlendes Asset, falsche `schemaVersion`, Legacy-ID in `trains[]`, Legacy-Foto in aktivem Zug, ungültiges `legacySeriesCodeToCatalogID`, ungültiger `defaultFocalPoint`/`focalPoint`, `pendingIdentificationPoints != 0`, ungültige Bingo-Quoten-Summe, fehlender `successFill`-Token).
+  - `GeneratedAssetsExclusionTest`: Berechnet die erwartete Allowlist dynamisch aus `shared/catalog/photos.json` + den 5 Produkt-JSONs, verifiziert SHA-256-Byte-Identität gegen `shared/` und den Ausschluss von `fixtures`, `schemas`, `*.md`, Skripten und Secrets (keine hartcodierten Dateianzahlen).
+  - `DesignTokensParsingTest`: Verifiziert RGBA-Farbkonvertierung inklusive 8-stelliger `#RRGGBBAA`-Tokens (`legendaryGlow`, `progressTrack`, `cardPhotoScrim`), `spacing` und `radius`.
+  - `SharedCatalogRepositoryTest`: Verifiziert dynamische Snapshot-Parität, natürliche Baureihen-Sortierung (analog iOS `localizedStandardCompare`), kuratierte `focalPoint`s und `file:///android_asset/`-URIs.
+  - `CatalogViewModelTest`: Verifiziert Kategoriefilter und Wiederherstellung via `SavedStateHandle` nach Process Death.
+  - `TopLevelDestinationTest`: Verifiziert, dass alle 5 Navigationseinträge auf eindeutige `@Serializable`-Route-Klassen abbilden (`hasRoute(KClass)` statt R8-anfälliger `qualifiedName`-Strings).
+- **Android Lint & Dynamische APK-Prüfung:** `:app:lintDebug` (0 Fehler, 0 Nicht-Dependency-Warnungen), `scripts/android/test_verify_apk.py` (Unit- & Negativtests inkl. Katalogerweiterung) sowie `scripts/android/verify_apk.py` (Versionsabgleich gegen `android/version.properties`, `aapt2 dump badging`/`permissions`, dynamischer Allowlist- & SHA-256-Abgleich beider APKs gegen `shared/`).
+- **Android-CI (`.github/workflows/ci-android.yml`):** Pfadgefilterter Ubuntu-Workflow (JDK 17, Gradle Caching ohne ungültiges `build-root-directory`, explizite Android-SDK-Prüfung, `validate_shared.py`, `sync_assets.py --check`, Wrapper Validation, Unit-Tests, Lint, Debug-/Release-Build, `test_verify_apk.py`, `verify_apk.py`) mit Gate-Job **`Android CI Gate`**. Echte GitHub-Actions-Läufe erfolgen erst nach Push/PR.
+- **Geplant ab WP5:** Golden Test Fixtures (`shared/fixtures/` G01–G12 & `bingo_invariants.json`), Room-Tests sowie Backup-Streaming/Rollback.
 
 ## 4. Manuelle Geräte-Checkliste (iPhone / später Android)
 

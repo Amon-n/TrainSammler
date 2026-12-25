@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TrainSammler</string>
+
+    <string name="nav_spotting">Spotten</string>
+    <string name="nav_catalog">Train-Dex</string>
+    <string name="nav_bingo">DB-Bingo</string>
+    <string name="nav_logbook">Logbuch</string>
+    <string name="nav_statistics">Statistiken</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="cd_back">Zurück</string>
+    <string name="cd_open_settings">Einstellungen öffnen</string>
+</resources>
