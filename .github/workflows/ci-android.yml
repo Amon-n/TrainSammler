@@ -1,0 +1,228 @@
+name: Android CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect relevant Android changes
+    runs-on: ubuntu-latest
+    outputs:
+      run_android: ${{ steps.filter.outputs.run_android }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prüfe betroffene Pfade
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            echo "Manueller Lauf: Android CI wird ausgeführt."
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE_SHA="$PR_BASE_SHA"
+          else
+            BASE_SHA="$PUSH_BEFORE_SHA"
+          fi
+
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            echo "Basis-Commit nicht eindeutig verfügbar: Android CI wird sicherheitshalber ausgeführt."
+            exit 0
+          fi
+
+          CHANGED_FILES=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "Geänderte Dateien:"
+          echo "$CHANGED_FILES"
+
+          if grep -qE '^(android/|shared/|scripts/shared/|scripts/android/|\.github/workflows/ci-android\.yml$|\.github/workflows/ci-shared\.yml$|\.github/workflows/release-android\.yml$)' <<< "$CHANGED_FILES"; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            echo "Relevante Android-/Shared-/Workflow-Änderung erkannt."
+          else
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
+            echo "Keine Android-relevanten Änderungen — Android-Build wird übersprungen."
+          fi
+
+  android-build-and-test:
+    name: Android Build, Lint, Tests & APK Check
+    needs: changes
+    if: needs.changes.outputs.run_android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Python 3 einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Shared-Daten & Sync-Konsistenz prüfen
+        run: |
+          python3 scripts/shared/validate_shared.py
+          python3 scripts/shared/sync_assets.py --check
+
+      - name: Gradle Wrapper validieren
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: JDK 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Gradle-Caching einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: android
+
+      - name: JVM-Unit-Tests ausführen
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Android Lint prüfen
+        working-directory: android
+        run: ./gradlew :app:lintDebug --stacktrace
+
+      - name: Debug- und unsignierten Release-Build erstellen
+        working-directory: android
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+
+      - name: APK-Inhalt, Versionen & Berechtigungen prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT2=$(find "${ANDROID_HOME}/build-tools" -name aapt2 | sort -V | tail -n 1)
+          test -n "$AAPT2"
+          echo "Verwende aapt2: $AAPT2"
+
+          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$DEBUG_APK"
+          test -f "$RELEASE_APK"
+
+          DEBUG_BADGING=$("$AAPT2" dump badging "$DEBUG_APK")
+          RELEASE_BADGING=$("$AAPT2" dump badging "$RELEASE_APK")
+          echo "$DEBUG_BADGING" | head -n 5
+          echo "$RELEASE_BADGING" | head -n 5
+
+          grep -q "name='de.amon.trainsammler.debug' versionCode='1' versionName='2.1.0'" <<< "$DEBUG_BADGING"
+          grep -q "name='de.amon.trainsammler' versionCode='1' versionName='2.1.0'" <<< "$RELEASE_BADGING"
+
+          check_permissions() {
+            local apk="$1"
+            local expected_pkg="$2"
+            local allowed="${expected_pkg}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+            local perms
+            perms=$("$AAPT2" dump permissions "$apk")
+            echo "Berechtigungen in $apk:"
+            echo "$perms"
+            while IFS= read -r line; do
+              if [[ "$line" == uses-permission:* ]]; then
+                if [[ "$line" != *"name='${allowed}'"* ]]; then
+                  echo "FEHLER: Unerwartete Berechtigung in $apk: $line"
+                  exit 1
+                fi
+              fi
+            done <<< "$perms"
+          }
+
+          check_permissions "$DEBUG_APK" "de.amon.trainsammler.debug"
+          check_permissions "$RELEASE_APK" "de.amon.trainsammler"
+
+          python3 - <<'PYEOF'
+          import zipfile, sys
+
+          expected_jsons = {
+              "assets/shared/catalog/trains.json",
+              "assets/shared/catalog/photos.json",
+              "assets/shared/bingo/incidents.json",
+              "assets/shared/rules/gamification.json",
+              "assets/shared/design/tokens.json",
+          }
+          forbidden_markers = ("fixtures/", "schemas/", ".schema.json", ".md", "scripts/", "generated_images/", ".jks", ".keystore", ".p12", ".p8")
+
+          for apk_path in (
+              "android/app/build/outputs/apk/debug/app-debug.apk",
+              "android/app/build/outputs/apk/release/app-release-unsigned.apk",
+          ):
+              with zipfile.ZipFile(apk_path, "r") as zf:
+                  names = zf.namelist()
+              shared_assets = [n for n in names if n.startswith("assets/shared/")]
+              missing_jsons = expected_jsons - set(shared_assets)
+              if missing_jsons:
+                  sys.exit(f"FEHLER: Fehlende JSONs in {apk_path}: {sorted(missing_jsons)}")
+              jpgs = [n for n in shared_assets if n.startswith("assets/shared/assets/trains/") and n.endswith(".jpg")]
+              if len(jpgs) != 107:
+                  sys.exit(f"FEHLER: Erwartet 107 JPEGs in {apk_path}, gefunden: {len(jpgs)}")
+              if len(shared_assets) != 112:
+                  sys.exit(f"FEHLER: Erwartet exakt 112 Dateien unter assets/shared/ in {apk_path}, gefunden: {len(shared_assets)}")
+              for n in names:
+                  if n.startswith("assets/") and any(m in n.lower() for m in forbidden_markers):
+                      sys.exit(f"FEHLER: Verbotenes Asset in {apk_path}: {n}")
+              print(f"OK: {apk_path} enthält exakt 5 JSONs + 107 JPEGs und keine verbotenen Assets.")
+          PYEOF
+
+  android-ci-gate:
+    name: Android CI Gate
+    needs:
+      - changes
+      - android-build-and-test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gesamtergebnis bewerten
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RUN_ANDROID: ${{ needs.changes.outputs.run_android }}
+          ANDROID_RESULT: ${{ needs.android-build-and-test.result }}
+        run: |
+          echo "changes=${CHANGES_RESULT}, run_android=${RUN_ANDROID}, android-build-and-test=${ANDROID_RESULT}"
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "FEHLER: Pfadprüfung fehlgeschlagen (${CHANGES_RESULT})."
+            exit 1
+          fi
+          if [ "$RUN_ANDROID" = "true" ]; then
+            if [ "$ANDROID_RESULT" = "success" ]; then
+              echo "Android CI Gate bestanden (Build, Lint, Unit-Tests & APK-Check erfolgreich)."
+              exit 0
+            fi
+            echo "FEHLER: Android-Build war erforderlich (run_android=true), aber Ergebnis ist '${ANDROID_RESULT}'."
+            exit 1
+          elif [ "$RUN_ANDROID" = "false" ]; then
+            if [ "$ANDROID_RESULT" = "skipped" ] || [ "$ANDROID_RESULT" = "success" ]; then
+              echo "Android CI Gate bestanden (keine Android-relevanten Änderungen; Android-Build übersprungen)."
+              exit 0
+            fi
+            echo "FEHLER: Unerwartetes Ergebnis für android-build-and-test bei run_android=false: '${ANDROID_RESULT}'."
+            exit 1
+          else
+            echo "FEHLER: Ungültiger run_android-Output '${RUN_ANDROID}'."
+            exit 1
+          fi
