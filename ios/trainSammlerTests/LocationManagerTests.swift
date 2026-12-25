@@ -3,6 +3,37 @@ import CoreLocation
 import SwiftData
 @testable import trainSammler
 
+private actor GeocodeFlag {
+    private(set) var shouldFail = false
+
+    func setShouldFail(_ value: Bool) {
+        shouldFail = value
+    }
+}
+
+private actor ContinuationBox {
+    private var continuation: CheckedContinuation<String?, Error>?
+    private var pendingResult: Result<String?, Error>?
+
+    func store(_ continuation: CheckedContinuation<String?, Error>) {
+        if let result = pendingResult {
+            pendingResult = nil
+            continuation.resume(with: result)
+        } else {
+            self.continuation = continuation
+        }
+    }
+
+    func resume(returning value: String?) {
+        if let continuation {
+            self.continuation = nil
+            continuation.resume(returning: value)
+        } else {
+            pendingResult = .success(value)
+        }
+    }
+}
+
 @MainActor
 final class LocationManagerTests: XCTestCase {
     private func makeLocation(lat: Double, lon: Double, timestamp: Date, accuracy: Double = 10) -> CLLocation {
@@ -74,14 +105,14 @@ final class LocationManagerTests: XCTestCase {
 
     func testStationBOfflineGeocodeDoesNotReuseStationAPlaceName() async throws {
         let now = Date()
-        var shouldFailGeocode = false
+        let geocodeFlag = GeocodeFlag()
         let manager = LocationManager(
             authorizationStatusProvider: { .authorizedWhenInUse },
             requestWhenInUseAuthorizationHandler: {},
             requestSingleLocationHandler: {},
             cancelGeocodeHandler: {},
             reverseGeocodeHandler: { _ in
-                if shouldFailGeocode {
+                if await geocodeFlag.shouldFail {
                     throw CLError(.network)
                 }
                 return "Köln Hbf, Köln"
@@ -96,7 +127,7 @@ final class LocationManagerTests: XCTestCase {
         XCTAssertEqual(manager.currentPlaceName, "Köln Hbf, Köln")
 
         // Move > 250 m to Station B (Frankfurt Hbf) while offline
-        shouldFailGeocode = true
+        await geocodeFlag.setShouldFail(true)
         manager.handleLocationUpdate(makeLocation(lat: 50.1071, lon: 8.6638, timestamp: now))
         await waitForGeocode()
         XCTAssertEqual(manager.currentPlaceName, "50.1071, 8.6638")
@@ -112,7 +143,7 @@ final class LocationManagerTests: XCTestCase {
 
     func testSlowStationAGeocodeDiscardedAfterNewRequest() async throws {
         let now = Date()
-        var continuation: CheckedContinuation<String?, Error>?
+        let continuationBox = ContinuationBox()
         let manager = LocationManager(
             authorizationStatusProvider: { .authorizedWhenInUse },
             requestWhenInUseAuthorizationHandler: {},
@@ -120,7 +151,9 @@ final class LocationManagerTests: XCTestCase {
             cancelGeocodeHandler: {},
             reverseGeocodeHandler: { _ in
                 try await withCheckedThrowingContinuation { cont in
-                    continuation = cont
+                    Task {
+                        await continuationBox.store(cont)
+                    }
                 }
             },
             nowProvider: { now }
@@ -132,7 +165,7 @@ final class LocationManagerTests: XCTestCase {
 
         // User starts a new request before Station A reverse geocode returns
         manager.requestLocation()
-        continuation?.resume(returning: "Köln Hbf, Köln")
+        await continuationBox.resume(returning: "Köln Hbf, Köln")
         await waitForGeocode()
 
         XCTAssertEqual(manager.currentPlaceName, "Standort wird ermittelt...")
