@@ -50,15 +50,45 @@ private struct BingoRulesConfig: Decodable, Sendable {
         ]
     )
 
-    static let current: BingoRulesConfig = {
-        guard let data = NSDataAsset(name: "GamificationRules")?.data,
-              let envelope = try? JSONDecoder().decode(BingoRulesEnvelope.self, from: data),
-              envelope.schemaVersion == 1,
-              envelope.bingo.eligibleTrainScope == "ICE_IC_ONLY" else {
-            return fallback
+    private static var configuredRules: BingoRulesConfig?
+
+    static func decode(from data: Data) throws -> BingoRulesConfig {
+        let envelope = try JSONDecoder().decode(BingoRulesEnvelope.self, from: data)
+        guard envelope.schemaVersion == BingoCatalog.expectedSchemaVersion else {
+            throw BingoCatalogError.unsupportedSchemaVersion(
+                found: envelope.schemaVersion,
+                expected: BingoCatalog.expectedSchemaVersion
+            )
+        }
+        guard envelope.bingo.eligibleTrainScope == BingoCatalog.expectedTrainScope else {
+            throw BingoCatalogError.invalidEligibleTrainScope(
+                found: envelope.bingo.eligibleTrainScope,
+                expected: BingoCatalog.expectedTrainScope
+            )
         }
         return envelope.bingo
-    }()
+    }
+
+    static func configure(from data: Data) throws {
+        configuredRules = try decode(from: data)
+    }
+
+    static var current: BingoRulesConfig {
+        if let configuredRules {
+            return configuredRules
+        }
+        guard let data = NSDataAsset(name: "GamificationRules")?.data else {
+            // Standalone CLI (e.g. swiftc bingo-check without .xcassets bundle) uses configure(from:).
+            return fallback
+        }
+        do {
+            let decoded = try decode(from: data)
+            configuredRules = decoded
+            return decoded
+        } catch {
+            preconditionFailure("Ungültige GamificationRules für DB-Bingo: \(error)")
+        }
+    }
 }
 
 // MARK: - Bingo Rarity
@@ -160,6 +190,8 @@ public struct BingoCatalogPayload: Decodable, Sendable {
 }
 
 public enum BingoCatalogError: LocalizedError, Sendable {
+    case missingAsset(name: String)
+    case emptyCatalog
     case unsupportedSchemaVersion(found: Int, expected: Int)
     case invalidEligibleTrainScope(found: String, expected: String)
     case unknownIconKey(id: String, iconKey: String)
@@ -167,6 +199,10 @@ public enum BingoCatalogError: LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
+        case .missingAsset(let name):
+            return "Shared-Asset „\(name)“ fehlt im Asset-Katalog."
+        case .emptyCatalog:
+            return "BingoCatalog enthält keine Ereignisse."
         case .unsupportedSchemaVersion(let found, let expected):
             return "BingoCatalog hat nicht unterstützte schemaVersion \(found) (erwartet: \(expected))."
         case .invalidEligibleTrainScope(let found, let expected):
@@ -239,6 +275,24 @@ public enum BingoCatalog {
             }
         }
         return payload.incidents
+    }
+
+    public static func configureRules(from data: Data) throws {
+        try BingoRulesConfig.configure(from: data)
+    }
+
+    public static func validateBundledCatalog() throws {
+        guard let data = NSDataAsset(name: "BingoCatalog")?.data else {
+            throw BingoCatalogError.missingAsset(name: "BingoCatalog")
+        }
+        let decoded = try decode(from: data)
+        guard !decoded.isEmpty else {
+            throw BingoCatalogError.emptyCatalog
+        }
+        guard let rulesData = NSDataAsset(name: "GamificationRules")?.data else {
+            throw BingoCatalogError.missingAsset(name: "GamificationRules")
+        }
+        _ = try BingoRulesConfig.decode(from: rulesData)
     }
 
     public static let incidents: [BingoIncident] = {

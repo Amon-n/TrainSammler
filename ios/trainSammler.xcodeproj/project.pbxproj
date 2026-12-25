@@ -54,6 +54,7 @@
 		6441BEC1F668BA21AC1917C9 /* catalog in Resources */ = {isa = PBXBuildFile; fileRef = EA83B0E4D3D3D87B0F0E5176 /* catalog */; };
 		304BDEE919269EFD35FEAD95 /* bingo in Resources */ = {isa = PBXBuildFile; fileRef = FBEA4DB123061C9B02404CF7 /* bingo */; };
 		DFE9EA860B5F5CBD14CAA57F /* rules in Resources */ = {isa = PBXBuildFile; fileRef = 116E3860E74139DD886880A9 /* rules */; };
+		18D667308DBF87A7A5631072 /* design in Resources */ = {isa = PBXBuildFile; fileRef = 17F16AEF2975E2E743072FEA /* design */; };
 		4B8CCB33CFF1B8E616648FB8 /* schemas in Resources */ = {isa = PBXBuildFile; fileRef = 275AC7AA77C192A8FE055741 /* schemas */; };
 /* End PBXBuildFile section */
 
@@ -118,6 +119,7 @@
 		EA83B0E4D3D3D87B0F0E5176 /* catalog */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../shared/catalog"; sourceTree = "<group>"; };
 		FBEA4DB123061C9B02404CF7 /* bingo */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../shared/bingo"; sourceTree = "<group>"; };
 		116E3860E74139DD886880A9 /* rules */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../shared/rules"; sourceTree = "<group>"; };
+		17F16AEF2975E2E743072FEA /* design */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../shared/design"; sourceTree = "<group>"; };
 		275AC7AA77C192A8FE055741 /* schemas */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../shared/schemas"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -198,6 +200,7 @@
 				EA83B0E4D3D3D87B0F0E5176 /* catalog */,
 				FBEA4DB123061C9B02404CF7 /* bingo */,
 				116E3860E74139DD886880A9 /* rules */,
+				17F16AEF2975E2E743072FEA /* design */,
 				275AC7AA77C192A8FE055741 /* schemas */,
 			);
 			name = trainSammlerTests;
@@ -301,6 +304,7 @@
 				6441BEC1F668BA21AC1917C9 /* catalog in Resources */,
 				304BDEE919269EFD35FEAD95 /* bingo in Resources */,
 				DFE9EA860B5F5CBD14CAA57F /* rules in Resources */,
+				18D667308DBF87A7A5631072 /* design in Resources */,
 				4B8CCB33CFF1B8E616648FB8 /* schemas in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

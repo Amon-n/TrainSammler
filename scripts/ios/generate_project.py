@@ -71,6 +71,7 @@ test_resource_folders = [
     "../shared/catalog",
     "../shared/bingo",
     "../shared/rules",
+    "../shared/design",
     "../shared/schemas",
 ]
 for rel_folder in test_resource_folders:

@@ -180,12 +180,11 @@ public enum TrainCatalogData {
         return nil
     }()
 
-    /// Prüft beide Katalog-Assets strikt und wirft `CatalogLoadError`, bevor Datenbank-Schreibzugriffe erfolgen.
+    /// Prüft sämtliche gebündelten Shared-Ressourcen strikt, bevor Datenbank-Schreibzugriffe erfolgen.
     @discardableResult
     public static func requireValidCatalog() throws -> SharedResourceLoader.TrainCatalogDTO {
-        let trainDTO = try trainCatalogResult.get()
-        _ = try photoCatalogResult.get()
-        return trainDTO
+        try SharedResourceLoader.validateAllResources()
+        return try trainCatalogResult.get()
     }
 
     // MARK: Public Catalog Accessors

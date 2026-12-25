@@ -29,6 +29,27 @@ guard let path = candidates.first(where: { fm.fileExists(atPath: $0) }) else {
     exit(1)
 }
 let rawData = try Data(contentsOf: URL(fileURLWithPath: path))
+let rulesRelativeTarget = "ios/Assets.xcassets/GamificationRules.dataset/gamification.json"
+var rulesCandidates: [String] = []
+if #filePath.hasPrefix("/") {
+    let scriptRepoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+    rulesCandidates.append(scriptRepoRoot.appendingPathComponent(rulesRelativeTarget).path)
+}
+rulesCandidates.append(contentsOf: [
+    rulesRelativeTarget,
+    "../\(rulesRelativeTarget)",
+    "../../\(rulesRelativeTarget)",
+    "../../../\(rulesRelativeTarget)",
+    "Assets.xcassets/GamificationRules.dataset/gamification.json"
+])
+if let rulesPath = rulesCandidates.first(where: { fm.fileExists(atPath: $0) }) {
+    let rulesData = try Data(contentsOf: URL(fileURLWithPath: rulesPath))
+    try BingoCatalog.configureRules(from: rulesData)
+}
 let payload = try JSONDecoder().decode(BingoCatalogPayload.self, from: rawData)
 precondition(payload.schemaVersion == BingoCatalog.expectedSchemaVersion)
 precondition(payload.eligibleTrainScope == BingoCatalog.expectedTrainScope)

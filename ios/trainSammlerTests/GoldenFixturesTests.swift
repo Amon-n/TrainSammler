@@ -1429,8 +1429,9 @@ final class GoldenFixturesTests: XCTestCase {
     // MARK: - Extra Phase-B Safety Test
 
     func testPhaseBResourceValidationSafety() throws {
-        // 1. Live bundled catalog passes strict validation cleanly
+        // 1. Live bundled catalog and all shared resources pass strict validation cleanly
         XCTAssertNil(TrainCatalogData.validationError)
+        XCTAssertNoThrow(try SharedResourceLoader.validateAllResources())
         let validCatalog = try TrainCatalogData.requireValidCatalog()
         XCTAssertEqual(validCatalog.schemaVersion, SharedResourceLoader.expectedSchemaVersion)
         XCTAssertFalse(validCatalog.trains.isEmpty)
@@ -1473,25 +1474,60 @@ final class GoldenFixturesTests: XCTestCase {
         }
         XCTAssertThrowsError(try BingoCatalog.decode(from: mismatchedSymbolBingo))
 
-        // 3. TrainCatalogDTO decoder rejects corrupt JSON and validates exact contract invariants.
-        //    Note: SharedResourceLoader.decodeTrainCatalog() is private and not exposed as validateTrainCatalog(data:).
+        // 3. Direct negative tests of production SharedResourceLoader.decodeTrainCatalog(from:validAssetNames:legacyAssetNames:)
+        let validPhotoData = try Self.loadData("shared/catalog/photos.json")
+        let validPhotos = try SharedResourceLoader.decodePhotoCatalog(from: validPhotoData)
+        let validAssetNames = Set(validPhotos.photos.map(\.assetName))
+        let legacyAssetNames = Set(validPhotos.photos.filter(\.isLegacyAsset).map(\.assetName))
+        XCTAssertTrue(legacyAssetNames.contains("et_423"))
+
         let validTrainData = try Self.loadData("shared/catalog/trains.json")
-        let decodedTrain = try JSONDecoder().decode(SharedResourceLoader.TrainCatalogDTO.self, from: validTrainData)
-        XCTAssertEqual(decodedTrain.schemaVersion, SharedResourceLoader.expectedSchemaVersion)
-        XCTAssertFalse(decodedTrain.trains.isEmpty)
-        XCTAssertEqual(decodedTrain.legacy423430CatalogID, SharedResourceLoader.canonicalLegacy423430ID)
-        XCTAssertFalse(decodedTrain.trains.contains { $0.catalogID == SharedResourceLoader.canonicalLegacy423430ID })
+        let decodedTrain = try SharedResourceLoader.decodeTrainCatalog(
+            from: validTrainData,
+            validAssetNames: validAssetNames,
+            legacyAssetNames: legacyAssetNames
+        )
+        XCTAssertEqual(decodedTrain.trains.count, 50)
 
-        XCTAssertThrowsError(try JSONDecoder().decode(SharedResourceLoader.TrainCatalogDTO.self, from: Data("{not-json".utf8)))
+        // Corrupt JSON
+        XCTAssertThrowsError(try SharedResourceLoader.decodeTrainCatalog(from: Data("{not-json".utf8))) { error in
+            guard case CatalogLoadError.decodeFailed = error else {
+                return XCTFail("Expected decodeFailed, got \(error)")
+            }
+        }
 
+        // Wrong schemaVersion
         let wrongVersionTrainData = try mutateJSON(validTrainData) { $0["schemaVersion"] = 2 }
-        let wrongVersionTrain = try JSONDecoder().decode(SharedResourceLoader.TrainCatalogDTO.self, from: wrongVersionTrainData)
-        XCTAssertNotEqual(wrongVersionTrain.schemaVersion, SharedResourceLoader.expectedSchemaVersion)
+        XCTAssertThrowsError(try SharedResourceLoader.decodeTrainCatalog(from: wrongVersionTrainData)) { error in
+            guard case CatalogLoadError.unsupportedSchemaVersion(_, let found, let expected) = error else {
+                return XCTFail("Expected unsupportedSchemaVersion, got \(error)")
+            }
+            XCTAssertEqual(found, 2)
+            XCTAssertEqual(expected, SharedResourceLoader.expectedSchemaVersion)
+        }
 
+        // Empty catalog
         let emptyTrainsData = try mutateJSON(validTrainData) { $0["trains"] = [] }
-        let emptyTrains = try JSONDecoder().decode(SharedResourceLoader.TrainCatalogDTO.self, from: emptyTrainsData)
-        XCTAssertTrue(emptyTrains.trains.isEmpty)
+        XCTAssertThrowsError(try SharedResourceLoader.decodeTrainCatalog(from: emptyTrainsData)) { error in
+            guard case CatalogLoadError.emptyCatalog = error else {
+                return XCTFail("Expected emptyCatalog, got \(error)")
+            }
+        }
 
+        // Duplicate catalogID
+        let dupTrainData = try mutateJSON(validTrainData) { dict in
+            if var trains = dict["trains"] as? [[String: Any]], let first = trains.first {
+                trains.append(first)
+                dict["trains"] = trains
+            }
+        }
+        XCTAssertThrowsError(try SharedResourceLoader.decodeTrainCatalog(from: dupTrainData)) { error in
+            guard case CatalogLoadError.duplicateCatalogID = error else {
+                return XCTFail("Expected duplicateCatalogID, got \(error)")
+            }
+        }
+
+        // Legacy placeholder ID inside active trains
         let legacyInjectedData = try mutateJSON(validTrainData) { dict in
             if var trains = dict["trains"] as? [[String: Any]], var sample = trains.first {
                 sample["catalogID"] = SharedResourceLoader.canonicalLegacy423430ID
@@ -1499,8 +1535,132 @@ final class GoldenFixturesTests: XCTestCase {
                 dict["trains"] = trains
             }
         }
-        let legacyInjected = try JSONDecoder().decode(SharedResourceLoader.TrainCatalogDTO.self, from: legacyInjectedData)
-        XCTAssertTrue(legacyInjected.trains.contains { $0.catalogID == SharedResourceLoader.canonicalLegacy423430ID })
+        XCTAssertThrowsError(try SharedResourceLoader.decodeTrainCatalog(from: legacyInjectedData)) { error in
+            guard case CatalogLoadError.legacyIDPresentInActiveTrains = error else {
+                return XCTFail("Expected legacyIDPresentInActiveTrains, got \(error)")
+            }
+        }
+
+        // Broken legacySeriesCodeToCatalogID reference
+        let brokenLegacyRefData = try mutateJSON(validTrainData) { dict in
+            if var legacyMap = dict["legacySeriesCodeToCatalogID"] as? [String: String] {
+                legacyMap["BR 999"] = "nonexistent_catalog_id"
+                dict["legacySeriesCodeToCatalogID"] = legacyMap
+            }
+        }
+        XCTAssertThrowsError(try SharedResourceLoader.decodeTrainCatalog(from: brokenLegacyRefData)) { error in
+            guard case CatalogLoadError.invalidReference = error else {
+                return XCTFail("Expected invalidReference, got \(error)")
+            }
+        }
+
+        // Missing photo asset reference
+        let missingAssetRefData = try mutateJSON(validTrainData) { dict in
+            if var trains = dict["trains"] as? [[String: Any]], !trains.isEmpty {
+                trains[0]["assetName"] = "nonexistent_photo_asset"
+                dict["trains"] = trains
+            }
+        }
+        XCTAssertThrowsError(
+            try SharedResourceLoader.decodeTrainCatalog(
+                from: missingAssetRefData,
+                validAssetNames: validAssetNames,
+                legacyAssetNames: legacyAssetNames
+            )
+        ) { error in
+            guard case CatalogLoadError.invalidReference = error else {
+                return XCTFail("Expected invalidReference, got \(error)")
+            }
+        }
+
+        // Active train referencing legacy photo asset (et_423)
+        let legacyAssetRefData = try mutateJSON(validTrainData) { dict in
+            if var trains = dict["trains"] as? [[String: Any]], !trains.isEmpty {
+                trains[0]["galleryAssetNames"] = ["et_423"]
+                dict["trains"] = trains
+            }
+        }
+        XCTAssertThrowsError(
+            try SharedResourceLoader.decodeTrainCatalog(
+                from: legacyAssetRefData,
+                validAssetNames: validAssetNames,
+                legacyAssetNames: legacyAssetNames
+            )
+        ) { error in
+            guard case CatalogLoadError.invalidReference = error else {
+                return XCTFail("Expected invalidReference, got \(error)")
+            }
+        }
+
+        // 4. Direct negative tests of decodePhotoCatalog(from:)
+        XCTAssertThrowsError(try SharedResourceLoader.decodePhotoCatalog(from: Data("{bad".utf8)))
+        let wrongVersionPhoto = try mutateJSON(validPhotoData) { $0["schemaVersion"] = 7 }
+        XCTAssertThrowsError(try SharedResourceLoader.decodePhotoCatalog(from: wrongVersionPhoto))
+        let dupPhoto = try mutateJSON(validPhotoData) { dict in
+            if var photos = dict["photos"] as? [[String: Any]], let first = photos.first {
+                photos.append(first)
+                dict["photos"] = photos
+            }
+        }
+        XCTAssertThrowsError(try SharedResourceLoader.decodePhotoCatalog(from: dupPhoto)) { error in
+            guard case CatalogLoadError.duplicateAssetName = error else {
+                return XCTFail("Expected duplicateAssetName, got \(error)")
+            }
+        }
+        let badFocalPhoto = try mutateJSON(validPhotoData) { dict in
+            if var photos = dict["photos"] as? [[String: Any]], !photos.isEmpty {
+                photos[0]["focalPoint"] = ["x": 1.5, "y": 0.5]
+                dict["photos"] = photos
+            }
+        }
+        XCTAssertThrowsError(try SharedResourceLoader.decodePhotoCatalog(from: badFocalPhoto)) { error in
+            guard case CatalogLoadError.invalidFocalPoint = error else {
+                return XCTFail("Expected invalidFocalPoint, got \(error)")
+            }
+        }
+
+        // 5. Direct negative tests of decodeGamificationRules(from:)
+        let validGamData = try Self.loadData("shared/rules/gamification.json")
+        XCTAssertNoThrow(try SharedResourceLoader.decodeGamificationRules(from: validGamData))
+        XCTAssertThrowsError(try SharedResourceLoader.decodeGamificationRules(from: Data("{bad".utf8)))
+        let wrongVersionGam = try mutateJSON(validGamData) { $0["schemaVersion"] = 99 }
+        XCTAssertThrowsError(try SharedResourceLoader.decodeGamificationRules(from: wrongVersionGam))
+        let badScopeGam = try mutateJSON(validGamData) { dict in
+            if var bingo = dict["bingo"] as? [String: Any] {
+                bingo["eligibleTrainScope"] = "ALL"
+                dict["bingo"] = bingo
+            }
+        }
+        XCTAssertThrowsError(try SharedResourceLoader.decodeGamificationRules(from: badScopeGam))
+        let badQuotaGam = try mutateJSON(validGamData) { dict in
+            if var bingo = dict["bingo"] as? [String: Any],
+               var quotas = bingo["quotas"] as? [String: Any],
+               var q3 = quotas["3"] as? [String: Any] {
+                q3["realistic"] = [1, 1, 1, 1]
+                quotas["3"] = q3
+                bingo["quotas"] = quotas
+                dict["bingo"] = bingo
+            }
+        }
+        XCTAssertThrowsError(try SharedResourceLoader.decodeGamificationRules(from: badQuotaGam))
+
+        // 6. Direct negative tests of decodeDesignTokens(from:)
+        let validTokensData = try Self.loadData("shared/design/tokens.json")
+        XCTAssertNoThrow(try SharedResourceLoader.decodeDesignTokens(from: validTokensData))
+        XCTAssertThrowsError(try SharedResourceLoader.decodeDesignTokens(from: Data("{bad".utf8)))
+        let wrongVersionTokens = try mutateJSON(validTokensData) { $0["schemaVersion"] = 5 }
+        XCTAssertThrowsError(try SharedResourceLoader.decodeDesignTokens(from: wrongVersionTokens))
+        let badRGBATokens = try mutateJSON(validTokensData) { dict in
+            if var colors = dict["colors"] as? [String: Any],
+               var solid = colors["solid"] as? [String: Any],
+               var sig = solid["signalRed"] as? [String: Any] {
+                sig["rgba"] = [1.5, 0.0, 0.0, 1.0]
+                solid["signalRed"] = sig
+                colors["solid"] = solid
+                dict["colors"] = colors
+            }
+        }
+        XCTAssertThrowsError(try SharedResourceLoader.decodeDesignTokens(from: badRGBATokens))
 
         // Verify DataSeeder succeeds with live valid catalog and is idempotent
         let (_, context, _) = try seededContext()

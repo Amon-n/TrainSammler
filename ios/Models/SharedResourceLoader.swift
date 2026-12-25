@@ -16,7 +16,11 @@ public enum CatalogLoadError: LocalizedError, Sendable {
     case invalidLegacyID(expected: String, found: String)
     case legacyIDPresentInActiveTrains(id: String)
     case duplicateCatalogID(id: String)
+    case duplicateAssetName(name: String)
     case invalidFocalPoint(assetName: String)
+    case invalidReference(context: String, detail: String)
+    case invalidRule(name: String, detail: String)
+    case invalidDesignToken(name: String, detail: String)
 
     public var errorDescription: String? {
         switch self {
@@ -34,8 +38,16 @@ public enum CatalogLoadError: LocalizedError, Sendable {
             return "Altbestand-ID „\(id)“ darf nicht im aktiven Zugkatalog enthalten sein."
         case .duplicateCatalogID(let id):
             return "Doppelte catalogID im Zugkatalog: „\(id)“."
+        case .duplicateAssetName(let name):
+            return "Doppelter assetName im Fotokatalog: „\(name)“."
         case .invalidFocalPoint(let assetName):
             return "Ungültiger Fokuspunkt für Foto-Asset „\(assetName)“."
+        case .invalidReference(let context, let detail):
+            return "Ungültige Referenz in „\(context)“: \(detail)"
+        case .invalidRule(let name, let detail):
+            return "Ungültige Regelkonfiguration in „\(name)“: \(detail)"
+        case .invalidDesignToken(let name, let detail):
+            return "Ungültiges Design-Token in „\(name)“: \(detail)"
         }
     }
 }
@@ -272,41 +284,70 @@ public enum SharedResourceLoader {
 
     // MARK: Cached Results (decoded once)
 
-    private static let cachedTrainCatalogResult: Result<TrainCatalogDTO, Error> = {
-        do {
-            return .success(try decodeTrainCatalog())
-        } catch {
-            return .failure(error)
-        }
-    }()
-
     private static let cachedPhotoCatalogResult: Result<PhotoCatalogDTO, Error> = {
         do {
-            return .success(try decodePhotoCatalog())
+            let assetName = "PhotoCatalog"
+            guard let data = NSDataAsset(name: assetName)?.data else {
+                throw CatalogLoadError.missingAsset(name: assetName)
+            }
+            return .success(try decodePhotoCatalog(from: data))
         } catch {
             return .failure(error)
         }
     }()
 
-    private static let cachedGamificationRules: GamificationRulesDTO = {
-        guard let data = NSDataAsset(name: "GamificationRules")?.data,
-              let decoded = try? JSONDecoder().decode(GamificationRulesDTO.self, from: data),
-              decoded.schemaVersion == expectedSchemaVersion else {
-            return fallbackGamificationRules
+    private static let cachedTrainCatalogResult: Result<TrainCatalogDTO, Error> = {
+        do {
+            let assetName = "TrainCatalog"
+            guard let data = NSDataAsset(name: assetName)?.data else {
+                throw CatalogLoadError.missingAsset(name: assetName)
+            }
+            let validAssets: Set<String>?
+            let legacyAssets: Set<String>
+            if case .success(let photos) = cachedPhotoCatalogResult {
+                validAssets = Set(photos.photos.map(\.assetName))
+                legacyAssets = Set(photos.photos.filter(\.isLegacyAsset).map(\.assetName))
+            } else {
+                validAssets = nil
+                legacyAssets = []
+            }
+            return .success(
+                try decodeTrainCatalog(
+                    from: data,
+                    validAssetNames: validAssets,
+                    legacyAssetNames: legacyAssets
+                )
+            )
+        } catch {
+            return .failure(error)
         }
-        return decoded
     }()
 
-    private static let cachedDesignTokens: DesignTokensDTO = {
-        guard let data = NSDataAsset(name: "DesignTokens")?.data,
-              let decoded = try? JSONDecoder().decode(DesignTokensDTO.self, from: data),
-              decoded.schemaVersion == expectedSchemaVersion else {
-            return fallbackDesignTokens
+    private static let cachedGamificationRulesResult: Result<GamificationRulesDTO, Error> = {
+        do {
+            let assetName = "GamificationRules"
+            guard let data = NSDataAsset(name: assetName)?.data else {
+                throw CatalogLoadError.missingAsset(name: assetName)
+            }
+            return .success(try decodeGamificationRules(from: data))
+        } catch {
+            return .failure(error)
         }
-        return decoded
     }()
 
-    // MARK: Public Loading API
+    private static let cachedDesignTokensResult: Result<DesignTokensDTO, Error> = {
+        do {
+            let assetName = "DesignTokens"
+            guard let data = NSDataAsset(name: assetName)?.data else {
+                throw CatalogLoadError.missingAsset(name: assetName)
+            }
+            return .success(try decodeDesignTokens(from: data))
+        } catch {
+            return .failure(error)
+        }
+    }()
+
+    // MARK: Public Loading & Validation API
 
     public static func loadTrainCatalog() throws -> TrainCatalogDTO {
         try cachedTrainCatalogResult.get()
@@ -316,21 +357,31 @@ public enum SharedResourceLoader {
         try cachedPhotoCatalogResult.get()
     }
 
-    public static func loadGamificationRules() -> GamificationRulesDTO {
-        cachedGamificationRules
+    public static func loadGamificationRules() throws -> GamificationRulesDTO {
+        try cachedGamificationRulesResult.get()
     }
 
-    public static func loadDesignTokens() -> DesignTokensDTO {
-        cachedDesignTokens
+    public static func loadDesignTokens() throws -> DesignTokensDTO {
+        try cachedDesignTokensResult.get()
     }
 
-    // MARK: Private Decoders & Validation
+    /// Prüft alle fünf gebündelten Shared-Ressourcen strikt, bevor Datenbank-Schreibzugriffe erfolgen.
+    public static func validateAllResources() throws {
+        _ = try cachedPhotoCatalogResult.get()
+        _ = try cachedTrainCatalogResult.get()
+        _ = try cachedGamificationRulesResult.get()
+        _ = try cachedDesignTokensResult.get()
+        try BingoCatalog.validateBundledCatalog()
+    }
 
-    private static func decodeTrainCatalog() throws -> TrainCatalogDTO {
+    // MARK: Public Decoders & Validators (directly unit-testable)
+
+    public static func decodeTrainCatalog(
+        from data: Data,
+        validAssetNames: Set<String>? = nil,
+        legacyAssetNames: Set<String> = []
+    ) throws -> TrainCatalogDTO {
         let assetName = "TrainCatalog"
-        guard let data = NSDataAsset(name: assetName)?.data else {
-            throw CatalogLoadError.missingAsset(name: assetName)
-        }
         let dto: TrainCatalogDTO
         do {
             dto = try JSONDecoder().decode(TrainCatalogDTO.self, from: data)
@@ -354,6 +405,20 @@ public enum SharedResourceLoader {
         guard !dto.trains.isEmpty else {
             throw CatalogLoadError.emptyCatalog(name: assetName)
         }
+        if let validAssetNames {
+            if !validAssetNames.contains(dto.legacyPlaceholder.assetName) {
+                throw CatalogLoadError.invalidReference(
+                    context: "legacyPlaceholder",
+                    detail: "assetName '\(dto.legacyPlaceholder.assetName)' fehlt in PhotoCatalog."
+                )
+            }
+            for gName in dto.legacyPlaceholder.galleryAssetNames where !validAssetNames.contains(gName) {
+                throw CatalogLoadError.invalidReference(
+                    context: "legacyPlaceholder",
+                    detail: "galleryAsset '\(gName)' fehlt in PhotoCatalog."
+                )
+            }
+        }
         var seenIDs = Set<String>()
         for train in dto.trains {
             if train.catalogID == dto.legacy423430CatalogID {
@@ -362,15 +427,52 @@ public enum SharedResourceLoader {
             if !seenIDs.insert(train.catalogID).inserted {
                 throw CatalogLoadError.duplicateCatalogID(id: train.catalogID)
             }
+            if train.assetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw CatalogLoadError.invalidReference(
+                    context: train.catalogID,
+                    detail: "assetName darf nicht leer sein."
+                )
+            }
+            if let validAssetNames {
+                if !validAssetNames.contains(train.assetName) {
+                    throw CatalogLoadError.invalidReference(
+                        context: train.catalogID,
+                        detail: "assetName '\(train.assetName)' fehlt in PhotoCatalog."
+                    )
+                }
+                if legacyAssetNames.contains(train.assetName) {
+                    throw CatalogLoadError.invalidReference(
+                        context: train.catalogID,
+                        detail: "Legacy-Asset '\(train.assetName)' darf nicht von aktivem Zug genutzt werden."
+                    )
+                }
+                for gName in train.galleryAssetNames {
+                    if !validAssetNames.contains(gName) {
+                        throw CatalogLoadError.invalidReference(
+                            context: train.catalogID,
+                            detail: "galleryAsset '\(gName)' fehlt in PhotoCatalog."
+                        )
+                    }
+                    if legacyAssetNames.contains(gName) {
+                        throw CatalogLoadError.invalidReference(
+                            context: train.catalogID,
+                            detail: "Legacy-Asset '\(gName)' darf nicht in Galerie eines aktiven Zugs genutzt werden."
+                        )
+                    }
+                }
+            }
+        }
+        for (seriesCode, targetID) in dto.legacySeriesCodeToCatalogID where !seenIDs.contains(targetID) {
+            throw CatalogLoadError.invalidReference(
+                context: "legacySeriesCodeToCatalogID[\(seriesCode)]",
+                detail: "Ziel-catalogID '\(targetID)' existiert nicht in aktiven Zügen."
+            )
         }
         return dto
     }
 
-    private static func decodePhotoCatalog() throws -> PhotoCatalogDTO {
+    public static func decodePhotoCatalog(from data: Data) throws -> PhotoCatalogDTO {
         let assetName = "PhotoCatalog"
-        guard let data = NSDataAsset(name: assetName)?.data else {
-            throw CatalogLoadError.missingAsset(name: assetName)
-        }
         let dto: PhotoCatalogDTO
         do {
             dto = try JSONDecoder().decode(PhotoCatalogDTO.self, from: data)
@@ -387,96 +489,221 @@ public enum SharedResourceLoader {
         guard !dto.photos.isEmpty else {
             throw CatalogLoadError.emptyCatalog(name: assetName)
         }
+        let dx = dto.defaultFocalPoint.x
+        let dy = dto.defaultFocalPoint.y
+        if !dx.isFinite || !dy.isFinite || !(0.0...1.0).contains(dx) || !(0.0...1.0).contains(dy) {
+            throw CatalogLoadError.invalidFocalPoint(assetName: "defaultFocalPoint")
+        }
+        var seenAssets = Set<String>()
         for photo in dto.photos {
+            if !seenAssets.insert(photo.assetName).inserted {
+                throw CatalogLoadError.duplicateAssetName(name: photo.assetName)
+            }
             let x = photo.focalPoint.x
             let y = photo.focalPoint.y
-            if !(0.0...1.0).contains(x) || !(0.0...1.0).contains(y) {
+            if !x.isFinite || !y.isFinite || !(0.0...1.0).contains(x) || !(0.0...1.0).contains(y) {
                 throw CatalogLoadError.invalidFocalPoint(assetName: photo.assetName)
             }
         }
         return dto
     }
 
-    // MARK: Preview-only compile-time fallbacks (exact v2.1 parity)
+    public static func decodeGamificationRules(from data: Data) throws -> GamificationRulesDTO {
+        let assetName = "GamificationRules"
+        let dto: GamificationRulesDTO
+        do {
+            dto = try JSONDecoder().decode(GamificationRulesDTO.self, from: data)
+        } catch {
+            throw CatalogLoadError.decodeFailed(name: assetName, underlying: error.localizedDescription)
+        }
+        guard dto.schemaVersion == expectedSchemaVersion else {
+            throw CatalogLoadError.unsupportedSchemaVersion(
+                name: assetName,
+                found: dto.schemaVersion,
+                expected: expectedSchemaVersion
+            )
+        }
+        guard dto.spotting.firstCatchMultiplier >= 1 else {
+            throw CatalogLoadError.invalidRule(name: assetName, detail: "firstCatchMultiplier muss >= 1 sein.")
+        }
+        guard dto.spotting.uniqueTzBonusPoints >= 0 else {
+            throw CatalogLoadError.invalidRule(name: assetName, detail: "uniqueTzBonusPoints muss >= 0 sein.")
+        }
+        guard dto.progression.levelStepXP >= 1, dto.progression.minLevel >= 1 else {
+            throw CatalogLoadError.invalidRule(name: assetName, detail: "levelStepXP und minLevel müssen >= 1 sein.")
+        }
+        let requiredRanks: Set<String> = ["beginner", "scout", "enthusiast", "master", "legend"]
+        let rankIDs = Set(dto.progression.ranks.map(\.id))
+        guard requiredRanks.isSubset(of: rankIDs) else {
+            throw CatalogLoadError.invalidRule(name: assetName, detail: "Pflicht-Ränge fehlen in progression.ranks.")
+        }
+        var prevScore = -1
+        for rank in dto.progression.ranks {
+            if rank.minScore < prevScore {
+                throw CatalogLoadError.invalidRule(name: assetName, detail: "progression.ranks ist nicht aufsteigend nach minScore sortiert.")
+            }
+            prevScore = rank.minScore
+        }
+        guard dto.bingo.eligibleTrainScope == "ICE_IC_ONLY" else {
+            throw CatalogLoadError.invalidRule(name: assetName, detail: "bingo.eligibleTrainScope muss 'ICE_IC_ONLY' sein.")
+        }
+        for size in [3, 4, 5] {
+            let key = "\(size)"
+            guard let pair = dto.bingo.quotas[key] else {
+                throw CatalogLoadError.invalidRule(name: assetName, detail: "bingo.quotas['\(key)'] fehlt.")
+            }
+            let expectedCells = size * size - (dto.bingo.jokerPositionByGridSize[key] != nil ? 1 : 0)
+            for (modeName, values) in [("realistic", pair.realistic), ("chaos", pair.chaos)] {
+                guard values.count == 4, values.allSatisfy({ $0 >= 0 }), values.reduce(0, +) == expectedCells else {
+                    throw CatalogLoadError.invalidRule(
+                        name: assetName,
+                        detail: "bingo.quotas['\(key)'].\(modeName) muss 4 nicht-negative Werte mit Summe \(expectedCells) enthalten."
+                    )
+                }
+            }
+        }
+        guard !dto.achievements.isEmpty else {
+            throw CatalogLoadError.invalidRule(name: assetName, detail: "achievements darf nicht leer sein.")
+        }
+        var seenAchievementIDs = Set<String>()
+        for ach in dto.achievements {
+            if ach.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                !seenAchievementIDs.insert(ach.id).inserted {
+                throw CatalogLoadError.invalidRule(name: assetName, detail: "Leere oder doppelte Achievement-ID '\(ach.id)'.")
+            }
+            if ach.metric.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw CatalogLoadError.invalidRule(name: assetName, detail: "Leere metric bei Achievement '\(ach.id)'.")
+            }
+        }
+        return dto
+    }
 
-    private static let fallbackGamificationRules = GamificationRulesDTO(
-        schemaVersion: 1,
+    public static func decodeDesignTokens(from data: Data) throws -> DesignTokensDTO {
+        let assetName = "DesignTokens"
+        let dto: DesignTokensDTO
+        do {
+            dto = try JSONDecoder().decode(DesignTokensDTO.self, from: data)
+        } catch {
+            throw CatalogLoadError.decodeFailed(name: assetName, underlying: error.localizedDescription)
+        }
+        guard dto.schemaVersion == expectedSchemaVersion else {
+            throw CatalogLoadError.unsupportedSchemaVersion(
+                name: assetName,
+                found: dto.schemaVersion,
+                expected: expectedSchemaVersion
+            )
+        }
+        guard !dto.colors.adaptive.isEmpty,
+              !dto.colors.solid.isEmpty,
+              !dto.colors.gradients.isEmpty,
+              !dto.colors.bingoRarity.isEmpty,
+              !dto.spacing.isEmpty,
+              !dto.radius.isEmpty,
+              !dto.shadow.isEmpty,
+              !dto.motion.isEmpty else {
+            throw CatalogLoadError.invalidDesignToken(name: assetName, detail: "Mindestens eine Pflicht-Token-Gruppe ist leer.")
+        }
+        func checkRGBA(_ rgba: [Double], token: String) throws {
+            guard rgba.count == 4, rgba.allSatisfy({ $0.isFinite && (0.0...1.0).contains($0) }) else {
+                throw CatalogLoadError.invalidDesignToken(name: assetName, detail: "Ungültiger RGBA-Wert bei '\(token)'.")
+            }
+        }
+        for (key, value) in dto.colors.adaptive {
+            try checkRGBA(value.light.rgba, token: "colors.adaptive.\(key).light")
+            try checkRGBA(value.dark.rgba, token: "colors.adaptive.\(key).dark")
+        }
+        for (key, value) in dto.colors.solid {
+            try checkRGBA(value.rgba, token: "colors.solid.\(key)")
+        }
+        for (key, value) in dto.colors.bingoRarity {
+            try checkRGBA(value.light.rgba, token: "colors.bingoRarity.\(key).light")
+            try checkRGBA(value.dark.rgba, token: "colors.bingoRarity.\(key).dark")
+        }
+        for (key, gradient) in dto.colors.gradients {
+            guard !gradient.stops.isEmpty else {
+                throw CatalogLoadError.invalidDesignToken(name: assetName, detail: "Leere stops bei gradient '\(key)'.")
+            }
+            for (idx, stop) in gradient.stops.enumerated() {
+                try checkRGBA(stop.rgba, token: "colors.gradients.\(key).stops[\(idx)]")
+            }
+        }
+        for (key, shadow) in dto.shadow {
+            try checkRGBA(shadow.light.rgba, token: "shadow.\(key).light")
+            try checkRGBA(shadow.dark.rgba, token: "shadow.\(key).dark")
+        }
+        return dto
+    }
+
+    #if DEBUG
+    fileprivate static var isRunningInXcodePreviews: Bool {
+        ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+    }
+
+    /// Minimaler neutraler Platzhalter ausschließlich für Xcode Previews (ohne doppelte Fachregeln).
+    fileprivate static let previewOnlyEmptyGamificationRules = GamificationRulesDTO(
+        schemaVersion: expectedSchemaVersion,
         spotting: SpottingRulesDTO(
-            firstCatchMultiplier: 2,
-            uniqueTzBonusPoints: 25,
+            firstCatchMultiplier: 1,
+            uniqueTzBonusPoints: 0,
             pendingIdentificationPoints: 0,
-            legacyUnlinkedFallbackPoints: 50,
-            rarityPoints: RarityPointsDTO(common: 100, uncommon: 250, rare: 500, legendary: 1500)
+            legacyUnlinkedFallbackPoints: 0,
+            rarityPoints: RarityPointsDTO(common: 0, uncommon: 0, rare: 0, legendary: 0)
         ),
-        progression: ProgressionRulesDTO(
-            levelStepXP: 1000,
-            minLevel: 1,
-            ranks: [
-                RankRuleDTO(id: "beginner", title: "Bahnsteig-Neuling", minScore: 0, iconKey: "walk_boarding"),
-                RankRuleDTO(id: "scout", title: "Gleis-Scout", minScore: 500, iconKey: "binoculars"),
-                RankRuleDTO(id: "enthusiast", title: "Zug-Enthusiast", minScore: 1500, iconKey: "train_solid"),
-                RankRuleDTO(id: "master", title: "Hauptbahnhof-Meister", minScore: 3000, iconKey: "star_circle"),
-                RankRuleDTO(id: "legend", title: "ICE-Legende", minScore: 6000, iconKey: "crown")
-            ]
-        ),
+        progression: ProgressionRulesDTO(levelStepXP: 1000, minLevel: 1, ranks: []),
         bingo: BingoRulesDTO(
             eligibleTrainScope: "ICE_IC_ONLY",
-            bingoBonusXP: 150,
-            recentBoardsHistoryCount: 3,
+            bingoBonusXP: 0,
+            recentBoardsHistoryCount: 0,
             gridSizes: [3, 4, 5],
             jokerPositionByGridSize: ["5": 12],
             minDistinctThemesOffset: 1,
-            rarityXP: BingoRarityXPDTO(everyday: 15, common: 25, uncommon: 45, rare: 90),
-            quotas: [
-                "3": BingoQuotaPairDTO(realistic: [3, 3, 2, 1], chaos: [2, 3, 3, 1]),
-                "4": BingoQuotaPairDTO(realistic: [6, 6, 3, 1], chaos: [4, 6, 4, 2]),
-                "5": BingoQuotaPairDTO(realistic: [8, 9, 5, 2], chaos: [6, 8, 7, 3])
-            ]
+            rarityXP: BingoRarityXPDTO(everyday: 0, common: 0, uncommon: 0, rare: 0),
+            quotas: [:]
         ),
-        achievements: [
-            AchievementRuleDTO(id: "first_spot", title: "Erster Halt", description: "Erste Zugsichtung erfasst", iconKey: "train_solid", colorKey: "blue", metric: "total_spottings", targetValue: 1, dynamicTarget: nil),
-            AchievementRuleDTO(id: "tz_hunter", title: "Triebzug-Jäger", description: "5 verschiedene Tz-Nummern", iconKey: "number_badge", colorKey: "teal", metric: "unique_tz_count", targetValue: 5, dynamicTarget: nil),
-            AchievementRuleDTO(id: "ice_expert", title: "Fernverkehrs-Profi", description: "5 Fernverkehrs-Baureihen", iconKey: "electric_circle", colorKey: "red", metric: "spotted_high_speed_models", targetValue: 5, dynamicTarget: nil),
-            AchievementRuleDTO(id: "regio_commuter", title: "Regio-Pendler", description: "5 Nahverkehrs-Baureihen", iconKey: "map", colorKey: "green", metric: "spotted_local_transit_models_with_legacy_423_430", targetValue: 5, dynamicTarget: nil),
-            AchievementRuleDTO(id: "special_luck", title: "Sonderzug-Glück", description: "Legendären Zug gesichtet", iconKey: "crown", colorKey: "orange", metric: "spotted_legendary_models", targetValue: 1, dynamicTarget: nil),
-            AchievementRuleDTO(id: "photo_spotter", title: "Foto-Spotter", description: "5 Sichtungen mit eigenem Foto", iconKey: "camera_aperture", colorKey: "purple", metric: "photo_spottings", targetValue: 5, dynamicTarget: nil),
-            AchievementRuleDTO(id: "station_hopper", title: "Bahnhofs-Hopper", description: "5 verschiedene Orte besucht", iconKey: "location_pin", colorKey: "indigo", metric: "unique_locations", targetValue: 5, dynamicTarget: nil),
-            AchievementRuleDTO(id: "bingo_champ", title: "Bingo-Champion", description: "Ein DB-Bingo gewonnen", iconKey: "trophy", colorKey: "yellow", metric: "achieved_bingos", targetValue: 1, dynamicTarget: nil),
-            AchievementRuleDTO(id: "pendler", title: "Pendler", description: "10 Nahverkehrssichtungen erfasst", iconKey: "ticket", colorKey: "green", metric: "local_transit_spottings", targetValue: 10, dynamicTarget: nil),
-            AchievementRuleDTO(id: "deutschlandticket_ultra", title: "Deutschlandticket-Ultra", description: "50 Nahverkehrssichtungen erfasst", iconKey: "train_circle", colorKey: "mint", metric: "local_transit_spottings", targetValue: 50, dynamicTarget: nil),
-            AchievementRuleDTO(id: "grossstadtkind", title: "Großstadtkind", description: "3 verschiedene S-Bahn-Baureihen", iconKey: "s_bahn_circle", colorKey: "teal", metric: "spotted_s_bahn_models", targetValue: 3, dynamicTarget: nil),
-            AchievementRuleDTO(id: "auf_dem_land", title: "Auf dem Land", description: "3 verschiedene Dieseltriebwagen", iconKey: "fuel_pump", colorKey: "brown", metric: "spotted_diesel_multiple_unit_models", targetValue: 3, dynamicTarget: nil),
-            AchievementRuleDTO(id: "zukunft_der_schiene", title: "Zukunft der Schiene", description: "Batterie- oder Wasserstoffzug gesichtet", iconKey: "battery_block", colorKey: "cyan", metric: "spotted_alternative_clean_propulsion_models", targetValue: 1, dynamicTarget: nil),
-            AchievementRuleDTO(id: "nahverkehrsexperte", title: "Nahverkehrsexperte", description: "Alle Regionalverkehr-Einträge gesichtet", iconKey: "verified_seal", colorKey: "green", metric: "spotted_regional_models", targetValue: nil, dynamicTarget: "active_regional_count")
-        ]
+        achievements: []
     )
 
-    private static let fallbackDesignTokens = DesignTokensDTO(
-        schemaVersion: 1,
-        colors: ColorsTokensDTO(
-            adaptive: [:],
-            solid: [:],
-            gradients: [:],
-            bingoRarity: [:]
-        ),
-        spacing: ["xxs": 4, "xs": 8, "sm": 12, "md": 16, "lg": 20, "xl": 24, "xxl": 32],
-        radius: ["chip": 10, "tile": 12, "card": 16, "hero": 20, "modal": 24],
+    fileprivate static let previewOnlyEmptyDesignTokens = DesignTokensDTO(
+        schemaVersion: expectedSchemaVersion,
+        colors: ColorsTokensDTO(adaptive: [:], solid: [:], gradients: [:], bingoRarity: [:]),
+        spacing: [:],
+        radius: [:],
         shadow: [:],
-        motion: [
-            "snappy": SpringMotionDTO(response: 0.30, dampingFraction: 0.84),
-            "gentle": SpringMotionDTO(response: 0.44, dampingFraction: 0.86)
-        ]
+        motion: [:]
     )
+    #endif
 }
 
 // MARK: - Convenience Singletons
 
 public enum SharedGamificationRules {
-    public static let current: SharedResourceLoader.GamificationRulesDTO = SharedResourceLoader.loadGamificationRules()
+    public static let current: SharedResourceLoader.GamificationRulesDTO = {
+        do {
+            return try SharedResourceLoader.loadGamificationRules()
+        } catch {
+            #if DEBUG
+            if SharedResourceLoader.isRunningInXcodePreviews {
+                return SharedResourceLoader.previewOnlyEmptyGamificationRules
+            }
+            #endif
+            preconditionFailure("Ungültige oder fehlende GamificationRules: \(error.localizedDescription)")
+        }
+    }()
 }
 
 public enum SharedDesignTokens {
-    public static let current: SharedResourceLoader.DesignTokensDTO = SharedResourceLoader.loadDesignTokens()
+    public static let current: SharedResourceLoader.DesignTokensDTO = {
+        do {
+            return try SharedResourceLoader.loadDesignTokens()
+        } catch {
+            #if DEBUG
+            if SharedResourceLoader.isRunningInXcodePreviews {
+                return SharedResourceLoader.previewOnlyEmptyDesignTokens
+            }
+            #endif
+            preconditionFailure("Ungültige oder fehlende DesignTokens: \(error.localizedDescription)")
+        }
+    }()
 }
 
 // MARK: - Canonical Icon Resolver
