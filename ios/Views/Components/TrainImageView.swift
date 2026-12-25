@@ -1,47 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Kuratierte Bildausschnitte für die 50 Katalog-Titelbilder, damit Fahrzeugfronten
-/// im Sammelkarten-Format nicht abgeschnitten werden (ohne Verzerrung oder schwarze Ränder).
+/// Kuratierte Bildausschnitte für Katalog-Titelbilder (geladen aus `SharedResourceLoader` / `PhotoCatalog`),
+/// damit Fahrzeugfronten im Sammelkarten-Format nicht abgeschnitten werden.
 public enum TrainImageFraming {
     public static func focalPoint(for assetName: String) -> UnitPoint {
-        switch assetName {
-        case "ice_regenbogen":        return UnitPoint(x: 0.15, y: 0.50)
-        case "ice_europa":            return UnitPoint(x: 0.08, y: 0.50)
-        case "ice_4_brd":             return UnitPoint(x: 0.18, y: 0.50)
-        case "ice_s":                 return UnitPoint(x: 0.22, y: 0.50)
-        case "ice_605_trainlab":      return UnitPoint(x: 0.18, y: 0.50)
-        case "ice_3_velaro":          return UnitPoint(x: 0.15, y: 0.50)
-        case "ice_3m_multi":          return UnitPoint(x: 0.08, y: 0.50)
-        case "ice_4":                 return UnitPoint(x: 0.16, y: 0.50)
-        case "ice_4_altengronau":     return UnitPoint(x: 0.12, y: 0.50)
-        case "ice_4_front":           return UnitPoint(x: 0.18, y: 0.50)
-        case "ice_t":                 return UnitPoint(x: 0.86, y: 0.50)
-        case "ice_1":                 return UnitPoint(x: 0.72, y: 0.50)
-        case "ice_l_cab":             return UnitPoint(x: 0.24, y: 0.50)
-        case "sbb_giruno_zurich":     return UnitPoint(x: 0.14, y: 0.50)
-        case "oebb_railjet":          return UnitPoint(x: 0.72, y: 0.50)
-        case "br_101":                return UnitPoint(x: 0.35, y: 0.50)
-        case "ic2_twindexx_cab":      return UnitPoint(x: 0.16, y: 0.50)
-        case "ic2_kiss":              return UnitPoint(x: 0.72, y: 0.50)
-        case "nightjet_cab":          return UnitPoint(x: 0.70, y: 0.50)
-        case "talent_2":              return UnitPoint(x: 0.88, y: 0.45)
-        case "mireo":                 return UnitPoint(x: 0.18, y: 0.50)
-        case "coradia_continental":   return UnitPoint(x: 0.16, y: 0.50)
-        case "coradia_lint":          return UnitPoint(x: 0.68, y: 0.50)
-        case "regio_shuttle_650":     return UnitPoint(x: 0.76, y: 0.50)
-        case "dosto_br146":           return UnitPoint(x: 0.22, y: 0.50)
-        case "stadler_kiss_regio":    return UnitPoint(x: 0.84, y: 0.50)
-        case "mireo_plus_b":          return UnitPoint(x: 0.14, y: 0.50)
-        case "flirt_akku":            return UnitPoint(x: 0.76, y: 0.50)
-        case "br_628_red":            return UnitPoint(x: 0.22, y: 0.50)
-        case "s_bahn_br430_rheinmain": return UnitPoint(x: 0.74, y: 0.50)
-        case "s_bahn_br481":          return UnitPoint(x: 0.40, y: 0.50)
-        case "s_bahn_br474":          return UnitPoint(x: 0.24, y: 0.50)
-        case "s_bahn_br490":          return UnitPoint(x: 0.36, y: 0.50)
-        case "s_bahn_br420":          return UnitPoint(x: 0.18, y: 0.50)
-        default:                      return .center
-        }
+        TrainCatalogData.focalPoint(for: assetName)
     }
 }
 

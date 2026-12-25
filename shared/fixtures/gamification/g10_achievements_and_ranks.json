@@ -1,0 +1,134 @@
+{
+  "fixtureId": "G10",
+  "description": "All 14 achievement definitions and target values (in exact StatsViewModel.swift order), all 5 rank thresholds with boundary tests, and level formula max(1, totalScore / 1000 + 1).",
+  "levelFormula": {
+    "levelStepXP": 1000,
+    "minLevel": 1,
+    "testCases": [
+      { "totalScore": 0, "expectedLevel": 1 },
+      { "totalScore": 999, "expectedLevel": 1 },
+      { "totalScore": 1000, "expectedLevel": 2 },
+      { "totalScore": 1999, "expectedLevel": 2 },
+      { "totalScore": 2000, "expectedLevel": 3 },
+      { "totalScore": 6000, "expectedLevel": 7 }
+    ]
+  },
+  "rankBoundaries": [
+    { "totalScore": 0, "expectedRankID": "beginner", "expectedRankTitle": "Bahnsteig-Neuling", "expectedPointsToNextRank": 500 },
+    { "totalScore": 499, "expectedRankID": "beginner", "expectedRankTitle": "Bahnsteig-Neuling", "expectedPointsToNextRank": 1 },
+    { "totalScore": 500, "expectedRankID": "scout", "expectedRankTitle": "Gleis-Scout", "expectedPointsToNextRank": 1000 },
+    { "totalScore": 1499, "expectedRankID": "scout", "expectedRankTitle": "Gleis-Scout", "expectedPointsToNextRank": 1 },
+    { "totalScore": 1500, "expectedRankID": "enthusiast", "expectedRankTitle": "Zug-Enthusiast", "expectedPointsToNextRank": 1500 },
+    { "totalScore": 2999, "expectedRankID": "enthusiast", "expectedRankTitle": "Zug-Enthusiast", "expectedPointsToNextRank": 1 },
+    { "totalScore": 3000, "expectedRankID": "master", "expectedRankTitle": "Hauptbahnhof-Meister", "expectedPointsToNextRank": 3000 },
+    { "totalScore": 5999, "expectedRankID": "master", "expectedRankTitle": "Hauptbahnhof-Meister", "expectedPointsToNextRank": 1 },
+    { "totalScore": 6000, "expectedRankID": "legend", "expectedRankTitle": "ICE-Legende", "expectedPointsToNextRank": null }
+  ],
+  "ranks": [
+    { "id": "beginner", "title": "Bahnsteig-Neuling", "minScore": 0, "iconSfSymbol": "figure.walk" },
+    { "id": "scout", "title": "Gleis-Scout", "minScore": 500, "iconSfSymbol": "binoculars.fill" },
+    { "id": "enthusiast", "title": "Zug-Enthusiast", "minScore": 1500, "iconSfSymbol": "tram.fill" },
+    { "id": "master", "title": "Hauptbahnhof-Meister", "minScore": 3000, "iconSfSymbol": "star.circle.fill" },
+    { "id": "legend", "title": "ICE-Legende", "minScore": 6000, "iconSfSymbol": "crown.fill" }
+  ],
+  "achievements": [
+    {
+      "id": "first_spot",
+      "title": "Erster Halt",
+      "description": "Erste Zugsichtung erfasst",
+      "targetValue": 1,
+      "dynamicTarget": null
+    },
+    {
+      "id": "tz_hunter",
+      "title": "Triebzug-Jäger",
+      "description": "5 verschiedene Tz-Nummern",
+      "targetValue": 5,
+      "dynamicTarget": null
+    },
+    {
+      "id": "ice_expert",
+      "title": "Fernverkehrs-Profi",
+      "description": "5 Fernverkehrs-Baureihen",
+      "targetValue": 5,
+      "dynamicTarget": null
+    },
+    {
+      "id": "regio_commuter",
+      "title": "Regio-Pendler",
+      "description": "5 Nahverkehrs-Baureihen",
+      "targetValue": 5,
+      "dynamicTarget": null
+    },
+    {
+      "id": "special_luck",
+      "title": "Sonderzug-Glück",
+      "description": "Legendären Zug gesichtet",
+      "targetValue": 1,
+      "dynamicTarget": null
+    },
+    {
+      "id": "photo_spotter",
+      "title": "Foto-Spotter",
+      "description": "5 Sichtungen mit eigenem Foto",
+      "targetValue": 5,
+      "dynamicTarget": null
+    },
+    {
+      "id": "station_hopper",
+      "title": "Bahnhofs-Hopper",
+      "description": "5 verschiedene Orte besucht",
+      "targetValue": 5,
+      "dynamicTarget": null
+    },
+    {
+      "id": "bingo_champ",
+      "title": "Bingo-Champion",
+      "description": "Ein DB-Bingo gewonnen",
+      "targetValue": 1,
+      "dynamicTarget": null
+    },
+    {
+      "id": "pendler",
+      "title": "Pendler",
+      "description": "10 Nahverkehrssichtungen erfasst",
+      "targetValue": 10,
+      "dynamicTarget": null
+    },
+    {
+      "id": "deutschlandticket_ultra",
+      "title": "Deutschlandticket-Ultra",
+      "description": "50 Nahverkehrssichtungen erfasst",
+      "targetValue": 50,
+      "dynamicTarget": null
+    },
+    {
+      "id": "grossstadtkind",
+      "title": "Großstadtkind",
+      "description": "3 verschiedene S-Bahn-Baureihen",
+      "targetValue": 3,
+      "dynamicTarget": null
+    },
+    {
+      "id": "auf_dem_land",
+      "title": "Auf dem Land",
+      "description": "3 verschiedene Dieseltriebwagen",
+      "targetValue": 3,
+      "dynamicTarget": null
+    },
+    {
+      "id": "zukunft_der_schiene",
+      "title": "Zukunft der Schiene",
+      "description": "Batterie- oder Wasserstoffzug gesichtet",
+      "targetValue": 1,
+      "dynamicTarget": null
+    },
+    {
+      "id": "nahverkehrsexperte",
+      "title": "Nahverkehrsexperte",
+      "description": "Alle Regionalverkehr-Einträge gesichtet",
+      "targetValue": 18,
+      "dynamicTarget": "active_regional_count"
+    }
+  ]
+}

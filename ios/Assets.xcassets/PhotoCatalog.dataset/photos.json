@@ -1,0 +1,1841 @@
+{
+  "schemaVersion": 1,
+  "defaultFocalPoint": {
+    "x": 0.5,
+    "y": 0.5
+  },
+  "allowedLicenses": {
+    "CC BY 2.0": "https://creativecommons.org/licenses/by/2.0/",
+    "CC BY 2.5": "https://creativecommons.org/licenses/by/2.5/",
+    "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
+    "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC BY-SA 2.0": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "CC BY-SA 3.0 de": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+    "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "CC0 / CC BY-SA 4.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "Public Domain": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "photos": [
+    {
+      "assetName": "ice_regenbogen",
+      "filename": "ice_regenbogen.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Strecke)",
+      "characteristicDescription": "Der berühmte ICE 3 mit sechsfarbigem Regenbogen-Zierstreifen für Toleranz und Vielfalt.",
+      "photographer": "Johannes Maximilian",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_403_026_2024-08-02_JM_5D413719.jpg",
+      "focalPoint": {
+        "x": 0.15,
+        "y": 0.5
+      },
+      "sha256": "63b794b9f1c70dfdcbdd308ffba78a10059d39bbb6b28d0ab8812b7f9a7c46a7"
+    },
+    {
+      "assetName": "ice_regenbogen_detail",
+      "filename": "ice_regenbogen_detail.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Regenbogen-Zierstreifen & Front",
+      "characteristicDescription": "Der charakteristische sechsfarbige Streifen und die Haifischnase des Triebzuges 304 München.",
+      "photographer": "Jedesto",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Regenbogen-ICE_in_Stuttgart.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "0bb5c575ac0cd738168c2da2d14c5b3450502c1441c2b534bfce494f1f664ee9"
+    },
+    {
+      "assetName": "ice_europa",
+      "filename": "ice_europa.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Europa-Zierstreifen)",
+      "characteristicDescription": "ICE 3M Triebzug mit blauem Europa-Streifen und europäischen Sternen als Botschafter für ein vereintes Europa.",
+      "photographer": "Johannes Maximilian",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_406_501_2024-08-02_JM_5D413712.jpg",
+      "focalPoint": {
+        "x": 0.08,
+        "y": 0.5
+      },
+      "sha256": "c3d05dca0893ecb6ea571aab37ed8ebfa82cafe6f7e17a5aea16e0a73c76551b"
+    },
+    {
+      "assetName": "ice_europa_detail",
+      "filename": "ice_europa_detail.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Europa-Sterne & Flagge",
+      "characteristicDescription": "Die europäischen Sterne und der blaue Kontraststreifen am Triebkopf von Tz 4601.",
+      "photographer": "universalamateur",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_%22Europa-Europe%22_End_2.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "06a0e4047bab245101391c267ba2833489a2775492aeef02a00539701884ba86"
+    },
+    {
+      "assetName": "ice_4_brd",
+      "filename": "ice_4_brd.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Jubiläumsdesign (Schwarz-Rot-Gold)",
+      "characteristicDescription": "Feierlicher Jubiläums-ICE 4 mit schwarz-rot-goldener Flaggen-Linierung an beiden Endwagen.",
+      "photographer": "Geogast",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_Bundesrepublik_Deutschland.jpg",
+      "focalPoint": {
+        "x": 0.18,
+        "y": 0.5
+      },
+      "sha256": "7be3993db9b6acaa6a31d0aee14418235a2dc95ed143788d41f95d054c970764"
+    },
+    {
+      "assetName": "ice_female_cab",
+      "filename": "ice_female_cab.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Female ICE Triebkopf",
+      "characteristicDescription": "Triebkopf Tz 9015 Mainz mit der auffälligen Female-ICE-Symbolbeklebung.",
+      "photographer": "Foobian",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Female_ICE_driving_end.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "e7051ea8ce16bd419972b68ec6128a054c5c516342ca8b56bcdca1c2bde2d6c8"
+    },
+    {
+      "assetName": "ice_female_restaurant",
+      "filename": "ice_female_restaurant.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Bordrestaurant Tz 9015",
+      "characteristicDescription": "Speisewagen mit besonderem Aktionsdesign zur Frauenförderung im Schienenverkehr.",
+      "photographer": "Foobian",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Female_ICE_Bordrestaurant.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "b17156ca9e68f8e47929bc3fda51cd254b9ce13bb4edd87c1b66bd3a0dd7f535"
+    },
+    {
+      "assetName": "ice_s",
+      "filename": "ice_s.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Hochgeschwindigkeits-Messzug",
+      "characteristicDescription": "Erprobungszug der DB Systemtechnik für Geschwindigkeiten bis 393 km/h.",
+      "photographer": "Bvcmz248.5 / DB Systemtechnik",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_S_410.jpg",
+      "focalPoint": {
+        "x": 0.22,
+        "y": 0.5
+      },
+      "sha256": "f9c4bf7675b51080a4b446a3f82f31018e15a7dc5d21505e0682c34740408807"
+    },
+    {
+      "assetName": "ice_s_run",
+      "filename": "ice_s_run.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Messfahrt bei 300+ km/h",
+      "characteristicDescription": "Erprobungszug der DB Systemtechnik bei einer Hochgeschwindigkeits-Testfahrt auf der Schnellfahrstrecke.",
+      "photographer": "Sebastian Terfloth User:Sese_Ingolstadt",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_S_Geisbergtunnel.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "a19663daf7c276936fce8abe2a3d6352af76b05bc74d1a384b488b7459a34dc0"
+    },
+    {
+      "assetName": "ice_605_trainlab",
+      "filename": "ice_605_trainlab.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Fahrendes Digitallabor",
+      "characteristicDescription": "Ehemaliger dieselgetriebener ICE-TD mit Kameras, Lidar und Sensoren am Triebkopf.",
+      "photographer": "Anton B. Krüger",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Das_advanced_TrainLab_mit_Sensorik_am_Endwagen.jpg",
+      "focalPoint": {
+        "x": 0.18,
+        "y": 0.5
+      },
+      "sha256": "b5cfadd23c475cdcd4497d765ff6773ccee7f6302cc7f7e991fab0553e3f8bda"
+    },
+    {
+      "assetName": "ice_605_sensors",
+      "filename": "ice_605_sensors.jpg",
+      "attributionSection": "special",
+      "isLegacyAsset": false,
+      "label": "Messfahrt & Sensorik",
+      "characteristicDescription": "Ehemaliger ICE-TD Triebzug bei der Sensor-Erprobung mit 5G-Antennen auf freier Strecke.",
+      "photographer": "Bybbisch94, Christian Gebhardt",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:20230916.Advanced_TrainLab.-011.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "ec351c5dc90b95e668c894ca495a834a1a394e55874848fe8a7bb793e3ccbb3e"
+    },
+    {
+      "assetName": "ice_1",
+      "filename": "ice_1.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Berlin Hbf)",
+      "characteristicDescription": "Der Ur-ICE von 1991 im Jubiläumsdesign bei der Ausfahrt aus Berlin Hbf.",
+      "photographer": "Matti Blume",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_1_Berlin_Hbf.jpg",
+      "focalPoint": {
+        "x": 0.72,
+        "y": 0.5
+      },
+      "sha256": "48675a3fb9c6e7a7b3371d6322ac3c0d9bb1b71be6e39da7ea8f60b3fda6a9ca"
+    },
+    {
+      "assetName": "ice_1_powerhead",
+      "filename": "ice_1_powerhead.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Klassischer Triebkopf",
+      "characteristicDescription": "Charakteristische, geschwungene Nase des Triebkopfes 401 mit DB-Keks ohne Fronttüren.",
+      "photographer": "Yannick Bammert",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Triebkopf_ICE_1_(4872423367).jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "3e59c00cfdf3ba46e101136713c46e435118977b67885fdee5ad7f45207e7b44"
+    },
+    {
+      "assetName": "ice_1_restaurant",
+      "filename": "ice_1_restaurant.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Buckelspeisewagen",
+      "characteristicDescription": "Das unverkennbare Bordrestaurant mit erhöhtem Dach – das absolute Wahrzeichen des ICE 1.",
+      "photographer": "Ra Boe / Wikipedia",
+      "license": "CC BY-SA 3.0 de",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Deutsche_Bahn_ICE_2020_-DBAG_Class_401_Speisewagen-_by_RaBoe00102.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "ccb68575e7adbd592c20b0793391c6172c8fe510497e8a8699cb002d41ac2723"
+    },
+    {
+      "assetName": "ice_1_interior",
+      "filename": "ice_1_interior.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Fahrgastabteil Redesign",
+      "characteristicDescription": "Modernisierter Fahrgastraum im Lebensdauerverlängerungs-Programm (LDV).",
+      "photographer": "MaxEmanuel",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_1-Abteil_zweiter_Klasse_nach_zweitem_Redesign.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "0dddd49ced75f1dc598e8a708def3aa772e4054afde36de2ff95939b1b6eef37"
+    },
+    {
+      "assetName": "ice_2",
+      "filename": "ice_2.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Berlin Hbf)",
+      "characteristicDescription": "Halbzug mit Triebkopf und Steuerwagen für das flexible Flügelungskonzept.",
+      "photographer": "RAIL P / Matti Blume",
+      "license": "CC0 / CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_2_Berlin_Hbf.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "dac603923e5024a4154eac27a12bb96fec116de093cc49b15cadc98ca0768b90"
+    },
+    {
+      "assetName": "ice_2_cab",
+      "filename": "ice_2_cab.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Steuerwagen 808 Front",
+      "characteristicDescription": "Der Steuerwagen mit integriertem Führerstand und Fahrgastabteil am Zugende.",
+      "photographer": "Falk2",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:J33_160_Bf_Hannover_Hbf,_808_003.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "43671325e3ab3af21992b9406b470c4be7e96f0f3494fc336bf7664c6ee37f81"
+    },
+    {
+      "assetName": "ice_2_front",
+      "filename": "ice_2_front.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Fahrgastraum Steuerwagen",
+      "characteristicDescription": "Reiseabteil im Steuerwagen mit charakteristischer Deckenbeleuchtung und bequemen Sitzen.",
+      "photographer": "L. Willms",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Passenger_compartment_of_an_ICE-2_driving_van_trailer.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "0383699f95de7b1bcbfd293f983f400f4db1e9559f7d725a93f60fdd7ed75b62"
+    },
+    {
+      "assetName": "ice_3_sfs",
+      "filename": "ice_3_sfs.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Schnellfahrstrecke 300 km/h",
+      "characteristicDescription": "Der Hochgeschwindigkeits-Klassiker mit 300 km/h auf der KRM-Neubaustrecke bei Weilbach.",
+      "photographer": "Joachim Seyferth",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_3_auf_der_Schnellfahrstrecke_K%C3%B6ln_-_Rhein-Main_bei_Weilbach.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "42c76b258f0afa42dbf42fd75d5729e837333f452b34c567bcbb186931ce5206"
+    },
+    {
+      "assetName": "ice_3_lounge",
+      "filename": "ice_3_lounge.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Lounge mit Lokführerblick",
+      "characteristicDescription": "Einzigartiger Lounge-Blick durch die Panoramascheibe direkt auf die Strecke.",
+      "photographer": "Sebastian Terfloth User:Sese_Ingolstadt",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Lounge_ICE_3.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "b1d635818b0326f21b9e156237d2dae683f9f2e77d359c44d3c3cbaaa4c3f246"
+    },
+    {
+      "assetName": "ice_3m_multi",
+      "filename": "ice_3m_multi.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Mehrsystem-Dachausrüstung",
+      "characteristicDescription": "Vier verschiedene Dachstromabnehmer für Bahnstrom in Deutschland, Frankreich, Belgien und den Niederlanden.",
+      "photographer": "InterCityExpress",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:406_001_-_DB_Fernverkehr_--_Eschweiler_-_2._April_2014_(14304734175).jpg",
+      "focalPoint": {
+        "x": 0.08,
+        "y": 0.5
+      },
+      "sha256": "b2acbf417fa8f8b821c06d6de4937637300e478d4eeef43470ca86b7e78c7d61"
+    },
+    {
+      "assetName": "ice_3_velaro",
+      "filename": "ice_3_velaro.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Aerodynamische Front",
+      "characteristicDescription": "Fließende Velaro-Kopfform für minimalen Luftwiderstand und internationale Zulassung.",
+      "photographer": "Stephan Preißler",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DBAG_Class_407.jpg",
+      "focalPoint": {
+        "x": 0.15,
+        "y": 0.5
+      },
+      "sha256": "467e1c5188300f0e1f51d1509c5906356539b9dbf1ef528d0d8c4e4890e0df34"
+    },
+    {
+      "assetName": "ice_407_interior",
+      "filename": "ice_407_interior.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Velaro D Fahrgastraum",
+      "characteristicDescription": "Moderne 2. Klasse des Siemens Velaro D mit ergonomischen Sitzen und Deckenmonitoren.",
+      "photographer": "Florian Bausch",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DBAG_Class_407_interior_2nd_2014-01.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "3d794edd208368b7046319b48e4232112fb4bfa9044ac8500e1f02bf852fa09f"
+    },
+    {
+      "assetName": "ice_3neo",
+      "filename": "ice_3neo.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Köln Messe/Deutz)",
+      "characteristicDescription": "Modernste Weiterentwicklung der Siemens-Velaro-Plattform mit 320 km/h.",
+      "photographer": "TheFrog001",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_3neo_DB_408.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "92b28fbe9ec0901c6519c0775c08bf0140feb884aa9bf443aa24b109a418af28"
+    },
+    {
+      "assetName": "ice_3neo_interior",
+      "filename": "ice_3neo_interior.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Neues DB-Innendesign",
+      "characteristicDescription": "Neues Designkonzept der Deutschen Bahn mit Holztönen, warmen Stoffen und Tablet-Haltern.",
+      "photographer": "MaxEmanuel",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DBAG_Class_408_Interior.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "69898278d5d3bd5e2a5850581b01444279333ea50ee5989f256a3a61a9aa4065"
+    },
+    {
+      "assetName": "ice_t",
+      "filename": "ice_t.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Streckenfahrt (Maria Anzbach)",
+      "characteristicDescription": "Mit Neigetechnik ausgestatteter ICE für bogenreiche Strecken.",
+      "photographer": "Linie29",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_Class_411_ICE-T.jpg",
+      "focalPoint": {
+        "x": 0.86,
+        "y": 0.5
+      },
+      "sha256": "5d1c8c54ad9af12d6b9f90b6a7f8a05455afc2b44c8c7b87663e150bbeae406e"
+    },
+    {
+      "assetName": "ice_4",
+      "filename": "ice_4.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Berlin Hbf)",
+      "characteristicDescription": "Das moderne Arbeitspferd im DB-Fernverkehr mit hoher Energieeffizienz.",
+      "photographer": "RAIL P (RAIL.PHOTOGRAPHY)",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_4_Berlin_Hbf.jpg",
+      "focalPoint": {
+        "x": 0.16,
+        "y": 0.5
+      },
+      "sha256": "bf4965d172e97a3dcc2067aca27cf11fbdf91803a13f85c4aec756564d86cbb3"
+    },
+    {
+      "assetName": "ice_4_front",
+      "filename": "ice_4_front.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Kantige Frontpartie",
+      "characteristicDescription": "Die markante, kantig-aerodynamische Kopfform der Baureihe 412 mit LED-Lichtband.",
+      "photographer": "Martin Lechler",
+      "license": "Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE4_Front.jpg",
+      "focalPoint": {
+        "x": 0.18,
+        "y": 0.5
+      },
+      "sha256": "6d919996146acca6b23bdd209ed40c7910250b5ceaecf59c8b00b5a07235a738"
+    },
+    {
+      "assetName": "ice_4_altengronau",
+      "filename": "ice_4_altengronau.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Streckenfahrt bei Altengronau",
+      "characteristicDescription": "Moderne Zugbildung im Hochgeschwindigkeits-Netz der DB in Hessen.",
+      "photographer": "Joachim Seyferth",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_4_Altengronau.jpg",
+      "focalPoint": {
+        "x": 0.12,
+        "y": 0.5
+      },
+      "sha256": "dea77b9fceb68e56efd010d8deda0bbc50ef2526b3efb111459277c704a3b987"
+    },
+    {
+      "assetName": "ice_4_interior",
+      "filename": "ice_4_interior.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "ICE 4 Fahrgastbereich (Display)",
+      "characteristicDescription": "Fahrgastinformation und Innenraum eines ICE 4 auf dem Weg nach Augsburg Hbf.",
+      "photographer": "Robot8A",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File%3AAugsburg%20Aug%202023%2015%2037%2022%20164000.jpeg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "f1657f4d6e54d790d2409a7ad0b2ff192402ed487cbd3b41c0215fc10213d1b1"
+    },
+    {
+      "assetName": "ice_l",
+      "filename": "ice_l.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Lokomotive 105 019",
+      "characteristicDescription": "Lokomotive der neuesten Generation barrierefreier Fernverkehrszüge von Talgo.",
+      "photographer": "Sven-IngCH",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_L_105.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "1ce5ff96f656bf6d3cfd33241ef1e2af22b1c92302403628dcf0c4a669e91189"
+    },
+    {
+      "assetName": "ice_l_cab",
+      "filename": "ice_l_cab.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "ICE L Steuerwagen",
+      "characteristicDescription": "Modernster Steuerwagen von Talgo für den Wendezugbetrieb auf Urlaubsstrecken.",
+      "photographer": "E235JREMU",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_L_SteuerwagenLV_12.23.jpg",
+      "focalPoint": {
+        "x": 0.24,
+        "y": 0.5
+      },
+      "sha256": "992e1bbdd32522bfe1a3619eca35b482f36b54fc313a3a2c2056c5969c0d5e03"
+    },
+    {
+      "assetName": "ice_l_side",
+      "filename": "ice_l_side.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Talgo-Niederflurwagen",
+      "characteristicDescription": "Stufenloser Einstieg direkt auf Höhe der Standardbahnsteige.",
+      "photographer": "Sven-IngCH",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:ICE_L_Talgo.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "16551b5feac27bc08a1e6ddfdf6e6b3d62a728d27c9690d578dbe038a87750aa"
+    },
+    {
+      "assetName": "ice_l_interior",
+      "filename": "ice_l_interior.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Stufenloser Niederflur-Einstieg",
+      "characteristicDescription": "Barrierefreier Fahrgastraum mit ebenem Boden ohne Stufen zwischen den Wagen.",
+      "photographer": "Pablo Lopez Estape",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Talgo_230_DB_ICE-L_at_InnoTrans_2022_05.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "a6c5c1bbc432f66477eed8175cf8805124a516135c29d0eeb6a90443e333ac85"
+    },
+    {
+      "assetName": "br_101",
+      "filename": "br_101.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht Streckenlok",
+      "characteristicDescription": "Die legendäre Schnellzuglokomotive der 90er Jahre vor traditionellen Intercity-Wagen.",
+      "photographer": "Lars Steffens",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_Class_101.jpg",
+      "focalPoint": {
+        "x": 0.35,
+        "y": 0.5
+      },
+      "sha256": "dafa6ed8506b41d36ccaef7469bb37d122b91304d108da68801ff3692278bac0"
+    },
+    {
+      "assetName": "br_101_cab",
+      "filename": "br_101_cab.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "BR 101 Führerstand",
+      "characteristicDescription": "Echter Führertisch der Baureihe 101 mit Fahrschalter, Ebula-Display und MFA-Instrumenten.",
+      "photographer": "Sebastian Terfloth User:Sese_Ingolstadt",
+      "license": "CC BY 2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.5/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_AG_101_F%C3%BChrerstand.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "b68c3bf1b9f55c400bfa0709973e87403bfc80057a69d674fa9a59ca851b151b"
+    },
+    {
+      "assetName": "ic2_twindexx_cab",
+      "filename": "ic2_twindexx_cab.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Weißer IC2 Steuerwagen",
+      "characteristicDescription": "Weiß lackierter Doppelstock-Steuerwagen im ICE-Farbkleid mit spitzer Nase.",
+      "photographer": "Falk2",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:J24_331_Sch%C3%B6nefelder_Gruppe,_DBpbzfa_668.2.jpg",
+      "focalPoint": {
+        "x": 0.16,
+        "y": 0.5
+      },
+      "sha256": "3bd400fcb352d70dc2586d557dad9c6ad760ff48ba7949da2de4cb77227cf132"
+    },
+    {
+      "assetName": "ic2_kiss",
+      "filename": "ic2_kiss.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Stadler KISS auf Strecke",
+      "characteristicDescription": "Spurtschneller Doppelstock-Triebzug aus der Schweiz im Intercity-Dienst.",
+      "photographer": "Mirkone",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Stadler_KISS_DB_4110.jpg",
+      "focalPoint": {
+        "x": 0.72,
+        "y": 0.5
+      },
+      "sha256": "6d73f67cfb47a898981c70c6da14019a1e5e68f6e92a21799830ea4cda9a667c"
+    },
+    {
+      "assetName": "ic2_kiss_front",
+      "filename": "ic2_kiss_front.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Stadler KISS Front",
+      "characteristicDescription": "Kraftvoller Doppelstock-Triebkopf des Schweizer Herstellers Stadler im DB-Fernverkehr.",
+      "photographer": "Zug Videos Bilder",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:4110_110(2)_Kiss.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "8ec981005e4e365dd0801d4e9660c4a3b47ef46c394a70b00d0d3a02d774aad4"
+    },
+    {
+      "assetName": "ic2_kiss_wien",
+      "filename": "ic2_kiss_wien.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "BR 4110 Doppelstockzug",
+      "characteristicDescription": "Spurtschneller 6-teiliger Doppelstock-Triebzug am Bahnsteig.",
+      "photographer": "Rosso Robot",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:2021-06-18_Stadler_KISS_BR_4110_at_Wien_Hauptbahnhof.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "f58c875b2aaf27a72a63602433d56aa0991cae7bf45e1839809725826a17e9fe"
+    },
+    {
+      "assetName": "nightjet_viaggio",
+      "filename": "nightjet_viaggio.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "ÖBB Nightjet (Viaggio)",
+      "characteristicDescription": "Neuer Nachtzug der Zukunft im charakteristischen nachtblauen Siemens-Design.",
+      "photographer": "TheFrog001",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Siemens_Viaggio_Next_Level_%C3%96BB_nightjet_2023-12_-_05.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "21b348606b45aba10a5e9e99de313caa80238e0d73737e4d916e205a97d7fa8c"
+    },
+    {
+      "assetName": "nightjet_cab",
+      "filename": "nightjet_cab.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Nightjet Steuerwagen",
+      "characteristicDescription": "Aerodynamischer Steuerwagen für den schnellen Wendezugbetrieb bei 230 km/h.",
+      "photographer": "TheFrog001",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Steuerwagen_Siemens_Viaggio_Next_Level_%C3%96BB_nightjet_2023-12_-_03.jpg",
+      "focalPoint": {
+        "x": 0.7,
+        "y": 0.5
+      },
+      "sha256": "b488751a3df0f4ec3dff7abe07788f7904896ccf7e58a487f8ea0335cf0f5802"
+    },
+    {
+      "assetName": "nightjet_minicabin",
+      "filename": "nightjet_minicabin.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Mini-Cabin Schlafkapseln",
+      "characteristicDescription": "Die revolutionären Mini-Cabins für ungestörten Schlaf von Alleinreisenden im Nachtzug.",
+      "photographer": "TheFrog001",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Mini_cabin_coach_of_Siemens_Viaggio_Next_Level_%C3%96BB_nightjet_2023-12_-_06.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "689b8a8a3097210c27f7d772d917c09bca6f8548caf6c2dd95721b8bc7d51940"
+    },
+    {
+      "assetName": "br_193_vectron",
+      "filename": "br_193_vectron.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Siemens Vectron (BR 193)",
+      "characteristicDescription": "Die markante Front der 500. gelieferten Siemens-Vectron-Lokomotive (193 331) mit den typischen seitlichen „Kiemen“.",
+      "photographer": "EM311",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Siemens_Vectron_DB_Cargo_193_331_Graben-Neudorf.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "967e3d04d9fa04798bfa800759b539c0f4d6f18eebf7a7904111c39bf85cb5e3"
+    },
+    {
+      "assetName": "br_193_vectron_dresden",
+      "filename": "br_193_vectron_dresden.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Streckenfahrt (Dresden Hbf)",
+      "characteristicDescription": "Mehrsystemlokomotive 193 389 im grenzüberschreitenden Einsatz in Dresden Hauptbahnhof.",
+      "photographer": "Rainerhaufe",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_193_389_Dresden_Hauptbahnhof_Ensogeb%C3%A4ude.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "c55549efc29c9f5e2361d158f5e52dd432d0fc626066538b70aa023fd1bfb155"
+    },
+    {
+      "assetName": "oebb_railjet",
+      "filename": "oebb_railjet.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "ÖBB Railjet auf Strecke",
+      "characteristicDescription": "Siebenteiliger Hochgeschwindigkeits-Wendezug der ÖBB mit passend lackierter Taurus-Lokomotive 1116 bei Rosenheim.",
+      "photographer": "Manfred Kopka",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:%C3%96BB_1116_237_mit_Railjet_bei_Rosenheim.jpg",
+      "focalPoint": {
+        "x": 0.72,
+        "y": 0.5
+      },
+      "sha256": "fbc0b1a7b9614bb01bcd34fd84a1dec8f30b1ba0f3d89b6527fe56cb05c14b6b"
+    },
+    {
+      "assetName": "oebb_railjet_taurus",
+      "filename": "oebb_railjet_taurus.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Taurus-Lokomotive (Rh 1116)",
+      "characteristicDescription": "Die berühmte „Tonleiter-Lok“ EuroSprinter ES64U2 (Rh 1116) im rubinroten Railjet-Design am Bahnsteig.",
+      "photographer": "Pedalito",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:%C3%96BB_railjet_Taurus_1116_218.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "84e13f667248cbd9c3ef1c54e483cbf522f5bddd0645c65183c657e95d6ec1f2"
+    },
+    {
+      "assetName": "sbb_giruno_zurich",
+      "filename": "sbb_giruno_zurich.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "SBB Giruno Kopfform (Zürich HB)",
+      "characteristicDescription": "Aerodynamische Frontpartie des Stadler SMILE (RABe 501) mit SBB-Signet im Zürcher Hauptbahnhof.",
+      "photographer": "JoachimKohler-HB",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:SBB_RABe_501_030_%22Lambarda%22_in_Z%C3%BCrich_HB_(2026).jpg",
+      "focalPoint": {
+        "x": 0.14,
+        "y": 0.5
+      },
+      "sha256": "45d8fd5c01ee04753db6ab53d23d94b4435f1db5bbd99208d6f3b5a298109e0a"
+    },
+    {
+      "assetName": "sbb_giruno",
+      "filename": "sbb_giruno.jpg",
+      "attributionSection": "high_speed",
+      "isLegacyAsset": false,
+      "label": "Elfteiliger Gliederzug auf Strecke",
+      "characteristicDescription": "Der 202 Meter lange Niederflur-Hochgeschwindigkeitszug RABe 501 mit Jakobs-Drehgestellen bei Erlen.",
+      "photographer": "Plutowiki",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:SBB_RABe_501_Erlen.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "700f003a72ed5940bfd611ce5bfc79b69a1b72b161a371944fd22fa1b85ca499"
+    },
+    {
+      "assetName": "twindexx_vario",
+      "filename": "twindexx_vario.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Doppelstock-Wendezug",
+      "characteristicDescription": "Doppelstock-Garnitur mit Panoramablick aus dem oberen Stockwerk.",
+      "photographer": "UMO1 / Foobian",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Twindexx_Vario.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "2b4b149d9c7eba3d384a04b678cb147ea3845004dc6d1a325ca542cd1318c1c0"
+    },
+    {
+      "assetName": "desiro_hc",
+      "filename": "desiro_hc.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Wuppertal Hbf)",
+      "characteristicDescription": "Rhein-Ruhr-Express Triebzug im modernen RRX-Farbdesign.",
+      "photographer": "Gsadfaw1223",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Siemens_Desiro_HC_RRX.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "f34610a8e10459bf4a0271ad722337608a601349d80958a833041f35ee7472b3"
+    },
+    {
+      "assetName": "desiro_hc_hybrid",
+      "filename": "desiro_hc_hybrid.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Hybrid-Wagenzug (Dosto & Flach)",
+      "characteristicDescription": "Übergang vom einstöckigen Endwagen zum doppelstöckigen Mittelwagen – die Besonderheit des Desiro HC.",
+      "photographer": "Falk2",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:J33_779_Desiro_HC_(462_083).jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "6fa758d5587273f07a5f9c67a22aa1348b55e4d56d8a74770c1ea08d1a090bee"
+    },
+    {
+      "assetName": "desiro_hc_interior",
+      "filename": "desiro_hc_interior.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "RRX Fahrgastraum",
+      "characteristicDescription": "Moderner Rhein-Ruhr-Express Innenraum mit Steckdosen, Monitoren und Leselampen.",
+      "photographer": "Sacrety",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:RRX_2.Klasse.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "37df334c2b075d92dbaa3efc96657ff1b03b13c06b3afdad2de0bc2bb4de8fc8"
+    },
+    {
+      "assetName": "talent_2",
+      "filename": "talent_2.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht (Hennigsdorf)",
+      "characteristicDescription": "Charakteristischer Regionaltriebzug von Bombardier im RE- und S-Bahn-Einsatz.",
+      "photographer": "Andreas Schwarzkopf",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Bombardier_Talent_2.jpg",
+      "focalPoint": {
+        "x": 0.88,
+        "y": 0.45
+      },
+      "sha256": "f19ee690dabb114716eda04de732793b96327d29a5c85b9c91418ae73cde857b"
+    },
+    {
+      "assetName": "talent_2_front",
+      "filename": "talent_2_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Charakteristische Hamsterbacke",
+      "characteristicDescription": "Die prägnante, tiefgezogene Kopfform, die dem Bombardier Talent 2 seinen Kult-Kosenamen gab.",
+      "photographer": "Matti Blume",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Talent,_Stralsund_(LRM_20240104_140825).jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "f5885496c9e273d78dedcf41a05ceab6a7ada9170637ed60aade8486c88fa539"
+    },
+    {
+      "assetName": "talent_2_interior",
+      "filename": "talent_2_interior.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Fahrgastraum & Niederflur",
+      "characteristicDescription": "Niederfluriger Einstiegsbereich mit Jakobs-Drehgestellübergang und bequemen Sitzen.",
+      "photographer": "Falk2",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:I11_333_Bombardier_Talent_2,_Innenraum.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "f2ca6c8ff5b59a3813a6b7a2184e71423a0c17ac6f8b9c127cf979e29d5d5ba4"
+    },
+    {
+      "assetName": "flirt_3",
+      "filename": "flirt_3.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht Streckenfahrt",
+      "characteristicDescription": "Spurtschneller Niederflurtriebzug mit hervorragender Beschleunigung.",
+      "photographer": "Johannes Maximilian",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Stadler_FLIRT_3.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "a603c6ec50181c830a63d303738cb7cbb0ee0c577f8f09cc0c449e54b03b0382"
+    },
+    {
+      "assetName": "flirt_3_front",
+      "filename": "flirt_3_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "FLIRT 3 Frontpartie",
+      "characteristicDescription": "Markante, kantige Stadler-FLIRT-Kopfform im schnittigen SÜWEX-Design mit LED-Leuchten.",
+      "photographer": "Hoff1980",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:S%C3%BCwex_Flirt_Mannheim_Hbf.JPG",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "7e9dd80f8eba064db3d5236d6bcd75b7bcbba355b27755e66774b7b3a6cde9cd"
+    },
+    {
+      "assetName": "flirt_3_interior",
+      "filename": "flirt_3_interior.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Großraum-Fahrgastabteil",
+      "characteristicDescription": "Heller, stufenloser Innenraum mit Jakobs-Gelenken und Panoramaverglasung.",
+      "photographer": "JoachimKohler-HB",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Fahrgastraum_eines_Stadler_FLIRT_3_XL_der_NWB_(2024).jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "6add3cfcce2b81d1298273505cc0a74cb3ccdf300446735875d1c1ab038ed1b1"
+    },
+    {
+      "assetName": "mireo",
+      "filename": "mireo.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht Neufahrzeug",
+      "characteristicDescription": "Extrem energieeffizienter, leichter Nahverkehrszug.",
+      "photographer": "Joachim Lutz",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Siemens_Mireo.jpg",
+      "focalPoint": {
+        "x": 0.18,
+        "y": 0.5
+      },
+      "sha256": "053bdec73673e378b62b9ccd8cf9dfd17ac16b71be98c665b465dde8a2b622ba"
+    },
+    {
+      "assetName": "mireo_front",
+      "filename": "mireo_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Mireo Aerodynamik-Front",
+      "characteristicDescription": "Energieeffiziente, windschnittige Kopfform der Siemens-Mireo-Familie im bwegt-Design.",
+      "photographer": "Kevin.B",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Mireo_Bwegt_-_Offenburg.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "9ed66606ebac1afd32b7b69afa1a32fa1de0fe8888516c8abb4ac2f218338526"
+    },
+    {
+      "assetName": "mireo_interior",
+      "filename": "mireo_interior.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Mireo Fahrgastraum",
+      "characteristicDescription": "Großzügiges Leichtbau-Fahrgastabteil mit moderner LED-Ambientebeleuchtung.",
+      "photographer": "MireoDriver",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:FahrgastraumMireoNetz4.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "203effe06c601cb0f3f906f8cfcc0b2e5f36ce2174beb8f353eb5f71c41054c3"
+    },
+    {
+      "assetName": "twindexx_regio_cab",
+      "filename": "twindexx_regio_cab.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Twindexx Vario Triebwagen",
+      "characteristicDescription": "Angetriebener Doppelstock-Endwagen (BR 445) mit vollwertigem Antrieb unter den Drehgestellen.",
+      "photographer": "Malte Hübner",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Twindexx_445_013_Nortorf.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "cdbd61b1536e0ffe84a917af647686e4bcfad7045d532ad918390eb03e57b293"
+    },
+    {
+      "assetName": "coradia_continental",
+      "filename": "coradia_continental.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Coradia Continental (BR 1440)",
+      "characteristicDescription": "Elektrischer Triebzug 1440 020 mit dem markanten, freundlichen Frontlächeln („Grinsekatze“) und Dach-Antriebstechnik.",
+      "photographer": "Alex Noble",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:20230611_DB_Regio_1440020.jpg",
+      "focalPoint": {
+        "x": 0.16,
+        "y": 0.5
+      },
+      "sha256": "a659844ccbbccc73664d4f24c644f30c53127ec11907f415f17f3a88972ff497"
+    },
+    {
+      "assetName": "coradia_continental_front",
+      "filename": "coradia_continental_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Grinsekatze Frontpartie",
+      "characteristicDescription": "Geschwungene Scheinwerfermaske und aerodynamische Kopfform der Baureihe 1440.",
+      "photographer": "Der Messer",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Alstom_Coradia_Continental_(1440)_am_Bw_Aachen.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "4f39bb4ee0935b5cd2c04e0d1a48b1a366ea4a3eb89c442387a162f6b4934a95"
+    },
+    {
+      "assetName": "coradia_lint",
+      "filename": "coradia_lint.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Streckenfahrt LINT 27",
+      "characteristicDescription": "Der unbestrittene König nicht elektrifizierter Nebenbahnen im ländlichen Raum.",
+      "photographer": "Spudgun67",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Alstom_Coradia_LINT.jpg",
+      "focalPoint": {
+        "x": 0.68,
+        "y": 0.5
+      },
+      "sha256": "f451817f5eb637123be54821e31e16bd888fe7c46643e6c1e9e7a151b9fce4a7"
+    },
+    {
+      "assetName": "coradia_lint_front",
+      "filename": "coradia_lint_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "LINT Triebwagen-Front",
+      "characteristicDescription": "Charakteristische Nahverkehrs-Diesel-Front mit hochgesetzter Scheibe und Scharfenbergkupplung.",
+      "photographer": "EM311",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_Regio_623_505_Alstom_Coradia_LINT_Weinheim.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "5e4812e4140731a7efe23b209f5c69720b70506c62997a3f4b154461519fb6d8"
+    },
+    {
+      "assetName": "coradia_lint_interior",
+      "filename": "coradia_lint_interior.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "LINT 41 Innenraum",
+      "characteristicDescription": "Moderner Regional-Fahrgastraum für Nebenstrecken mit großflächigen Fenstern.",
+      "photographer": "Pentium1000~dewiki",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Innenraum_eines_modernisierten_LNVG_Lint_41.JPG",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "d448db5f03a280e728fa45b9d5bb24037952d1cbb2dd42d98199a918bd227fda"
+    },
+    {
+      "assetName": "et_425",
+      "filename": "et_425.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Hauptansicht Weinheim",
+      "characteristicDescription": "Kult-Regionalbahn mit unverwechselbarem Frequenzumrichter-Quietschen beim Anfahren.",
+      "photographer": "Frank Nowotny",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_Baureihe_425.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "608b289035e1c8da6e5abcafa9649345b4c6e0508289ec761803599018f1ff2f"
+    },
+    {
+      "assetName": "et_425_front",
+      "filename": "et_425_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "ET 425 Front & Falttüren",
+      "characteristicDescription": "Flache, steile Frontpartie und zahlreiche Außenschwenktüren für schnelle Halte.",
+      "photographer": "Photographs by Radosław Drożdżewski (User:Zwiadowca21)",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Bahnhof_Weinheim_-_DB-Baureihe_425_-_425-818_-_2019-02-13_14-46-41.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "41ccd57f354ed518d55b72207e536c6d102a9e08d7b0e25802f5a281b7a5c934"
+    },
+    {
+      "assetName": "et_425_interior",
+      "filename": "et_425_interior.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "ET 425 Innenraum",
+      "characteristicDescription": "Klassischer Regionalbahn-Innenraum mit Klappsitzen im Mehrzweckbereich.",
+      "photographer": "Wikimedia-User Jivee Blau",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DBAG-Baureihe_425-_Interieur.JPG",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "1842ddb7010fe78583cd15d46640945da1714297b6d2ae7668efc8692d555a5e"
+    },
+    {
+      "assetName": "desiro_classic_642",
+      "filename": "desiro_classic_642.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Desiro Classic (Hauptansicht)",
+      "characteristicDescription": "Zweiteiliger Dieseltriebzug der Baureihe 642 mit Jakobs-Drehgestell und großzügiger Frontscheibe.",
+      "photographer": "Falk2",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:02-11_Bf_Le-Hl_Flughafen,_642_181.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "6ebab408b6acb8b69f962cfcb4f0b919afd2c5622555294023d147867d234388"
+    },
+    {
+      "assetName": "desiro_classic_642_front",
+      "filename": "desiro_classic_642_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 642 im Regionalverkehr",
+      "characteristicDescription": "Siemens Desiro Classic (642 037) im Einsatz auf einer nicht elektrifizierten Nebenbahn.",
+      "photographer": "Phil Richards from London, UK",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:11.05.14_Zittau_642.037_(14050052368).jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "b35ef5cd8f2cf0db7cb7b1d0119242b86e94cb9d42137b26fa6f97ebb1354dea"
+    },
+    {
+      "assetName": "regio_shuttle_650",
+      "filename": "regio_shuttle_650.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Regio-Shuttle RS1 (Hauptansicht)",
+      "characteristicDescription": "Einteiliger Dieseltriebwagen mit den unverwechselbaren trapezförmigen Seitenfenstern.",
+      "photographer": "JoachimKohler-HB",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Stadler_Regio-Shuttle_als_DB-Baureihe_650_in_Radolfzell.jpg",
+      "focalPoint": {
+        "x": 0.76,
+        "y": 0.5
+      },
+      "sha256": "e874be9f4b3c190a0ea12849adeb1ef132796d0fac6a99c6685ac0114fb11c83"
+    },
+    {
+      "assetName": "regio_shuttle_650_side",
+      "filename": "regio_shuttle_650_side.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 650 in Tübingen",
+      "characteristicDescription": "Kompakter Regio-Shuttle RS1 der Baureihe 650 mit Niederflureinstieg zwischen den Drehgestellen.",
+      "photographer": "DoomWarrior",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB650_003_T%C3%BCbingen_2020.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "411b024ae53b9458a5897c03fe43d2c8d91625f549068e39893208733afbee87"
+    },
+    {
+      "assetName": "talent_643",
+      "filename": "talent_643.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Bombardier Talent (Hauptansicht)",
+      "characteristicDescription": "Erste Generation des Talent-Triebzugs mit der charakteristischen runden Frontpartie.",
+      "photographer": "Alf van Beem",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_643_002-9_p1.JPG",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "5c302b2e1e0435cf5b953e9e6bcb73844fbaff209cd6df25eb80024423df4651"
+    },
+    {
+      "assetName": "talent_643_side",
+      "filename": "talent_643_side.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 643 im Regionaldienst",
+      "characteristicDescription": "Diesel-Triebzug der Baureihe 643 mit Jakobs-Drehgestellen und flachem Niederflurbereich.",
+      "photographer": "Conan174",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:643-504_am_28.03.2011_in_Landau.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "41d7c8ff58c38f1462d20861eaa8d5acaea41f1e1a211906a5afa8f12eedbcce"
+    },
+    {
+      "assetName": "dosto_br146",
+      "filename": "dosto_br146.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 146 vor Doppelstockwagen",
+      "characteristicDescription": "Verkehrsrote TRAXX-Schnellzuglokomotive der Baureihe 146 mit klassischem Doppelstock-Wendezug.",
+      "photographer": "Rob Dammers",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Mehrhoog_DB_146_261_Doppelstock_Testfahrt_(38849727515).jpg",
+      "focalPoint": {
+        "x": 0.22,
+        "y": 0.5
+      },
+      "sha256": "dc07da5e15201bb999c54d947e514a3e5ec12fa076dba81bc5ab46072377e82d"
+    },
+    {
+      "assetName": "dosto_br146_regio",
+      "filename": "dosto_br146_regio.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 146.1 im Regionalverkehr",
+      "characteristicDescription": "Baureihe 146.1 mit Doppelstockwagen im planmäßigen Regionalbahn-Einsatz.",
+      "photographer": "Joachim Seyferth",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:146_118_mit_Regionalbahn_im_Haltepunkt_Darmstadt_S%C3%BCd.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "006dde45a6dae7f1ea4bf3bfb6e684530451268896517fd11b81395ea6e5a7a0"
+    },
+    {
+      "assetName": "stadler_kiss_regio",
+      "filename": "stadler_kiss_regio.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Stadler KISS (DB Regio)",
+      "characteristicDescription": "Doppelstock-Triebzug Stadler KISS der Baureihe 0445 im Regionalexpress-Verkehr.",
+      "photographer": "Alex Noble",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:20230709_DB_Regio_445119.jpg",
+      "focalPoint": {
+        "x": 0.84,
+        "y": 0.5
+      },
+      "sha256": "1ba45c6f3004edef45b20e7c6a7a609d70d9549a6c7d597d2b27ca227bc3ddd5"
+    },
+    {
+      "assetName": "stadler_kiss_regio_odeg",
+      "filename": "stadler_kiss_regio_odeg.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Stadler KISS (ODEG)",
+      "characteristicDescription": "Vierteiliger Stadler KISS der ODEG im charakteristischen grün-gelben Landesdesign.",
+      "photographer": "Ralf Roletschek",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:13-12-07-schwerin-by-RalfR-01.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "773d9b6e55bfa204a91538631327f8426d78a282fe70a672c184d0cf593e7922"
+    },
+    {
+      "assetName": "coradia_ilint",
+      "filename": "coradia_ilint.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Coradia iLint (Wasserstoffzug)",
+      "characteristicDescription": "Wasserstoff-Triebzug mit Brennstoffzellen-Antrieb (BR 554) im RMV-Einsatz in Frankfurt Hbf.",
+      "photographer": "E235JREMU",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:LR25_RMV_iLINT_Frankfurt_Hbf.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "b6329559a4e9d9a55c2d3fe24614f37e47c336ad3d66f64d1a41536c5f28e44a"
+    },
+    {
+      "assetName": "coradia_ilint_side",
+      "filename": "coradia_ilint_side.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Coradia iLint Seitenansicht",
+      "characteristicDescription": "Typische Wasserstofftanks und Brennstoffzellen-Aggregate auf dem Dach des Coradia iLint (BR 554).",
+      "photographer": "Plutowiki",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Coradia_iLint_Velim.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "35ddde09d3dc559e2e676a460face64970a537453deb01b197a9e271497db7e5"
+    },
+    {
+      "assetName": "mireo_plus_b",
+      "filename": "mireo_plus_b.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Mireo Plus B (Hauptansicht)",
+      "characteristicDescription": "Batterie-elektrischer Leichtbautriebzug der Baureihe 563 mit Unterflur-Akkumulatoren.",
+      "photographer": "Falk2",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:J42_582_Bf_Leipzig_Hbf,_563_205.jpg",
+      "focalPoint": {
+        "x": 0.14,
+        "y": 0.5
+      },
+      "sha256": "301d3fc356b8b57756131def7d02236e0a251772e2606c20d98b140534761eb7"
+    },
+    {
+      "assetName": "mireo_plus_b_front",
+      "filename": "mireo_plus_b_front.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 563 Front & Dachausrüstung",
+      "characteristicDescription": "Windschnittige Mireo-Kopfform mit Stromabnehmer für das Nachladen unter Oberleitung.",
+      "photographer": "Falk2",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:J42_583_Bf_Leipzig_Hbf,_563_205.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "920efa617dc711cedcb1ba569885b7314a00217351dcc49a0f69afdfc8e2e62e"
+    },
+    {
+      "assetName": "flirt_akku",
+      "filename": "flirt_akku.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "FLIRT Akku (Hauptansicht)",
+      "characteristicDescription": "Batterie-elektrischer Stadler FLIRT Akku (BR 526) mit Dachbatteriemodulen.",
+      "photographer": "Leonhard. 628",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:6526_005_Kaiserslautern_20.09.2025.jpg",
+      "focalPoint": {
+        "x": 0.76,
+        "y": 0.5
+      },
+      "sha256": "9bedb0fbfa73970d2d9f6a55460b88f1c98acf95007b9d085a03af29db8ca756"
+    },
+    {
+      "assetName": "flirt_akku_platform",
+      "filename": "flirt_akku_platform.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "FLIRT Akku am Bahnsteig",
+      "characteristicDescription": "Zweiteiliger FLIRT Akku beim Laden unter der Oberleitung im Bahnhof.",
+      "photographer": "Achim Lammerts (Syntaxys)",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:2026-10-15_Stadler_FLIRT_Akku_in_Karlsruhe_Hbf_Track_101_(Z5-11379E)_by_Achim_Lammerts.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "6a781ae62e56b1be04ea73c7a9ca5b226281937da1e30ee460a0094d3a288fd9"
+    },
+    {
+      "assetName": "br_628",
+      "filename": "br_628.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 628.2 (Klassische Lackierung)",
+      "characteristicDescription": "Der legendäre Dieseltriebwagen BR 628/928, jahrzehntelang Symbol ländlicher Nebenbahnen.",
+      "photographer": "Peter Nath",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:1994_01_22_VT_628_241-2_Donaueschingen.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "46bab3cdb505b8d7ae442ceb2ebec390d512cd7d90724b78b0261b01e2b50fd1"
+    },
+    {
+      "assetName": "br_628_red",
+      "filename": "br_628_red.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "BR 928 Steuerwagen",
+      "characteristicDescription": "Steuerwagen der Baureihe 928 im modernen Streckeneinsatz.",
+      "photographer": "Achim Lammerts (Syntaxys)",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:2025-09-12_D500-0618_Achim-Lammerts_W%C3%B6rth-Bahnhof-Bahnsteige-928-916.jpg",
+      "focalPoint": {
+        "x": 0.22,
+        "y": 0.5
+      },
+      "sha256": "0734238b8b0e7c7404f2a926e384d1ea3f5273d5f734af296633b33acd806a44"
+    },
+    {
+      "assetName": "desiro_ml_460",
+      "filename": "desiro_ml_460.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Desiro ML (MittelrheinBahn)",
+      "characteristicDescription": "Dreiteiliger elektrischer Triebzug der Baureihe 460 im charakteristischen Trans-Regio-Design.",
+      "photographer": "Rolf Heinrich, Köln",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:460_001-1_(Siemens_Desiro_Mainline)_K%C3%B6ln-Deutz_2015-10-05.JPG",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "3c5ee960b02e55f9264e60884244631928b1d6ad5e94d8cdd913702606d29d28"
+    },
+    {
+      "assetName": "desiro_ml_460_mainz",
+      "filename": "desiro_ml_460_mainz.jpg",
+      "attributionSection": "regional",
+      "isLegacyAsset": false,
+      "label": "Desiro ML in Mainz Hbf",
+      "characteristicDescription": "Einzelwagen mit Drehgestellen (keine Jakobs-Drehgestelle) – typisches Merkmal des Desiro ML.",
+      "photographer": "NAC",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Transregio_460_003-7_Mainz_Hbf_050913.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "24c756716512621eb58338033aaf40baaa5b069f986163c667bae561941962e1"
+    },
+    {
+      "assetName": "et_423",
+      "filename": "et_423.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": true,
+      "label": "Legacy-Asset (nicht aktiv zugeordnet)",
+      "characteristicDescription": "Altes Bestandsfoto aus v1.x (zeigt DB 140 423-5 statt BR 423; für BR 423 wird ab v2.1 s_bahn_br423 genutzt).",
+      "photographer": "Paul Smith",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DBAG_Class_423.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "d307fdfed88676de5d18d4df293e424ee5c31325c59d0e8bb5ecc09037d2d17f"
+    },
+    {
+      "assetName": "et_423_front",
+      "filename": "et_423_front.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn Frontpartie",
+      "characteristicDescription": "Kompakte, abgerundete Kopfform mit Zielanzeige für schnellen Fahrgastwechsel im S-Bahn-Netz.",
+      "photographer": "Wikimedia-User Jivee Blau",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Mainz-Kastel-_Bahnhof-_auf_Br%C3%BCcke_der_Bundesstra%C3%9Fe_40-_Richtung_Frankfurt_am_Main-_DBAG-Baureihe_423_873-9_4.6.2010.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "b88fb6876416e38e22475e0b6ac0476985f39e0ea53f33a96a3993e1ab88caf4"
+    },
+    {
+      "assetName": "et_423_interior",
+      "filename": "et_423_interior.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn Großraumwagen",
+      "characteristicDescription": "Durchgängiger Großraumtriebzug ohne Trenntüren mit Haltestangen für hohen Pendlerandrang.",
+      "photographer": "User:Mattes",
+      "license": "Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:S-Bahn_M%C3%BCnchen,_Klasse_423,_Waggon_2._Klasse,_innen_%E2%80%94_2005.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "3f1f36c608251f4515cf9ed3782b99899bcd0bc109acba9808c66a91f58f6831"
+    },
+    {
+      "assetName": "s_bahn_br423",
+      "filename": "s_bahn_br423.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn BR 423 (Hauptansicht)",
+      "characteristicDescription": "Vierteiliger S-Bahn-Triebzug der Baureihe 423 mit markanter Front und drei Doppelschwenkschiebetüren je Wagenseite.",
+      "photographer": "Rolf Heinrich, Köln",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:423_263_K%C3%B6ln_Hohenzollernbr%C3%BCcke_2016-04-16-01.JPG",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "463b67aaa673bd416bb7ad20d5a8703e57b9e2d229a97eb085af6ec9a6de4fa7"
+    },
+    {
+      "assetName": "s_bahn_br430",
+      "filename": "s_bahn_br430.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn BR 430 (Stuttgart)",
+      "characteristicDescription": "Triebzug 430 001 der S-Bahn Stuttgart mit der eigenständigen, modernisierten Frontpartie und LED-Spitzensignal.",
+      "photographer": "DoomWarrior",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB430_001_Rosensteinbr%C3%BCcke_2019.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "a0858b4712df54546769cc8a15d7ca8dd4d2f182196f66b02283761b52092dd7"
+    },
+    {
+      "assetName": "s_bahn_br430_rheinmain",
+      "filename": "s_bahn_br430_rheinmain.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn BR 430 (Rhein-Main)",
+      "characteristicDescription": "Baureihe 430 im S-Bahn-Netz Rhein-Main mit charakteristischer schwarzer Frontmaske.",
+      "photographer": "Clic",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_430_140_Frankfurt_Gateway_Gardens_2001241242.jpg",
+      "focalPoint": {
+        "x": 0.74,
+        "y": 0.5
+      },
+      "sha256": "7bc3e5e5c0af7a3d8d78e083a34742f5eca2ef0c75b6f6838acc4072047a2683"
+    },
+    {
+      "assetName": "s_bahn_br481",
+      "filename": "s_bahn_br481.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn Berlin BR 481",
+      "characteristicDescription": "Das klassische Rückgrat der Berliner S-Bahn in den traditionellen Farben Ocker und Rot bei der Einfahrt nach Berlin Hbf.",
+      "photographer": "Patrycja Rosa (ptrcnull)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:2025-09-06,_S-Bahn_BR_481_approaching_Berlin_Hbf.jpg",
+      "focalPoint": {
+        "x": 0.4,
+        "y": 0.5
+      },
+      "sha256": "e5d4df122339e9bcaaf60d5dd57b7bc3b6228cd87149d5808aa7b773e5bf0404"
+    },
+    {
+      "assetName": "s_bahn_br481_mod",
+      "filename": "s_bahn_br481_mod.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "BR 481 (Modernisiert)",
+      "characteristicDescription": "Modernisierte Ausführung der Baureihe 481/482 mit Stromschienenantrieb.",
+      "photographer": "JoachimKohler-HB",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:100_Jahre_Berliner_S-Bahn_(Hbf,_2024).jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "55b8b9b54babb3b3f7da5a32f7f8a1a3ea356bc6b3f1ebdb8010cad41aeb37df"
+    },
+    {
+      "assetName": "s_bahn_br483",
+      "filename": "s_bahn_br483.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "BR 483/484 (Hauptansicht)",
+      "characteristicDescription": "Neueste Generation der Berliner S-Bahn von Stadler/Siemens mit LED-Lichtband und schwarzer Maske.",
+      "photographer": "Mirkone",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Baureihe_483-484_der_S-Bahn_Berlin.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "74e9c06f52a813a8e3d1514f1e5b5c6f5150d1af41c4be21e316edafa2f97c6f"
+    },
+    {
+      "assetName": "s_bahn_br483_s45",
+      "filename": "s_bahn_br483_s45.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "BR 483/484 (Ringbahn S41)",
+      "characteristicDescription": "Berliner Stromschienen-Triebzug im modernen Stadler-Design bei der Einfahrt in Südkreuz.",
+      "photographer": "JoachimKohler-HB",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Bahnhof_Berlin-S%C3%BCdkreuz_-_Einfahrende_S41_(2025).jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "4c39ca3afc7960d232e51302f83115cfc9b7249bc01a8415304d4f92d843dc4f"
+    },
+    {
+      "assetName": "s_bahn_br474",
+      "filename": "s_bahn_br474.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn Hamburg BR 474",
+      "characteristicDescription": "Dreiteiliger Gleichstrom-Triebzug der Hamburger S-Bahn mit seitlicher Stromschienen-Aufnahme.",
+      "photographer": "Fresoh",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:Baureihe_474_auf_S_1_HH_Wandsbeker_Chaussee.jpg",
+      "focalPoint": {
+        "x": 0.24,
+        "y": 0.5
+      },
+      "sha256": "6ab14d0a940965242ca6edf4264d57403abd3f8c6f173cc62036998b6b106d06"
+    },
+    {
+      "assetName": "s_bahn_br474_dammtor",
+      "filename": "s_bahn_br474_dammtor.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "BR 474 Doppeltraktion",
+      "characteristicDescription": "Vollzug aus zwei BR 474 im historischen Bahnhof Hamburg-Dammtor.",
+      "photographer": "Erdem1370",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:BR_474_Doppeltraktion_im_Haltepunkt_Hamburg-Dammtor.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "00b90562951dd0913c645cabcae615516d87f82aeb41c224e75fcaff1f38e58d"
+    },
+    {
+      "assetName": "s_bahn_br490",
+      "filename": "s_bahn_br490.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "S-Bahn Hamburg BR 490",
+      "characteristicDescription": "Modernste Generation der Hamburger S-Bahn von Bombardier/Alstom mit flacher, markanter Front.",
+      "photographer": "Bahnatiker",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:490_002_am_Hamburger_Hauptbahnhof.jpg",
+      "focalPoint": {
+        "x": 0.36,
+        "y": 0.5
+      },
+      "sha256": "b5a79244c6542212fe5367c1c715d3e2fe2cb9573f1b5da137e2a9a72a2c3545"
+    },
+    {
+      "assetName": "s_bahn_br490_harburg",
+      "filename": "s_bahn_br490_harburg.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "BR 490 auf freier Strecke",
+      "characteristicDescription": "Zweisystemvariante BR 490.1 (mit zusätzlichem Dachstromabnehmer) nahe Hamburg-Harburg.",
+      "photographer": "Superalbs",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:DB_490117_Near_Harburg.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "138b83d256e4eafa4c4e4ad16792ffab5cc446a62cdd4f729da578bca51f15b0"
+    },
+    {
+      "assetName": "s_bahn_br420",
+      "filename": "s_bahn_br420.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "BR 420 (S-Bahn Köln)",
+      "characteristicDescription": "Der legendäre „Olympia-Triebzug“ von 1972 mit vier Taschenschiebetüren pro Wagenseite.",
+      "photographer": "Rolf Heinrich, Köln",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:420_426-9_K%C3%B6ln_Hauptbahnhof_2015-12-28.jpg",
+      "focalPoint": {
+        "x": 0.18,
+        "y": 0.5
+      },
+      "sha256": "462ca3a5fa4451da7273541af8283de3b30a4c44aacba5a80f160e181e0104a5"
+    },
+    {
+      "assetName": "s_bahn_br420_munich",
+      "filename": "s_bahn_br420_munich.jpg",
+      "attributionSection": "s_bahn",
+      "isLegacyAsset": false,
+      "label": "BR 420 (S-Bahn München)",
+      "characteristicDescription": "Klassiker der Baureihe 420 im Münchner S-Bahn-Netz.",
+      "photographer": "BastianRustler",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:420_in_Neubiberg.jpg",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "sha256": "ae5aa23e87d97c87a5234f78773b73e180dabb6e563bd85e4edbdcaf0262cba6"
+    }
+  ]
+}

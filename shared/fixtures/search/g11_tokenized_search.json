@@ -1,0 +1,74 @@
+{
+  "fixtureId": "G11",
+  "description": "Case- and diacritic-insensitive tokenized AND search cases using de_DE folding rules matching TrainModel.matches(searchQuery:). Tokens are split on whitespace; ALL tokens must appear in the joined haystack (seriesCode, commercialName, category.displayName, category.shortLabel, designation, regions, operators, searchKeywords, propulsion.rawValue, propulsion.shortLabel, manufacturer).",
+  "locale": "de_DE",
+  "cases": [
+    {
+      "id": "hydrogen_keyword",
+      "query": "Wasserstoff",
+      "mustInclude": ["coradia_ilint"],
+      "mustExclude": []
+    },
+    {
+      "id": "ilint_series_554",
+      "query": "554",
+      "mustInclude": ["coradia_ilint"],
+      "mustExclude": []
+    },
+    {
+      "id": "ilint_br_554",
+      "query": "BR 554",
+      "mustInclude": ["coradia_ilint"],
+      "mustExclude": []
+    },
+    {
+      "id": "ilint_negative_654",
+      "query": "654",
+      "mustInclude": [],
+      "mustExclude": ["coradia_ilint"]
+    },
+    {
+      "id": "battery_akku",
+      "query": "Akku",
+      "mustInclude": ["mireo_plus_b", "flirt_akku"],
+      "mustExclude": []
+    },
+    {
+      "id": "double_deck_doppelstock",
+      "query": "Doppelstock",
+      "mustInclude": ["dosto_br146", "stadler_kiss_regio"],
+      "mustExclude": []
+    },
+    {
+      "id": "operator_trans_regio",
+      "query": "Trans Regio",
+      "mustInclude": ["desiro_ml_460"],
+      "mustExclude": [],
+      "note": "Tokenized AND also matches other trains whose joined haystack contains both 'trans' and 'regio' (e.g. talent_2, twindexx_regio, dosto_br146)."
+    },
+    {
+      "id": "diacritic_insensitive_munchen_sbahn",
+      "query": "Munchen S-Bahn",
+      "mustInclude": ["s_bahn_br423", "s_bahn_br420"],
+      "mustExclude": []
+    },
+    {
+      "id": "multi_token_and_stadler_akku",
+      "query": "Stadler Akku",
+      "mustInclude": ["flirt_akku"],
+      "mustExclude": ["mireo_plus_b"]
+    },
+    {
+      "id": "diacritic_multi_token_osterreich_nachtzug",
+      "query": "Osterreich Nachtzug",
+      "mustInclude": ["oebb_nightjet"],
+      "mustExclude": []
+    },
+    {
+      "id": "multi_token_berlin_stromschiene",
+      "query": "Berlin Stromschiene",
+      "mustInclude": ["s_bahn_br481", "s_bahn_br483"],
+      "mustExclude": ["s_bahn_br423", "s_bahn_br430"]
+    }
+  ]
+}

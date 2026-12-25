@@ -1,6 +1,6 @@
 # Repository-Migrationsplan (`docs/releases/REPOSITORY_MIGRATION.md`)
 
-Dokumentiert die sichere Überführung der bestehenden iOS-App in ein Monorepo (**Phase A**) sowie die geplante Datenextraktion (**Phase B**).
+Dokumentiert die sichere Überführung der bestehenden iOS-App in ein Monorepo (**Phase A**, gemerged via PR #1 `e866c55`) sowie die Datenextraktion nach `shared/` (**Phase B**, umgesetzt auf `feature/shared-catalog`, noch nicht auf `main` gemerged).
 
 ---
 
@@ -39,11 +39,14 @@ Dokumentiert die sichere Überführung der bestehenden iOS-App in ein Monorepo (
 
 ---
 
-## 2. Phase B – Geplante Extraktion nach `shared/` (`feature/shared-catalog`)
+## 2. Phase B – Extraktion nach `shared/` (`feature/shared-catalog`)
 
-Startet erst nach Merge und grünem `ci-ios.yml`-Lauf von Phase A:
-1. JSON-Schemas unter `shared/schemas/` anlegen.
-2. Katalog, Fotometadaten inkl. 34 `focalPoint`-Werte, 240 Bingo-Ereignisse, Gamification-Tabellen, Design-Tokens und 107 JPEGs nach `shared/` exportieren.
-3. `scripts/shared/validate_shared.py`, `sync_assets.py` (inkl. `--check`), `generate_attribution.py` und `.github/workflows/ci-shared.yml` hinzufügen.
-4. Golden Test Fixtures unter `shared/fixtures/` anlegen.
-5. iOS-Loader (`TrainCatalogMetadata`, `TrainImageFraming`, `BingoCatalog`) auf `shared/` umstellen, ohne bestehende v2.0→v2.1-Migrations- oder Backup-v2-Tests zu ändern.
+> **Status:** Auf Branch `feature/shared-catalog` umgesetzt (noch **nicht** auf `main` gemerged). Basis war der Merge von Phase A (`e866c55`, PR #1).
+
+1. JSON-Schemas (Draft 2020-12) unter `shared/schemas/` angelegt (`train`, `photo`, `bingo`, `gamification`, `tokens`, `backup-v2`).
+2. Katalog (50 aktive Baureihen + `legacyPlaceholder` + 33 Legacy-Mappings), Fotometadaten (107 Fotos inkl. 34 `focalPoint`-Overrides & SHA-256), 240 Bingo-Ereignisse, Gamification-Tabellen, Design-Tokens und 107 byte-identische JPEGs nach `shared/` exportiert.
+3. Reine Python-3.10+-Standardbibliothek-Skripte unter `scripts/shared/` hinzugefügt: `validate_shared.py`, `sync_assets.py` (inkl. `--check`, `ios/SharedSyncManifest.json` und deterministischer **`ATTRIBUTION.md`-Generierung** — **kein** separates `generate_attribution.py`-Skript) sowie `test_shared_tooling.py` (28 Unit- & Negativtests).
+4. `.github/workflows/ci-shared.yml` (mit Gate-Job **`Shared CI Gate`**) hinzugefügt und `.github/workflows/ci-ios.yml` um `validate_shared.py` sowie `sync_assets.py --check` erweitert.
+5. Golden Test Fixtures (**G01–G12** und `bingo/bingo_invariants.json`) unter `shared/fixtures/` angelegt.
+6. iOS-Loader über `ios/Models/SharedResourceLoader.swift` angebunden (`TrainCatalogMetadata`, `TrainImageView`, `BingoItem`, `BingoGame`, `BingoViewModel`, `StatsViewModel`, `Enums`, `SpottedTrain`, `TrainModel+Identification`, `AppTheme`, `DataSeeder`).
+7. **Nach Merge nach `main`:** **`Shared CI Gate`** zusätzlich als Required Status Check in der Branch Protection von `main` eintragen.

@@ -1,0 +1,125 @@
+{
+  "fixtureId": "G12",
+  "description": "Expected import summaries, points, rollback, and hygiene guarantees for all 4 synthetic backup fixtures.",
+  "files": {
+    "g12_v1_backup_sample.json": {
+      "schemaVersion": 1,
+      "shouldSucceed": true,
+      "firstImportSummary": {
+        "importedSpottings": 3,
+        "importedBingos": 0,
+        "restoredCustomCovers": 0
+      },
+      "reimportSummary": {
+        "importedSpottings": 0,
+        "importedBingos": 0,
+        "restoredCustomCovers": 0
+      },
+      "spottingExpectations": [
+        {
+          "id": "30000000-0000-0000-0000-000000000001",
+          "resolvedCatalogID": "ice_3neo",
+          "isPendingIdentification": false,
+          "isLegacyUnlinked": false,
+          "pointsEarned": 1025
+        },
+        {
+          "id": "30000000-0000-0000-0000-000000000002",
+          "resolvedCatalogID": "legacy_s_bahn_423_430",
+          "isLegacyEntry": true,
+          "category": "s_bahn",
+          "isPendingIdentification": false,
+          "pointsEarned": 200
+        },
+        {
+          "id": "30000000-0000-0000-0000-000000000003",
+          "resolvedCatalogID": null,
+          "isPendingIdentification": false,
+          "isLegacyUnlinked": true,
+          "pointsEarned": 50
+        }
+      ],
+      "spottingScore": 1275,
+      "bingoScore": 0,
+      "totalScore": 1275,
+      "br423MustRemainUnspotted": true,
+      "br430MustRemainUnspotted": true
+    },
+    "g12_v2_backup_roundtrip.json": {
+      "schemaVersion": 2,
+      "validatesAgainstBackupV2Schema": true,
+      "shouldSucceed": true,
+      "firstImportSummary": {
+        "importedSpottings": 2,
+        "importedBingos": 1,
+        "restoredCustomCovers": 1
+      },
+      "reimportSummary": {
+        "importedSpottings": 0,
+        "importedBingos": 0,
+        "restoredCustomCovers": 0
+      },
+      "spottingExpectations": [
+        {
+          "id": "40000000-0000-0000-0000-000000000101",
+          "resolvedCatalogID": "ice_3neo",
+          "hasPhoto": true,
+          "isCustomCoverForTrain": true,
+          "isPendingIdentification": false,
+          "pointsEarned": 1025
+        },
+        {
+          "id": "40000000-0000-0000-0000-000000000102",
+          "resolvedCatalogID": null,
+          "hasPhoto": true,
+          "isPendingIdentification": true,
+          "isUnidentified": true,
+          "pointsEarned": 0
+        }
+      ],
+      "bingoExpectations": [
+        {
+          "id": "40000000-0000-0000-0000-000000000001",
+          "gridSize": 3,
+          "isArchived": true,
+          "isBingoAchieved": true,
+          "checkedIncidentsCount": 3,
+          "earnedXP": 195
+        }
+      ],
+      "spottingScore": 1025,
+      "bingoScore": 195,
+      "totalScore": 1220,
+      "orphanLegacyEntryCount": 0
+    },
+    "g12_corrupt_base64_rollback.json": {
+      "schemaVersion": 2,
+      "shouldSucceed": false,
+      "expectedBehavior": "atomic_rollback",
+      "importedSpottingsAfterError": 0,
+      "importedBingosAfterError": 0,
+      "existingDataMustBeUnchanged": true
+    },
+    "g12_dangling_cover_and_duplicates.json": {
+      "schemaVersion": 2,
+      "shouldSucceed": true,
+      "firstImportSummary": {
+        "importedSpottings": 1,
+        "importedBingos": 0,
+        "restoredCustomCovers": 0
+      },
+      "spottingExpectations": [
+        {
+          "id": "60000000-0000-0000-0000-000000000001",
+          "resolvedCatalogID": "ice_4",
+          "hasPhoto": false,
+          "pointsEarned": 200
+        }
+      ],
+      "orphanLegacyEntryCount": 0,
+      "spottingScore": 200,
+      "bingoScore": 0,
+      "totalScore": 200
+    }
+  }
+}

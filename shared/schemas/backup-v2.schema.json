@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trainsammler.local/schemas/backup-v2.schema.json",
+  "title": "TrainSammler Backup Schema v2",
+  "description": "Platform-neutral local backup format for TrainSammler (iOS & Android). Schema version 2 is the canonical export format; importers MUST also accept schemaVersion 1 (legacy v2.0 backups without trainCatalogID, isPendingIdentification, or customCovers). No schema v3 is introduced. NON-EXPORTED LOCAL-ONLY FIELDS (must NOT be promised as backed up in UI or docs): (1) active unarchived BingoGame (isArchived == false); (2) BingoCell.didCelebrateRare (local UI flag); (3) internal TrainModel.id UUIDs (resolved via catalogID / seriesCode); (4) local app settings (bingo.selectedGridSize, bingo.difficultyMode, bingo.recentBoards).",
+  "$comment": "Interoperability rules: Compare UUIDs case-insensitively. Format timestamps as ISO-8601 UTC 'Z' (importers should also accept fractional seconds and numeric offsets). Empty/whitespace-only photoBase64 decodes to null; invalid non-empty Base64 triggers full atomic import rollback. GPS coordinates are accepted only if both latitude and longitude are finite and within [-90, 90] and [-180, 180]. Legacy v1 unknown spottings (schemaVersion == 1, no resolved train) import with isPendingIdentification = false (50 XP); v2 unknown spottings import with dto.isPendingIdentification ?? true (0 XP if true). customCovers entries referencing non-existent trains (including legacy_s_bahn_423_430), missing spottings, mismatched trains, or spottings without photoData MUST be ignored without creating an orphan legacy TrainModel. Duplicate UUIDs (both against existing DB records and within the same backup file) are skipped. Bingo iconName uses the 8 canonical SF Symbol names (plus 'star.fill' for the 5x5 joker cell) for bidirectional iOS 2.1 / Android interoperability.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "exportedAt",
+    "appVersion",
+    "spottings",
+    "bingoGames"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 2,
+      "description": "Backup schema version. Exports MUST emit 2. Importers MUST also support schemaVersion 1 (v2.0 compatibility: trainCatalogID, isPendingIdentification, and customCovers absent; unresolved spottings retain isPendingIdentification = false / 50 XP)."
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of backup creation (recommended format: YYYY-MM-DDTHH:MM:SSZ without fractional seconds for Swift JSONDecoder.dateDecodingStrategy = .iso8601 compatibility)."
+    },
+    "appVersion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Marketing app version that created the backup (e.g. '2.1' on iOS, '2.1.0' on Android)."
+    },
+    "spottings": {
+      "type": "array",
+      "description": "All user spotting records (both identified, pending identification, and legacy v2.0 entries).",
+      "items": {
+        "$ref": "#/$defs/SpottingBackupDTO"
+      }
+    },
+    "bingoGames": {
+      "type": "array",
+      "description": "Archived DB-Bingo trips only (isArchived == true). Active unarchived BingoGame records are NOT exported.",
+      "items": {
+        "$ref": "#/$defs/BingoGameBackupDTO"
+      }
+    },
+    "customCovers": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Optional array of user-selected custom cover photo references. Omitted or null when no custom covers exist. Must NOT include internal TrainModel.id UUIDs.",
+      "items": {
+        "$ref": "#/$defs/CustomCoverBackupDTO"
+      }
+    }
+  },
+  "$defs": {
+    "SpottingBackupDTO": {
+      "type": "object",
+      "description": "Serialized spotting record matching Swift BackupService.SpottingBackupDTO.",
+      "required": [
+        "id",
+        "spottedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Stable spotting UUID (compare case-insensitively across platforms)."
+        },
+        "spottedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 timestamp when the train was spotted."
+        },
+        "tzNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional trainset/unit number (Triebzugnummer, e.g. 'Tz 8012')."
+        },
+        "latitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Optional WGS-84 latitude in degrees [-90, 90]. Only imported when paired with a valid finite longitude."
+        },
+        "longitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Optional WGS-84 longitude in degrees [-180, 180]. Only imported when paired with a valid finite latitude."
+        },
+        "stationOrLocationName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional human-readable station or location name."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional user notes."
+        },
+        "trainSeriesCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Series code fallback (e.g. 'BR 408' or legacy 'BR 423 / 430'). Primary resolution key is trainCatalogID."
+        },
+        "trainCatalogID": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Primary stable catalog identifier (e.g. 'ice_3neo' or 'legacy_s_bahn_423_430'). Absent/null for unidentified or legacy unlinked spottings."
+        },
+        "photoBase64": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional Base64-encoded image bytes (typically JPEG). Empty or whitespace-only strings decode to null; invalid non-empty Base64 causes a full transactional rollback."
+        },
+        "isPendingIdentification": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "true = intentionally unattributed v2.1+ spotting (0 XP); false with no resolved train = v2.0 legacy unlinked orphan (50 XP). Defaults to false when a train is resolved; defaults to true in v2 (false in v1) when unresolved and omitted/null."
+        }
+      }
+    },
+    "CustomCoverBackupDTO": {
+      "type": "object",
+      "description": "User-selected custom cover reference matching Swift BackupService.CustomCoverBackupDTO.",
+      "required": [
+        "trainCatalogID",
+        "trainSeriesCode",
+        "spottingID"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "trainCatalogID": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable catalogID of the train whose cover is overridden."
+        },
+        "trainSeriesCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Series code fallback for the train."
+        },
+        "spottingID": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID of a spotting belonging to that train which has non-null photoData."
+        }
+      }
+    },
+    "BingoGameBackupDTO": {
+      "type": "object",
+      "description": "Archived DB-Bingo trip matching Swift BackupService.BingoGameBackupDTO. Imported games always have isArchived = true and completedAt = dto.completedAt ?? dto.startedAt.",
+      "required": [
+        "id",
+        "startedAt",
+        "gridSize",
+        "isBingoAchieved",
+        "cells"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Stable bingo game UUID (compare case-insensitively)."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 UTC start timestamp of the trip."
+        },
+        "completedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "Optional ISO-8601 UTC completion timestamp (importer falls back to startedAt when null/omitted)."
+        },
+        "gridSize": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 5,
+          "description": "Grid dimension (3, 4, or 5). cells.length MUST equal gridSize * gridSize."
+        },
+        "travelTitle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional user trip title (e.g. 'ICE Köln → Hamburg')."
+        },
+        "isBingoAchieved": {
+          "type": "boolean",
+          "description": "Whether a complete row, column, or diagonal was achieved (+150 XP bonus)."
+        },
+        "cells": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 25,
+          "description": "All cells of the board. Length must equal gridSize * gridSize with unique positionIndex values in 0..<(gridSize*gridSize).",
+          "items": {
+            "$ref": "#/$defs/BingoCellBackupDTO"
+          }
+        }
+      }
+    },
+    "BingoCellBackupDTO": {
+      "type": "object",
+      "description": "Single archived bingo cell matching Swift BackupService.BingoCellBackupDTO. Note: BingoCell.didCelebrateRare is a local-only UI flag and is NOT exported.",
+      "required": [
+        "id",
+        "text",
+        "iconName",
+        "rarityRaw",
+        "isChecked",
+        "isJoker",
+        "positionIndex",
+        "likelihoodPercent",
+        "category"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Stable bingo cell UUID."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Display title of the incident (or 'FREIFELD' for joker)."
+        },
+        "iconName": {
+          "type": "string",
+          "minLength": 1,
+          "description": "SF Symbol icon identifier for iOS 2.1 interoperability. Canonical incident values: 'binoculars' (observation), 'clock' (time), 'cup.and.saucer' (bistro), 'gearshape' (tech), 'person.2' (passengers), 'speaker.wave.2' (announcement), 'suitcase' (luggage), 'tram' (train); joker cell uses 'star.fill'. Android maps these to/from semantic iconKeys on import/export."
+        },
+        "rarityRaw": {
+          "type": "string",
+          "enum": [
+            "everyday",
+            "common",
+            "uncommon",
+            "rare"
+          ],
+          "description": "Raw BingoRarity identifier. Note: iOS BingoCell.rarity falls back to 'common' on unknown values when decoding older files."
+        },
+        "isChecked": {
+          "type": "boolean",
+          "description": "Whether the cell is checked off."
+        },
+        "isJoker": {
+          "type": "boolean",
+          "description": "Whether this cell is the free center square (index 12 on 5x5; excluded from incident XP and checkedIncidentsCount)."
+        },
+        "positionIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Row-major cell index in 0..<(gridSize * gridSize). Must be unique within a game."
+        },
+        "likelihoodPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Legacy likelihood percentage stored on BingoCell (100 for joker, default 50 for normal cells)."
+        },
+        "catalogID": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional stable bingo incident ID from shared/bingo/incidents.json (null for joker or legacy cells)."
+        },
+        "rule": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional verification rule text (null for joker or legacy cells)."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bingo incident category label (or 'Joker' for free cell)."
+        }
+      }
+    }
+  }
+}

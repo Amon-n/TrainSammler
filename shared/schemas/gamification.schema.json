@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trainsammler.app/schemas/gamification.schema.json",
+  "title": "TrainSammler Gamification Rules",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "spotting",
+    "progression",
+    "bingo",
+    "achievements"
+  ],
+  "x-sf-symbol-map": {
+    "battery_block": "bolt.batteryblock.fill",
+    "binoculars": "binoculars.fill",
+    "camera_aperture": "camera.aperture",
+    "crown": "crown.fill",
+    "electric_circle": "bolt.horizontal.circle.fill",
+    "fuel_pump": "fuelpump.fill",
+    "location_pin": "mappin.and.ellipse",
+    "map": "map.fill",
+    "number_badge": "number.square.fill",
+    "s_bahn_circle": "s.circle.fill",
+    "star_circle": "star.circle.fill",
+    "ticket": "ticket.fill",
+    "train_circle": "tram.circle.fill",
+    "train_solid": "tram.fill",
+    "trophy": "trophy.fill",
+    "verified_seal": "checkmark.seal.fill",
+    "walk_boarding": "figure.walk"
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "spotting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "firstCatchMultiplier",
+        "uniqueTzBonusPoints",
+        "pendingIdentificationPoints",
+        "legacyUnlinkedFallbackPoints",
+        "rarityPoints"
+      ],
+      "properties": {
+        "firstCatchMultiplier": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "uniqueTzBonusPoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pendingIdentificationPoints": {
+          "type": "integer",
+          "const": 0
+        },
+        "legacyUnlinkedFallbackPoints": {
+          "type": "integer",
+          "const": 50
+        },
+        "rarityPoints": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "common",
+            "uncommon",
+            "rare",
+            "legendary"
+          ],
+          "properties": {
+            "common": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "uncommon": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rare": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "legendary": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "progression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "levelStepXP",
+        "minLevel",
+        "ranks"
+      ],
+      "properties": {
+        "levelStepXP": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minLevel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ranks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "minScore",
+              "iconKey"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minScore": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "iconKey": {
+                "$ref": "#/$defs/iconKey"
+              }
+            }
+          }
+        }
+      }
+    },
+    "bingo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eligibleTrainScope",
+        "bingoBonusXP",
+        "recentBoardsHistoryCount",
+        "gridSizes",
+        "jokerPositionByGridSize",
+        "minDistinctThemesOffset",
+        "rarityXP",
+        "quotas"
+      ],
+      "properties": {
+        "eligibleTrainScope": {
+          "type": "string",
+          "const": "ICE_IC_ONLY"
+        },
+        "bingoBonusXP": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recentBoardsHistoryCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gridSizes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 5
+          }
+        },
+        "jokerPositionByGridSize": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "minDistinctThemesOffset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rarityXP": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "everyday",
+            "common",
+            "uncommon",
+            "rare"
+          ],
+          "properties": {
+            "everyday": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "common": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "uncommon": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rare": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "quotas": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "realistic",
+              "chaos"
+            ],
+            "properties": {
+              "realistic": {
+                "$ref": "#/$defs/quotaArray"
+              },
+              "chaos": {
+                "$ref": "#/$defs/quotaArray"
+              }
+            }
+          }
+        }
+      }
+    },
+    "achievements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "description",
+          "iconKey",
+          "colorKey",
+          "metric",
+          "targetValue"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iconKey": {
+            "$ref": "#/$defs/iconKey"
+          },
+          "colorKey": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "targetValue": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "dynamicTarget": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "iconKey": {
+      "type": "string",
+      "enum": [
+        "battery_block",
+        "binoculars",
+        "camera_aperture",
+        "crown",
+        "electric_circle",
+        "fuel_pump",
+        "location_pin",
+        "map",
+        "number_badge",
+        "s_bahn_circle",
+        "star_circle",
+        "ticket",
+        "train_circle",
+        "train_solid",
+        "trophy",
+        "verified_seal",
+        "walk_boarding"
+      ]
+    },
+    "quotaArray": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}

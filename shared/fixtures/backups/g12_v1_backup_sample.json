@@ -1,0 +1,41 @@
+{
+  "appVersion": "2.0",
+  "bingoGames": [],
+  "exportedAt": "2026-06-01T10:00:00Z",
+  "schemaVersion": 1,
+  "spottings": [
+    {
+      "id": "30000000-0000-0000-0000-000000000001",
+      "latitude": 50.9429,
+      "longitude": 6.9589,
+      "notes": "V1 ICE",
+      "photoBase64": null,
+      "spottedAt": "2026-06-01T08:00:00Z",
+      "stationOrLocationName": "Köln Hbf",
+      "trainSeriesCode": "BR 408",
+      "tzNumber": "Tz 8010"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000002",
+      "latitude": null,
+      "longitude": null,
+      "notes": "Alte S-Bahn",
+      "photoBase64": null,
+      "spottedAt": "2026-06-01T09:00:00Z",
+      "stationOrLocationName": "Stuttgart Hbf",
+      "trainSeriesCode": "BR 423 / 430",
+      "tzNumber": null
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000003",
+      "latitude": null,
+      "longitude": null,
+      "notes": "Noch offen",
+      "photoBase64": null,
+      "spottedAt": "2026-06-01T09:30:00Z",
+      "stationOrLocationName": "Hamburg Hbf",
+      "trainSeriesCode": null,
+      "tzNumber": null
+    }
+  ]
+}

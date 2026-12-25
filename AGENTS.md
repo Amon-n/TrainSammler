@@ -7,15 +7,16 @@ Diese Datei ist die verbindliche Arbeitsanleitung für alle Entwickler und KI-Ag
 - **Projekt:** TrainSammler — native, offline-fähige Trainspotting- und Sammler-App für den Bahnverkehr im deutschsprachigen Raum inklusive **DB-Bingo** für ICE- und IC-Fahrten.
 - **iOS (`ios/`):** **Implementiert (Version 2.1)** — Swift 5, SwiftUI (`@Observable`), SwiftData, iOS 17+, Bundle-ID `de.amon.trainSammler`, Xcode & Fastlane.
 - **Android (`android/`):** **Geplant (Startversion `2.1.0`, noch nicht implementiert)** — Kotlin, Jetpack Compose, Material 3, Room, `minSdk 26`, `targetSdk 36`, Application-ID `de.amon.trainsammler`.
-- **Gemeinsame Datenbasis (`shared/`):** **Geplant für Phase B** — Single Source of Truth für Katalog, Fotos, Bingo-Ereignisse, Regeln, Design-Tokens, Schemas und Golden Test Fixtures.
+- **Gemeinsame Datenbasis (`shared/`):** **Phase B umgesetzt auf `feature/shared-catalog` (noch nicht auf `main` gemerged)** — Single Source of Truth für Katalog, Fotos, Bingo-Ereignisse, Regeln, Design-Tokens, Schemas und Golden Test Fixtures.
 
 ## 2. Repository-Struktur
 
 ```text
-.github/workflows/   # Pfadgefilterte CI-Prüfungen & explizite Release-Workflows
-ios/                 # Bestehende native iOS-App (inkl. fastlane/, Gemfile, Tests, ios/AGENTS.md)
+.github/workflows/   # Pfadgefilterte CI-Prüfungen (ci-shared.yml, ci-ios.yml) & explizite Release-Workflows
+ios/                 # Bestehende native iOS-App (inkl. fastlane/, Gemfile, Tests, SharedSyncManifest.json, ios/AGENTS.md)
 android/             # Geplante native Android-App (aktuell nur Dokumentation)
-shared/              # Geplante gemeinsame Datenbasis (aktuell nur Dokumentation)
+shared/              # Single Source of Truth (Katalog, Fotos, Bingo, Regeln, Tokens, Schemas, Fixtures, shared/AGENTS.md)
+scripts/shared/      # Validierungs-, Sync- & Test-Skripte (validate_shared.py, sync_assets.py, test_shared_tooling.py)
 scripts/ios/         # Aktive iOS-Skripte (generate_project.py, bingo-check/, fetch_v2_1_images.py)
 scripts/archive/     # Historische v1.x-Skripte (nicht Teil aktiver Builds/CI)
 docs/                # Architektur, Design-Parität, Feature-Specs, Tests, Migration & Releases
@@ -41,7 +42,7 @@ Details siehe [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE
 - **Unbestimmte Sichtungen:** Neue offene Sichtungen (`isPendingIdentification == true`) ergeben **0 XP** bis zur Zuordnung. Verwaiste v2.0-Alteinträge (`trainModel == nil && !isPendingIdentification`) behalten **50 XP**.
 - **DB-Bingo:** Bleibt ausschließlich für **ICE- und IC-Fahrten** konzipiert.
 - **Backup-Kompatibilität:** Backup-Schema v2 (mit v1-Import) muss plattformübergreifend kompatibel bleiben. In UI/Doku keine Sicherung nicht exportierter Felder versprechen (laufende Bingo-Partie, `didCelebrateRare`, App-Einstellungen).
-- **Single Source of Truth:** Sobald Phase B abgeschlossen ist, werden gemeinsame Inhalte ausschließlich unter `shared/` gepflegt.
+- **Single Source of Truth (`shared/`):** Alle Änderungen an Produktdaten (Züge, Fotos, `focalPoint`s, Bingo-Ereignisse, Gamification-Regeln, Design-Tokens, Schemas, Fixtures) erfolgen **ausschließlich** unter `shared/`, gefolgt von `python3 scripts/shared/validate_shared.py` und `python3 scripts/shared/sync_assets.py`. Generierte Datasets (`TrainCatalog`, `PhotoCatalog`, `BingoCatalog`, `GamificationRules`, `DesignTokens`), die 107 `.imageset`s, `ATTRIBUTION.md` und `ios/SharedSyncManifest.json` dürfen **niemals** manuell editiert werden.
 
 ## 5. Verantwortlichkeiten & Grenzen automatischer Änderungen
 
@@ -67,6 +68,7 @@ Details siehe [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE
 ## 8. Weiterführende Dokumente
 
 - Plattformspezifische iOS-Regeln: [ios/AGENTS.md](ios/AGENTS.md)
+- Verbindliche Regeln für `shared/`: [shared/AGENTS.md](shared/AGENTS.md)
 - Architekturüberblick: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)
 - Gemeinsame Daten- & Backup-Spezifikation: [docs/architecture/SHARED_DATA_SPECIFICATION.md](docs/architecture/SHARED_DATA_SPECIFICATION.md)
 - Android-Implementierungsplan: [docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md](docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md)

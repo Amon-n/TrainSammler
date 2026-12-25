@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "spotting": {
+    "firstCatchMultiplier": 2,
+    "uniqueTzBonusPoints": 25,
+    "pendingIdentificationPoints": 0,
+    "legacyUnlinkedFallbackPoints": 50,
+    "rarityPoints": {
+      "common": 100,
+      "uncommon": 250,
+      "rare": 500,
+      "legendary": 1500
+    }
+  },
+  "progression": {
+    "levelStepXP": 1000,
+    "minLevel": 1,
+    "ranks": [
+      {
+        "id": "beginner",
+        "title": "Bahnsteig-Neuling",
+        "minScore": 0,
+        "iconKey": "walk_boarding"
+      },
+      {
+        "id": "scout",
+        "title": "Gleis-Scout",
+        "minScore": 500,
+        "iconKey": "binoculars"
+      },
+      {
+        "id": "enthusiast",
+        "title": "Zug-Enthusiast",
+        "minScore": 1500,
+        "iconKey": "train_solid"
+      },
+      {
+        "id": "master",
+        "title": "Hauptbahnhof-Meister",
+        "minScore": 3000,
+        "iconKey": "star_circle"
+      },
+      {
+        "id": "legend",
+        "title": "ICE-Legende",
+        "minScore": 6000,
+        "iconKey": "crown"
+      }
+    ]
+  },
+  "bingo": {
+    "eligibleTrainScope": "ICE_IC_ONLY",
+    "bingoBonusXP": 150,
+    "recentBoardsHistoryCount": 3,
+    "gridSizes": [
+      3,
+      4,
+      5
+    ],
+    "jokerPositionByGridSize": {
+      "5": 12
+    },
+    "minDistinctThemesOffset": 1,
+    "rarityXP": {
+      "everyday": 15,
+      "common": 25,
+      "uncommon": 45,
+      "rare": 90
+    },
+    "quotas": {
+      "3": {
+        "realistic": [
+          3,
+          3,
+          2,
+          1
+        ],
+        "chaos": [
+          2,
+          3,
+          3,
+          1
+        ]
+      },
+      "4": {
+        "realistic": [
+          6,
+          6,
+          3,
+          1
+        ],
+        "chaos": [
+          4,
+          6,
+          4,
+          2
+        ]
+      },
+      "5": {
+        "realistic": [
+          8,
+          9,
+          5,
+          2
+        ],
+        "chaos": [
+          6,
+          8,
+          7,
+          3
+        ]
+      }
+    }
+  },
+  "achievements": [
+    {
+      "id": "first_spot",
+      "title": "Erster Halt",
+      "description": "Erste Zugsichtung erfasst",
+      "iconKey": "train_solid",
+      "colorKey": "blue",
+      "metric": "total_spottings",
+      "targetValue": 1
+    },
+    {
+      "id": "tz_hunter",
+      "title": "Triebzug-Jäger",
+      "description": "5 verschiedene Tz-Nummern",
+      "iconKey": "number_badge",
+      "colorKey": "teal",
+      "metric": "unique_tz_count",
+      "targetValue": 5
+    },
+    {
+      "id": "ice_expert",
+      "title": "Fernverkehrs-Profi",
+      "description": "5 Fernverkehrs-Baureihen",
+      "iconKey": "electric_circle",
+      "colorKey": "red",
+      "metric": "spotted_high_speed_models",
+      "targetValue": 5
+    },
+    {
+      "id": "regio_commuter",
+      "title": "Regio-Pendler",
+      "description": "5 Nahverkehrs-Baureihen",
+      "iconKey": "map",
+      "colorKey": "green",
+      "metric": "spotted_local_transit_models_with_legacy_423_430",
+      "targetValue": 5
+    },
+    {
+      "id": "special_luck",
+      "title": "Sonderzug-Glück",
+      "description": "Legendären Zug gesichtet",
+      "iconKey": "crown",
+      "colorKey": "orange",
+      "metric": "spotted_legendary_models",
+      "targetValue": 1
+    },
+    {
+      "id": "photo_spotter",
+      "title": "Foto-Spotter",
+      "description": "5 Sichtungen mit eigenem Foto",
+      "iconKey": "camera_aperture",
+      "colorKey": "purple",
+      "metric": "photo_spottings",
+      "targetValue": 5
+    },
+    {
+      "id": "station_hopper",
+      "title": "Bahnhofs-Hopper",
+      "description": "5 verschiedene Orte besucht",
+      "iconKey": "location_pin",
+      "colorKey": "indigo",
+      "metric": "unique_locations",
+      "targetValue": 5
+    },
+    {
+      "id": "bingo_champ",
+      "title": "Bingo-Champion",
+      "description": "Ein DB-Bingo gewonnen",
+      "iconKey": "trophy",
+      "colorKey": "yellow",
+      "metric": "achieved_bingos",
+      "targetValue": 1
+    },
+    {
+      "id": "pendler",
+      "title": "Pendler",
+      "description": "10 Nahverkehrssichtungen erfasst",
+      "iconKey": "ticket",
+      "colorKey": "green",
+      "metric": "local_transit_spottings",
+      "targetValue": 10
+    },
+    {
+      "id": "deutschlandticket_ultra",
+      "title": "Deutschlandticket-Ultra",
+      "description": "50 Nahverkehrssichtungen erfasst",
+      "iconKey": "train_circle",
+      "colorKey": "mint",
+      "metric": "local_transit_spottings",
+      "targetValue": 50
+    },
+    {
+      "id": "grossstadtkind",
+      "title": "Großstadtkind",
+      "description": "3 verschiedene S-Bahn-Baureihen",
+      "iconKey": "s_bahn_circle",
+      "colorKey": "teal",
+      "metric": "spotted_s_bahn_models",
+      "targetValue": 3
+    },
+    {
+      "id": "auf_dem_land",
+      "title": "Auf dem Land",
+      "description": "3 verschiedene Dieseltriebwagen",
+      "iconKey": "fuel_pump",
+      "colorKey": "brown",
+      "metric": "spotted_diesel_multiple_unit_models",
+      "targetValue": 3
+    },
+    {
+      "id": "zukunft_der_schiene",
+      "title": "Zukunft der Schiene",
+      "description": "Batterie- oder Wasserstoffzug gesichtet",
+      "iconKey": "battery_block",
+      "colorKey": "cyan",
+      "metric": "spotted_alternative_clean_propulsion_models",
+      "targetValue": 1
+    },
+    {
+      "id": "nahverkehrsexperte",
+      "title": "Nahverkehrsexperte",
+      "description": "Alle Regionalverkehr-Einträge gesichtet",
+      "iconKey": "verified_seal",
+      "colorKey": "green",
+      "metric": "spotted_regional_models",
+      "targetValue": null,
+      "dynamicTarget": "active_regional_count"
+    }
+  ]
+}

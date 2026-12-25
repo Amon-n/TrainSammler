@@ -1,0 +1,44 @@
+{
+  "fixtureId": "G03",
+  "description": "Deterministic tie-break when two spottings of the same train share an identical spottedAt timestamp. Sort rule: spottedAt ascending, then UUID ascending case-insensitively.",
+  "implementationNote": "SpottedTrain.swift (line 73) and StatsViewModel.swift (line 200) compare $0.id.uuidString < $1.id.uuidString. Because Foundation UUID.uuidString is always uppercase (0-9A-F), Swift behaves case-insensitively. Android java.util.UUID.toString() is always lowercase (0-9a-f), which yields the same order between two lowercase UUIDs. Importers comparing raw string representations MUST normalize both sides to the same case so mixed-case inputs ('...000F' vs '...000a') do not invert ('F'=70 < 'a'=97).",
+  "input": {
+    "trainCatalogID": "ice_3neo",
+    "rarity": "rare",
+    "basePoints": 500,
+    "spottingsUnsorted": [
+      {
+        "id": "00000000-0000-0000-0000-00000000000F",
+        "spottedAt": "2026-06-01T12:00:00Z",
+        "tzNumber": "Tz 8002"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000000a",
+        "spottedAt": "2026-06-01T12:00:00Z",
+        "tzNumber": "Tz 8001"
+      }
+    ]
+  },
+  "expected": {
+    "sortedOrderIDsCaseInsensitive": [
+      "00000000-0000-0000-0000-00000000000a",
+      "00000000-0000-0000-0000-00000000000F"
+    ],
+    "perSpotting": [
+      {
+        "id": "00000000-0000-0000-0000-00000000000a",
+        "isFirstCatch": true,
+        "isNewTzUnit": true,
+        "earnedPoints": 1025
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000000F",
+        "isFirstCatch": false,
+        "isNewTzUnit": true,
+        "earnedPoints": 525
+      }
+    ],
+    "spottingScore": 1550,
+    "uniqueTzCount": 2
+  }
+}

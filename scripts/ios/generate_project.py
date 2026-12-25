@@ -18,6 +18,7 @@ def make_id(val: str) -> str:
 app_files = [
     "App/TrainSammlerApp.swift",
     "Models/Enums.swift",
+    "Models/SharedResourceLoader.swift",
     "Models/TrainCatalogMetadata.swift",
     "Models/TrainModel.swift",
     "Models/TrainModel+Identification.swift",
@@ -63,6 +64,20 @@ if os.path.isdir(test_dir):
                 test_files.append(rel)
     test_files.sort()
 
+# Shared-Verzeichnisse als Folder-References ausschließlich ins Test-Target einbinden
+# (niemals in das App-Bundle!). Erhält Unterordner und funktioniert auch in Sandbox/CI.
+test_resource_folders = [
+    "../shared/fixtures",
+    "../shared/catalog",
+    "../shared/bingo",
+    "../shared/rules",
+    "../shared/design",
+    "../shared/schemas",
+]
+for rel_folder in test_resource_folders:
+    if not os.path.isdir(rel_folder):
+        raise RuntimeError(f"Shared-Testordner nicht gefunden: {rel_folder}")
+
 project_name = "trainSammler"
 target_name = "trainSammler"
 test_target_name = "trainSammlerTests"
@@ -107,10 +122,12 @@ def build_entries(paths, prefix=""):
         f_ref_id = make_id(f"{prefix}REF_{f}")
         b_file_id = make_id(f"{prefix}BUILD_{f}")
         filename = os.path.basename(f)
-        is_resource = f.endswith(".xcassets")
+        is_resource = f.endswith(".xcassets") or os.path.isdir(f)
         is_source = f.endswith(".swift")
-        if is_resource:
+        if f.endswith(".xcassets"):
             file_type = "folder.assetcatalog"
+        elif os.path.isdir(f):
+            file_type = "folder"
         elif is_source:
             file_type = "sourcecode.swift"
         elif f.endswith(".plist"):
@@ -133,6 +150,7 @@ def build_entries(paths, prefix=""):
 
 file_entries = build_entries(app_files)
 test_entries = build_entries(test_files, prefix="TEST_")
+test_resource_entries = build_entries(test_resource_folders, prefix="TEST_RES_")
 
 pbx = []
 pbx.append("// !$*UTF8*$!")
@@ -159,6 +177,11 @@ for item in test_entries:
         pbx.append(
             f"\t\t{item['build_id']} /* {item['filename']} in Sources */ = {{isa = PBXBuildFile; fileRef = {item['ref_id']} /* {item['filename']} */; }};"
         )
+for item in test_resource_entries:
+    if item["is_resource"]:
+        pbx.append(
+            f"\t\t{item['build_id']} /* {item['filename']} in Resources */ = {{isa = PBXBuildFile; fileRef = {item['ref_id']} /* {item['filename']} */; }};"
+        )
 pbx.append("/* End PBXBuildFile section */")
 
 # PBXContainerItemProxy
@@ -180,7 +203,7 @@ pbx.append(
 pbx.append(
     f"\t\t{test_product_file_id} /* {test_target_name}.xctest */ = {{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = {test_target_name}.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};"
 )
-for item in file_entries + test_entries:
+for item in file_entries + test_entries + test_resource_entries:
     pbx.append(
         f"\t\t{item['ref_id']} /* {item['filename']} */ = {{isa = PBXFileReference; lastKnownFileType = {item['file_type']}; path = \"{item['path']}\"; sourceTree = \"<group>\"; }};"
     )
@@ -214,7 +237,7 @@ pbx.append("\t\t};")
 pbx.append(f"\t\t{tests_group_id} /* {test_target_name} */ = {{")
 pbx.append("\t\t\tisa = PBXGroup;")
 pbx.append("\t\t\tchildren = (")
-for item in test_entries:
+for item in test_entries + test_resource_entries:
     pbx.append(f"\t\t\t\t{item['ref_id']} /* {item['filename']} */,")
 pbx.append("\t\t\t);")
 pbx.append(f"\t\t\tname = {test_target_name};")
@@ -328,6 +351,9 @@ pbx.append(f"\t\t{test_resources_build_phase_id} /* Resources */ = {{")
 pbx.append("\t\t\tisa = PBXResourcesBuildPhase;")
 pbx.append("\t\t\tbuildActionMask = 2147483647;")
 pbx.append("\t\t\tfiles = (")
+for item in test_resource_entries:
+    if item["is_resource"]:
+        pbx.append(f"\t\t\t\t{item['build_id']} /* {item['filename']} in Resources */,")
 pbx.append("\t\t\t);")
 pbx.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
 pbx.append("\t\t};")
@@ -620,4 +646,4 @@ scheme_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 with open(os.path.join(scheme_dir, "trainSammler.xcscheme"), "w") as f:
     f.write(scheme_xml)
 
-print(f"Generated trainSammler.xcodeproj ({len(app_files)} app entries, {len(test_files)} test files) successfully!")
+print(f"Generated trainSammler.xcodeproj ({len(app_files)} app entries, {len(test_files)} test files, {len(test_resource_folders)} test resource folders) successfully!")
