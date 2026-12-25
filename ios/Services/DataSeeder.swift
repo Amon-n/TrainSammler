@@ -4,12 +4,21 @@ import SwiftData
 public struct DataSeeder {
     @MainActor
     public static func seedCatalogIfNeeded(context: ModelContext) throws {
+        let catalog = try TrainCatalogData.requireValidCatalog()
+        guard !catalog.trains.isEmpty else {
+            throw CatalogLoadError.emptyCatalog(name: "TrainCatalog")
+        }
+        guard !catalog.trains.contains(where: { $0.catalogID == catalog.legacy423430CatalogID }) else {
+            throw CatalogLoadError.legacyIDPresentInActiveTrains(id: catalog.legacy423430CatalogID)
+        }
+
         let descriptor = FetchDescriptor<TrainModel>()
         do {
             var existingTrains = try context.fetch(descriptor)
             let entries = TrainCatalogData.entries
             let entriesByID = TrainCatalogData.entriesByID
             let legacy423430ID = TrainCatalogData.legacy423430CatalogID
+            let legacyPlaceholder = TrainCatalogData.legacyPlaceholder
 
             if existingTrains.isEmpty {
                 for entry in entries {
@@ -65,11 +74,11 @@ public struct DataSeeder {
                         train.catalogID = legacy423430ID
                         train.isLegacyEntry = true
                         train.category = .sBahn
-                        train.commercialName = "S-Bahn Triebzug (Altbestand)"
-                        train.designation = "BR 423 oder BR 430 – bitte zuordnen"
-                        train.overviewDescription = "Altbestand-Eintrag aus einer früheren Version. Öffne deine Sichtungen, um sie eindeutig der Baureihe 423 oder 430 zuzuordnen."
-                        train.assetName = "s_bahn_br423"
-                        train.maxSpeedKmH = 140
+                        train.commercialName = legacyPlaceholder.commercialName
+                        train.designation = legacyPlaceholder.designation
+                        train.overviewDescription = legacyPlaceholder.overviewDescription
+                        train.assetName = legacyPlaceholder.assetName
+                        train.maxSpeedKmH = legacyPlaceholder.maxSpeedKmH
                         changesMade = true
                     }
                     continue

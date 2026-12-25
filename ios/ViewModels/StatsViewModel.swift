@@ -46,7 +46,24 @@ public enum UserRank: String, CaseIterable {
     case master = "Hauptbahnhof-Meister"
     case legend = "ICE-Legende"
 
+    private var ruleID: String {
+        switch self {
+        case .beginner: return "beginner"
+        case .scout: return "scout"
+        case .enthusiast: return "enthusiast"
+        case .master: return "master"
+        case .legend: return "legend"
+        }
+    }
+
+    public var displayName: String {
+        SharedGamificationRules.current.rank(forID: ruleID)?.title ?? rawValue
+    }
+
     public var icon: String {
+        if let rule = SharedGamificationRules.current.rank(forID: ruleID) {
+            return SharedIconResolver.gamificationSymbol(for: rule.iconKey)
+        }
         switch self {
         case .beginner: return "figure.walk"
         case .scout: return "binoculars.fill"
@@ -57,6 +74,9 @@ public enum UserRank: String, CaseIterable {
     }
 
     public var minScore: Int {
+        if let rule = SharedGamificationRules.current.rank(forID: ruleID) {
+            return rule.minScore
+        }
         switch self {
         case .beginner: return 0
         case .scout: return 500
@@ -77,13 +97,8 @@ public enum UserRank: String, CaseIterable {
     }
 
     public static func rank(for score: Int) -> UserRank {
-        switch score {
-        case ..<500: return .beginner
-        case 500..<1500: return .scout
-        case 1500..<3000: return .enthusiast
-        case 3000..<6000: return .master
-        default: return .legend
-        }
+        let ordered = UserRank.allCases.sorted { $0.minScore < $1.minScore }
+        return ordered.reversed().first { score >= $0.minScore } ?? .beginner
     }
 }
 
@@ -146,7 +161,9 @@ public struct TrainStats {
     }
 
     public var level: Int {
-        max(1, totalScore / 1000 + 1)
+        let progression = SharedGamificationRules.current.progression
+        let step = max(1, progression.levelStepXP)
+        return max(progression.minLevel, totalScore / step + 1)
     }
 
     public var remainingTrains: Int {
@@ -169,7 +186,7 @@ public struct TrainStats {
 
 @MainActor
 public final class StatsCalculator {
-    nonisolated public static let uniqueTzBonusPoints = 25
+    nonisolated public static let uniqueTzBonusPoints: Int = SharedGamificationRules.current.spotting.uniqueTzBonusPoints
 
     public static func computeStats(
         allTrains: [TrainModel],
@@ -190,7 +207,8 @@ public final class StatsCalculator {
             ? (Double(uniqueTrainsSpotted) / Double(totalTrainsInCatalog)) * 100.0
             : 0.0
 
-        // 1. Zugsichtungs-Score berechnen (Erstfund verdoppelt Punkte, neue Tz-Nummer +25 XP)
+        // 1. Zugsichtungs-Score berechnen (Erstfund verdoppelt Punkte, neue Tz-Nummer Bonus-XP)
+        let spottingRules = SharedGamificationRules.current.spotting
         var spottingScore = 0
         var creditedModels = Set<UUID>()
         var seenTzPerModel: [UUID: Set<String>] = [:]
@@ -202,12 +220,12 @@ public final class StatsCalculator {
         for spot in sortedSpottings {
             guard let model = spot.trainModel else {
                 // v2.0-Altbestand-Waise: historische 50 XP erhalten
-                spottingScore += 50
+                spottingScore += spottingRules.legacyUnlinkedFallbackPoints
                 continue
             }
             let basePoints = model.rarity.points
             if !creditedModels.contains(model.id) {
-                spottingScore += basePoints * 2
+                spottingScore += basePoints * spottingRules.firstCatchMultiplier
                 creditedModels.insert(model.id)
             } else {
                 spottingScore += basePoints
@@ -283,136 +301,42 @@ public final class StatsCalculator {
             return s.isEmpty ? nil : s.lowercased()
         }).count
 
-        let achievements: [SpotterAchievement] = [
-            // Bestehende 8 Achievements (unverändert)
-            SpotterAchievement(
-                id: "first_spot",
-                title: "Erster Halt",
-                description: "Erste Zugsichtung erfasst",
-                icon: "tram.fill",
-                color: .blue,
-                currentValue: totalSpottings,
-                targetValue: 1
-            ),
-            SpotterAchievement(
-                id: "tz_hunter",
-                title: "Triebzug-Jäger",
-                description: "5 verschiedene Tz-Nummern",
-                icon: "number.square.fill",
-                color: .teal,
-                currentValue: uniqueTzCount,
-                targetValue: 5
-            ),
-            SpotterAchievement(
-                id: "ice_expert",
-                title: "Fernverkehrs-Profi",
-                description: "5 Fernverkehrs-Baureihen",
-                icon: "bolt.horizontal.circle.fill",
-                color: .red,
-                currentValue: spottedHighSpeed,
-                targetValue: 5
-            ),
-            SpotterAchievement(
-                id: "regio_commuter",
-                title: "Regio-Pendler",
-                description: "5 Nahverkehrs-Baureihen",
-                icon: "map.fill",
-                color: .green,
-                currentValue: regioCommuterProgress,
-                targetValue: 5
-            ),
-            SpotterAchievement(
-                id: "special_luck",
-                title: "Sonderzug-Glück",
-                description: "Legendären Zug gesichtet",
-                icon: "crown.fill",
-                color: .orange,
-                currentValue: spottedLegendary,
-                targetValue: 1
-            ),
-            SpotterAchievement(
-                id: "photo_spotter",
-                title: "Foto-Spotter",
-                description: "5 Sichtungen mit eigenem Foto",
-                icon: "camera.aperture",
-                color: .purple,
-                currentValue: photoSpotCount,
-                targetValue: 5
-            ),
-            SpotterAchievement(
-                id: "station_hopper",
-                title: "Bahnhofs-Hopper",
-                description: "5 verschiedene Orte besucht",
-                icon: "mappin.and.ellipse",
-                color: .indigo,
-                currentValue: uniqueStations,
-                targetValue: 5
-            ),
-            SpotterAchievement(
-                id: "bingo_champ",
-                title: "Bingo-Champion",
-                description: "Ein DB-Bingo gewonnen",
-                icon: "trophy.fill",
-                color: .yellow,
-                currentValue: achievedBingos,
-                targetValue: 1
-            ),
-            // 6 neue Achievements (v2.1 Nahverkehr & Antrieb)
-            SpotterAchievement(
-                id: "pendler",
-                title: "Pendler",
-                description: "10 Nahverkehrssichtungen erfasst",
-                icon: "ticket.fill",
-                color: .green,
-                currentValue: localTransitSpottingCount,
-                targetValue: 10
-            ),
-            SpotterAchievement(
-                id: "deutschlandticket_ultra",
-                title: "Deutschlandticket-Ultra",
-                description: "50 Nahverkehrssichtungen erfasst",
-                icon: "tram.circle.fill",
-                color: .mint,
-                currentValue: localTransitSpottingCount,
-                targetValue: 50
-            ),
-            SpotterAchievement(
-                id: "grossstadtkind",
-                title: "Großstadtkind",
-                description: "3 verschiedene S-Bahn-Baureihen",
-                icon: "s.circle.fill",
-                color: .teal,
-                currentValue: spottedSBahn,
-                targetValue: 3
-            ),
-            SpotterAchievement(
-                id: "auf_dem_land",
-                title: "Auf dem Land",
-                description: "3 verschiedene Dieseltriebwagen",
-                icon: "fuelpump.fill",
-                color: .brown,
-                currentValue: spottedDieselMultipleUnits,
-                targetValue: 3
-            ),
-            SpotterAchievement(
-                id: "zukunft_der_schiene",
-                title: "Zukunft der Schiene",
-                description: "Batterie- oder Wasserstoffzug gesichtet",
-                icon: "bolt.batteryblock.fill",
-                color: .cyan,
-                currentValue: spottedAlternativeClean,
-                targetValue: 1
-            ),
-            SpotterAchievement(
-                id: "nahverkehrsexperte",
-                title: "Nahverkehrsexperte",
-                description: "Alle Regionalverkehr-Einträge gesichtet",
-                icon: "checkmark.seal.fill",
-                color: .green,
-                currentValue: spottedRegional,
-                targetValue: regionalTrains.isEmpty ? 1 : regionalTrains.count
-            )
+        let metricValues: [String: Int] = [
+            "total_spottings": totalSpottings,
+            "unique_tz_count": uniqueTzCount,
+            "spotted_high_speed_models": spottedHighSpeed,
+            "spotted_local_transit_models_with_legacy_423_430": regioCommuterProgress,
+            "spotted_legendary_models": spottedLegendary,
+            "photo_spottings": photoSpotCount,
+            "unique_locations": uniqueStations,
+            "achieved_bingos": achievedBingos,
+            "local_transit_spottings": localTransitSpottingCount,
+            "spotted_s_bahn_models": spottedSBahn,
+            "spotted_diesel_multiple_unit_models": spottedDieselMultipleUnits,
+            "spotted_alternative_clean_propulsion_models": spottedAlternativeClean,
+            "spotted_regional_models": spottedRegional
         ]
+
+        let achievements: [SpotterAchievement] = SharedGamificationRules.current.achievements.map { rule in
+            let currentValue = metricValues[rule.metric] ?? 0
+            let targetValue: Int
+            if let explicit = rule.targetValue {
+                targetValue = explicit
+            } else if rule.dynamicTarget == "active_regional_count" {
+                targetValue = regionalTrains.isEmpty ? 1 : regionalTrains.count
+            } else {
+                targetValue = 1
+            }
+            return SpotterAchievement(
+                id: rule.id,
+                title: rule.title,
+                description: rule.description,
+                icon: SharedIconResolver.gamificationSymbol(for: rule.iconKey),
+                color: SharedColorResolver.color(for: rule.colorKey),
+                currentValue: currentValue,
+                targetValue: targetValue
+            )
+        }
 
         return TrainStats(
             totalSpottings: totalSpottings,

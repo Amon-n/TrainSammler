@@ -18,6 +18,7 @@ def make_id(val: str) -> str:
 app_files = [
     "App/TrainSammlerApp.swift",
     "Models/Enums.swift",
+    "Models/SharedResourceLoader.swift",
     "Models/TrainCatalogMetadata.swift",
     "Models/TrainModel.swift",
     "Models/TrainModel+Identification.swift",

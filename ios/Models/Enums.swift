@@ -18,12 +18,7 @@ public enum RarityTier: String, Codable, CaseIterable, Comparable, Sendable {
     }
 
     public var points: Int {
-        switch self {
-        case .common: return 100
-        case .uncommon: return 250
-        case .rare: return 500
-        case .legendary: return 1500
-        }
+        SharedGamificationRules.current.spotting.rarityPoints.points(for: self)
     }
     
     public var color: Color {
