@@ -1,12 +1,21 @@
 {
-  "images": [
+  "images" : [
     {
-      "filename": "s_bahn_br483_s45.jpg",
-      "idiom": "universal"
+      "filename" : "s_bahn_br483_s45.jpg",
+      "idiom" : "universal",
+      "scale" : "1x"
+    },
+    {
+      "idiom" : "universal",
+      "scale" : "2x"
+    },
+    {
+      "idiom" : "universal",
+      "scale" : "3x"
     }
   ],
-  "info": {
-    "author": "xcode",
-    "version": 1
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
   }
 }
