@@ -1,0 +1,145 @@
+{
+  "fixtureId": "BINGO_INVARIANTS",
+  "description": "Cross-platform DB-Bingo catalog and board generator invariants mirroring scripts/ios/bingo-check and BingoItem.swift.",
+  "eligibleTrainScope": "ICE_IC_ONLY",
+  "iterationsPerConfig": 1000,
+  "recentBoardsHistoryCount": 3,
+  "bingoBonusXP": 150,
+  "rarityOrder": ["everyday", "common", "uncommon", "rare"],
+  "rarityXP": {
+    "everyday": 15,
+    "common": 25,
+    "uncommon": 45,
+    "rare": 90
+  },
+  "catalogCounts": {
+    "total": 240,
+    "byRarityArray": [80, 85, 55, 20],
+    "byRarity": {
+      "everyday": 80,
+      "common": 85,
+      "uncommon": 55,
+      "rare": 20
+    },
+    "categoryCount": 8,
+    "minItemsPerCategory": 20,
+    "categories": [
+      "Ansagen und Anzeigen",
+      "Bahnsteig und Einstieg",
+      "Beobachtungen aus dem Fenster",
+      "Bistro und Bordservice",
+      "Fahrt und Anschlüsse",
+      "Mitreisende und Gepäck",
+      "Sitzplatz und Reservierung",
+      "Zugtechnik und Ausstattung"
+    ],
+    "exclusivityGroupCount": 21,
+    "exclusivityGroups": [
+      "Durchsage korrigiert",
+      "Fensterplatz",
+      "Fußball",
+      "Geschlossene Küche",
+      "Gleiswechsel",
+      "Halt verpasst",
+      "Kaffee",
+      "Koffer im Weg",
+      "Ladehilfe",
+      "Parallelfahrt",
+      "Personalwechsel",
+      "Platztausch",
+      "Service am Sitz",
+      "Sitzkonflikt",
+      "Sonderlackierung",
+      "Steckdose",
+      "Verfrühte Ankunft",
+      "WC-Störung",
+      "WLAN",
+      "Warten am Gleis",
+      "Zugteilung"
+    ],
+    "rareHttpsSourceCount": 20,
+    "allowedSourceKinds": ["Bericht", "Anekdote"]
+  },
+  "iconBijectiveMap": {
+    "observation": "binoculars",
+    "time": "clock",
+    "bistro": "cup.and.saucer",
+    "tech": "gearshape",
+    "passengers": "person.2",
+    "announcement": "speaker.wave.2",
+    "luggage": "suitcase",
+    "train": "tram"
+  },
+  "validIncidentSfSymbols": [
+    "binoculars",
+    "clock",
+    "cup.and.saucer",
+    "gearshape",
+    "person.2",
+    "speaker.wave.2",
+    "suitcase",
+    "tram"
+  ],
+  "jokerSfSymbol": "star.fill",
+  "boardConfigs": [
+    {
+      "gridSize": 3,
+      "chaos": false,
+      "totalCells": 9,
+      "jokerIndex": null,
+      "quotas": [3, 3, 2, 1],
+      "minDistinctCategories": 4
+    },
+    {
+      "gridSize": 3,
+      "chaos": true,
+      "totalCells": 9,
+      "jokerIndex": null,
+      "quotas": [2, 3, 3, 1],
+      "minDistinctCategories": 4
+    },
+    {
+      "gridSize": 4,
+      "chaos": false,
+      "totalCells": 16,
+      "jokerIndex": null,
+      "quotas": [6, 6, 3, 1],
+      "minDistinctCategories": 5
+    },
+    {
+      "gridSize": 4,
+      "chaos": true,
+      "totalCells": 16,
+      "jokerIndex": null,
+      "quotas": [4, 6, 4, 2],
+      "minDistinctCategories": 5
+    },
+    {
+      "gridSize": 5,
+      "chaos": false,
+      "totalCells": 25,
+      "jokerIndex": 12,
+      "quotas": [8, 9, 5, 2],
+      "minDistinctCategories": 6
+    },
+    {
+      "gridSize": 5,
+      "chaos": true,
+      "totalCells": 25,
+      "jokerIndex": 12,
+      "quotas": [6, 8, 7, 3],
+      "minDistinctCategories": 6
+    }
+  ],
+  "invariants": [
+    "Exact cell count == gridSize * gridSize",
+    "Joker cell at positionIndex 12 on 5x5 only (isJoker=true, isChecked=true, excluded from XP/checkedIncidentsCount)",
+    "All non-joker catalogIDs and texts unique on board",
+    "At least gridSize + 1 distinct categories on board",
+    "No duplicate exclusivityGroup on board",
+    "Exact rarity counts matching quotas array [everyday, common, uncommon, rare]",
+    "At least one complete row, column, or diagonal composed exclusively of everyday/common incidents (plus joker on 5x5)",
+    "Recent boards exclusion window covers last 3 boards when enough candidates remain",
+    "All invariants preserved after single-cell replacement"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "fixtureId": "G06",
+  "description": "Unassigning a previously identified spotting (setting trainModel = null) transitions it to isPendingIdentification = true (0 XP) and clears customCoverSpottingID on the previous train.",
+  "input": {
+    "initialSpotting": {
+      "id": "20000000-0000-0000-0000-000000000501",
+      "trainCatalogID": "ice_3neo",
+      "spottedAt": "2026-06-03T09:00:00Z",
+      "hasPhoto": true,
+      "isCustomCoverForTrain": true
+    },
+    "updateAction": {
+      "trainCatalogID": null,
+      "stationOrLocationName": "Köln Hbf",
+      "tzNumber": null,
+      "notes": "Unklar",
+      "hasPhoto": true
+    }
+  },
+  "expected": {
+    "isUnidentified": true,
+    "isPendingIdentification": true,
+    "pointsEarned": 0,
+    "previousTrainCustomCoverCleared": true,
+    "previousTrainCustomCoverSpottingID": null,
+    "totalScore": 0,
+    "totalSpottings": 0,
+    "unidentifiedSpottingCount": 1
+  }
+}

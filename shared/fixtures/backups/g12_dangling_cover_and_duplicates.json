@@ -1,0 +1,31 @@
+{
+  "appVersion": "2.1",
+  "bingoGames": [],
+  "customCovers": [
+    {
+      "spottingID": "60000000-0000-0000-0000-000000000999",
+      "trainCatalogID": "legacy_s_bahn_423_430",
+      "trainSeriesCode": "BR 423 / 430"
+    }
+  ],
+  "exportedAt": "2026-06-01T10:00:00Z",
+  "schemaVersion": 2,
+  "spottings": [
+    {
+      "id": "60000000-0000-0000-0000-000000000001",
+      "isPendingIdentification": false,
+      "photoBase64": "",
+      "spottedAt": "2026-06-01T08:00:00Z",
+      "trainCatalogID": "ice_4",
+      "trainSeriesCode": "BR 412"
+    },
+    {
+      "id": "60000000-0000-0000-0000-000000000001",
+      "isPendingIdentification": false,
+      "photoBase64": null,
+      "spottedAt": "2026-06-01T08:05:00Z",
+      "trainCatalogID": "ice_4",
+      "trainSeriesCode": "BR 412"
+    }
+  ]
+}

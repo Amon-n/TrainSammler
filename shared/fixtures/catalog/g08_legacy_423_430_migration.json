@@ -1,0 +1,167 @@
+{
+  "fixtureId": "G08",
+  "description": "Step-by-step clarification of 2x legacy BR 423 / 430 spottings alongside 4 regional trains. Verifies that the legacy entry is retained after the 1st clarification and deleted only after the 2nd, and that regio_commuter is preserved without double counting. Also records the real v2.1 XP behavior: because each TrainModel grants 2x first-catch XP independently, splitting [s1, s2] from legacy (200+100=300) into br423[s1]+legacy[s2] yields 200+200=400 XP, and remains 400 XP after s2 moves to br430 (200+200).",
+  "specNote": "Contrast with single-spotting upgrade (StatsAndSearchTests.testV20RegioCommuterAchievementPreservedAcrossBR423430MigrationAndClarification), where XP stays identical (200 -> 200).",
+  "setup": {
+    "legacyTrain": {
+      "catalogID": "legacy_s_bahn_423_430",
+      "seriesCode": "BR 423 / 430",
+      "category": "s_bahn",
+      "rarity": "common",
+      "isLegacyEntry": true
+    },
+    "otherSpottedLocalTransit": [
+      {
+        "id": "10000000-0000-0000-0000-000000000001",
+        "trainCatalogID": "desiro_hc",
+        "rarity": "uncommon",
+        "spottedAt": "2026-05-01T08:00:00Z",
+        "tzNumber": null,
+        "expectedPoints": 500
+      },
+      {
+        "id": "10000000-0000-0000-0000-000000000002",
+        "trainCatalogID": "talent_2",
+        "rarity": "common",
+        "spottedAt": "2026-05-01T09:00:00Z",
+        "tzNumber": null,
+        "expectedPoints": 200
+      },
+      {
+        "id": "10000000-0000-0000-0000-000000000003",
+        "trainCatalogID": "flirt_3",
+        "rarity": "common",
+        "spottedAt": "2026-05-01T10:00:00Z",
+        "tzNumber": null,
+        "expectedPoints": 200
+      },
+      {
+        "id": "10000000-0000-0000-0000-000000000004",
+        "trainCatalogID": "mireo",
+        "rarity": "uncommon",
+        "spottedAt": "2026-05-01T11:00:00Z",
+        "tzNumber": null,
+        "expectedPoints": 500
+      }
+    ],
+    "legacySpottings": [
+      {
+        "id": "10000000-0000-0000-0000-000000000101",
+        "trainCatalogID": "legacy_s_bahn_423_430",
+        "spottedAt": "2026-05-01T12:00:00Z",
+        "tzNumber": null,
+        "stationOrLocationName": "München Hbf"
+      },
+      {
+        "id": "10000000-0000-0000-0000-000000000102",
+        "trainCatalogID": "legacy_s_bahn_423_430",
+        "spottedAt": "2026-05-01T13:00:00Z",
+        "tzNumber": null,
+        "stationOrLocationName": "Stuttgart Hbf"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "step": "initial_after_upgrade",
+      "action": null,
+      "expected": {
+        "legacyEntryExists": true,
+        "legacySpotCount": 2,
+        "br423SpotCount": 0,
+        "br430SpotCount": 0,
+        "totalTrainsInCatalog": 50,
+        "uniqueTrainsSpotted": 4,
+        "totalSpottings": 6,
+        "spottingScore": 1700,
+        "legacySpottingPoints": {
+          "10000000-0000-0000-0000-000000000101": 200,
+          "10000000-0000-0000-0000-000000000102": 100
+        },
+        "regioCommuter": {
+          "currentValue": 5,
+          "targetValue": 5,
+          "isUnlocked": true
+        },
+        "grossstadtkind": {
+          "currentValue": 0,
+          "targetValue": 3,
+          "isUnlocked": false
+        },
+        "userRank": "enthusiast"
+      }
+    },
+    {
+      "step": "clarify_first_as_br423",
+      "action": {
+        "type": "identify",
+        "spottingID": "10000000-0000-0000-0000-000000000101",
+        "targetCatalogID": "s_bahn_br423"
+      },
+      "expected": {
+        "identifyReward": {
+          "isFirstCatch": true,
+          "isNewTzUnit": false,
+          "earnedPoints": 200
+        },
+        "legacyEntryExists": true,
+        "legacySpotCount": 1,
+        "br423SpotCount": 1,
+        "br430SpotCount": 0,
+        "totalTrainsInCatalog": 50,
+        "uniqueTrainsSpotted": 5,
+        "totalSpottings": 6,
+        "spottingScore": 1800,
+        "legacySpottingPoints": {
+          "10000000-0000-0000-0000-000000000102": 200
+        },
+        "regioCommuter": {
+          "currentValue": 5,
+          "targetValue": 5,
+          "isUnlocked": true,
+          "doubleCounted": false
+        },
+        "grossstadtkind": {
+          "currentValue": 1,
+          "targetValue": 3,
+          "isUnlocked": false
+        },
+        "userRank": "enthusiast"
+      }
+    },
+    {
+      "step": "clarify_second_as_br430",
+      "action": {
+        "type": "identify",
+        "spottingID": "10000000-0000-0000-0000-000000000102",
+        "targetCatalogID": "s_bahn_br430"
+      },
+      "expected": {
+        "identifyReward": {
+          "isFirstCatch": true,
+          "isNewTzUnit": false,
+          "earnedPoints": 200
+        },
+        "legacyEntryExists": false,
+        "legacySpotCount": 0,
+        "br423SpotCount": 1,
+        "br430SpotCount": 1,
+        "totalTrainsInCatalog": 50,
+        "uniqueTrainsSpotted": 6,
+        "totalSpottings": 6,
+        "spottingScore": 1800,
+        "regioCommuter": {
+          "currentValue": 6,
+          "targetValue": 5,
+          "isUnlocked": true
+        },
+        "grossstadtkind": {
+          "currentValue": 2,
+          "targetValue": 3,
+          "isUnlocked": false
+        },
+        "userRank": "enthusiast"
+      }
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "appVersion": "2.1",
+  "bingoGames": [
+    {
+      "cells": [
+        {
+          "catalogID": "abschnitt-gesucht",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000000",
+          "isChecked": true,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 0,
+          "rarityRaw": "everyday",
+          "rule": "Jemand schaut nach dem Abschnittsbuchstaben und läuft daraufhin weiter.",
+          "text": "Abschnitt gesucht"
+        },
+        {
+          "catalogID": "erst-aussteigen-lassen",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000001",
+          "isChecked": true,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 1,
+          "rarityRaw": "everyday",
+          "rule": "Vor der offenen Tür bildet sich eine Gasse für Aussteigende.",
+          "text": "Erst aussteigen lassen"
+        },
+        {
+          "catalogID": "rollkoffer-im-laufschritt",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000002",
+          "isChecked": true,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 2,
+          "rarityRaw": "everyday",
+          "rule": "Jemand rennt mit rollendem Koffer zum Fernzug.",
+          "text": "Rollkoffer im Laufschritt"
+        },
+        {
+          "catalogID": "am-turknopf-zu-fruh",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000003",
+          "isChecked": false,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 3,
+          "rarityRaw": "everyday",
+          "rule": "Jemand drückt vor der Freigabe und muss noch einmal drücken.",
+          "text": "Am Türknopf zu früh"
+        },
+        {
+          "catalogID": "blick-auf-die-wagennummer",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000004",
+          "isChecked": false,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 4,
+          "rarityRaw": "everyday",
+          "rule": "Jemand prüft direkt an der Tür die Wagennummer und geht zur nächsten.",
+          "text": "Blick auf die Wagennummer"
+        },
+        {
+          "catalogID": "die-abschiedswelle",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000005",
+          "isChecked": false,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 5,
+          "rarityRaw": "everyday",
+          "rule": "Eine Person im Zug winkt jemandem draußen durch die Scheibe zu.",
+          "text": "Abschied durchs Fenster"
+        },
+        {
+          "catalogID": "zwei-koffer-eine-tur",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000006",
+          "isChecked": false,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 6,
+          "rarityRaw": "everyday",
+          "rule": "Eine Person hebt zwei Rollkoffer nacheinander über die Einstiegsschwelle.",
+          "text": "Zwei Koffer, eine Tür"
+        },
+        {
+          "catalogID": "fahrrad-am-haken",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000007",
+          "isChecked": false,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 7,
+          "rarityRaw": "everyday",
+          "rule": "Jemand schiebt ein Fahrrad am Bahnsteig bis zur Tür mit dem Fahrradsymbol.",
+          "text": "Fahrrad am Einstieg"
+        },
+        {
+          "catalogID": "gleiche-tur-andere-schlange",
+          "category": "Bahnsteig und Einstieg",
+          "iconName": "tram",
+          "id": "41000000-0000-0000-0000-000000000008",
+          "isChecked": false,
+          "isJoker": false,
+          "likelihoodPercent": 50,
+          "positionIndex": 8,
+          "rarityRaw": "everyday",
+          "rule": "Jemand verlässt eine Einstiegsschlange und stellt sich an einer anderen Tür an.",
+          "text": "Gleiche Tür, andere Schlange"
+        }
+      ],
+      "completedAt": "2026-06-15T11:30:00Z",
+      "gridSize": 3,
+      "id": "40000000-0000-0000-0000-000000000001",
+      "isBingoAchieved": true,
+      "startedAt": "2026-06-15T09:00:00Z",
+      "travelTitle": "ICE Köln → Hamburg"
+    }
+  ],
+  "customCovers": [
+    {
+      "spottingID": "40000000-0000-0000-0000-000000000101",
+      "trainCatalogID": "ice_3neo",
+      "trainSeriesCode": "BR 408"
+    }
+  ],
+  "exportedAt": "2026-06-15T12:00:00Z",
+  "schemaVersion": 2,
+  "spottings": [
+    {
+      "id": "40000000-0000-0000-0000-000000000101",
+      "isPendingIdentification": false,
+      "latitude": 52.5251,
+      "longitude": 13.3694,
+      "notes": "Titelbild-Kandidat",
+      "photoBase64": "/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAqADAAQAAAABAAAAAgAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAgACAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMABgYGBgYGCgYGCg4KCgoOEg4ODg4SFxISEhISFxwXFxcXFxccHBwcHBwcHCIiIiIiIicnJycnLCwsLCwsLCwsLP/bAEMBBwcHCwoLEwoKEy4fGh8uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLv/dAAQAAf/aAAwDAQACEQMRAD8A82ooor54/oQ//9k=",
+      "spottedAt": "2026-06-15T08:00:00Z",
+      "stationOrLocationName": "Berlin Hbf",
+      "trainCatalogID": "ice_3neo",
+      "trainSeriesCode": "BR 408",
+      "tzNumber": "Tz 8008"
+    },
+    {
+      "id": "40000000-0000-0000-0000-000000000102",
+      "isPendingIdentification": true,
+      "latitude": null,
+      "longitude": null,
+      "notes": "Später bestimmen",
+      "photoBase64": "/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAqADAAQAAAABAAAAAgAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAgACAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMABgYGBgYGCgYGCg4KCgoOEg4ODg4SFxISEhISFxwXFxcXFxccHBwcHBwcHCIiIiIiIicnJycnLCwsLCwsLCwsLP/bAEMBBwcHCwoLEwoKEy4fGh8uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLv/dAAQAAf/aAAwDAQACEQMRAD8A82ooor54/oQ//9k=",
+      "spottedAt": "2026-06-15T09:00:00Z",
+      "stationOrLocationName": "München Hbf",
+      "trainCatalogID": null,
+      "trainSeriesCode": null,
+      "tzNumber": null
+    }
+  ]
+}

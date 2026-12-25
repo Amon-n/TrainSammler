@@ -1,0 +1,57 @@
+{
+  "fixtureId": "G02",
+  "description": "Repeat catch and Tz normalization on common train (ice_4, base 100 XP): 'tz 9001' (first+new Tz=225), '9001' (repeat+same Tz=100), 'TZ. 9002' (repeat+new Tz=125). Total 450 XP, uniqueTzCount=2.",
+  "input": {
+    "trainCatalogID": "ice_4",
+    "rarity": "common",
+    "basePoints": 100,
+    "spottings": [
+      {
+        "id": "20000000-0000-0000-0000-000000000101",
+        "spottedAt": "2026-06-01T10:00:00Z",
+        "tzNumber": "tz 9001"
+      },
+      {
+        "id": "20000000-0000-0000-0000-000000000102",
+        "spottedAt": "2026-06-01T10:01:00Z",
+        "tzNumber": "9001"
+      },
+      {
+        "id": "20000000-0000-0000-0000-000000000103",
+        "spottedAt": "2026-06-01T10:02:00Z",
+        "tzNumber": "TZ. 9002"
+      }
+    ]
+  },
+  "expected": {
+    "perSpotting": [
+      {
+        "id": "20000000-0000-0000-0000-000000000101",
+        "normalizedTz": "9001",
+        "isFirstCatch": true,
+        "isNewTzUnit": true,
+        "earnedPoints": 225
+      },
+      {
+        "id": "20000000-0000-0000-0000-000000000102",
+        "normalizedTz": "9001",
+        "isFirstCatch": false,
+        "isNewTzUnit": false,
+        "earnedPoints": 100
+      },
+      {
+        "id": "20000000-0000-0000-0000-000000000103",
+        "normalizedTz": "9002",
+        "isFirstCatch": false,
+        "isNewTzUnit": true,
+        "earnedPoints": 125
+      }
+    ],
+    "spottingScore": 450,
+    "uniqueTzCount": 2,
+    "uniqueTrainsSpotted": 1,
+    "totalSpottings": 3,
+    "userRank": "beginner",
+    "level": 1
+  }
+}

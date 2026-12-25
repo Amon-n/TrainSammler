@@ -1,0 +1,36 @@
+{
+  "fixtureId": "G04",
+  "description": "A new v2.1 unidentified spotting (trainCatalogID=null, isPendingIdentification=true) awards 0 XP and is excluded from totalSpottings, rarestSpot, and all achievements (incl. photo_spotter and station_hopper).",
+  "input": {
+    "spottings": [
+      {
+        "id": "20000000-0000-0000-0000-000000000301",
+        "spottedAt": "2026-06-02T14:30:00Z",
+        "trainCatalogID": null,
+        "isPendingIdentification": true,
+        "latitude": 50.1071,
+        "longitude": 8.6638,
+        "stationOrLocationName": "Frankfurt Hbf",
+        "notes": "Schwieriges Licht",
+        "hasPhoto": true
+      }
+    ]
+  },
+  "expected": {
+    "isUnidentified": true,
+    "isLegacyUnlinked": false,
+    "pointsEarned": 0,
+    "totalScore": 0,
+    "spottingScore": 0,
+    "totalSpottings": 0,
+    "unidentifiedSpottingCount": 1,
+    "uniqueTrainsSpotted": 0,
+    "rarestSpotID": null,
+    "unlockedAchievementIDs": [],
+    "achievementValues": {
+      "first_spot": 0,
+      "photo_spotter": 0,
+      "station_hopper": 0
+    }
+  }
+}
