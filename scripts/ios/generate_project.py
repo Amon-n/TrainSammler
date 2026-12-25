@@ -1,5 +1,14 @@
 import hashlib
 import os
+from pathlib import Path
+
+# Unabhängig vom aktuellen Arbeitsverzeichnis immer auf <repo-root>/ios arbeiten.
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent.parent
+IOS_DIR = REPO_ROOT / "ios"
+if not IOS_DIR.is_dir():
+    raise RuntimeError(f"iOS-Verzeichnis nicht gefunden: {IOS_DIR}")
+os.chdir(IOS_DIR)
 
 
 def make_id(val: str) -> str:

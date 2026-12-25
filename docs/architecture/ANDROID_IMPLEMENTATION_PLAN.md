@@ -1,0 +1,71 @@
+# Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
+
+> **Status:** Geplant — **noch nicht implementiert** (in dieser Phase werden weder Android-Toolchain noch Android-Code eingerichtet).
+
+---
+
+## 1. Verbindliche Plattformziele
+
+| Einstellung | Vorgabe |
+| --- | --- |
+| Application-ID (Release) | `de.amon.trainsammler` (nach erstem Google-Play-Upload dauerhaft unveränderbar) |
+| Application-ID (Debug) | `de.amon.trainsammler.debug` |
+| Geplante Startversion | **`2.1.0`** (gemeinsame fachliche Produktversion mit iOS; unabhängiger technischer `versionCode`) |
+| `minSdk` / `targetSdk` / `compileSdk` | `26` (Android 8.0) / `36` (Android 16, Google-Play-Pflicht seit 31.08.2026) / `36` |
+| Architektur | Einzelmodul `:app`, Kotlin, Jetpack Compose, Material 3, Room, Coroutines/Flow, manuelle `AppContainer`-DI |
+| Build-System | Gradle Kotlin DSL + `gradle/libs.versions.toml` |
+
+---
+
+## 2. Vorgesehener Technologie-Stack
+
+- **UI:** Jetpack Compose BOM, Material 3, schlankes Vektor-Icon-Set (statt schwerer `material-icons-extended`).
+- **Navigation:** Navigation Compose (Type-safe Routes, Predictive Back).
+- **Persistenz:** Room + KSP (`exportSchema = true`) + DataStore Preferences (`gridSize`, `difficultyMode`, `recentBoards`).
+- **Serialisierung:** `kotlinx.serialization-json` (mit Streaming für große Backups).
+- **Bilder:** Coil 3 + AndroidX `ExifInterface` + Downsampling (max. 1.800 px / JPEG 80 %).
+- **Karte (bevorzugt, vorbehaltlich Datenschutzprüfung):** **MapLibre Native Android + `maplibre-compose` + OpenFreeMap** (kostenfrei, kein API-Key, kein Billing-Konto, optional PMTiles-offlinefähig; App-spezifischer `User-Agent` und sichtbare OSM-Attribution). Alternative Bewertung vor WP8/WP9 dokumentieren.
+- **Tests:** JUnit, `kotlinx-coroutines-test`, Turbine, Robolectric, Room-Tests, Compose UI-Tests.
+- **Bewusst vermieden:** Kein Hilt/Dagger, kein Retrofit/Backend-Layer, kein CameraX (System-Kamera-Intent reicht), kein Firebase/Analytics/Crashlytics/AdMob, kein WorkManager.
+
+---
+
+## 3. Daten- & Dateispeicherkonzept
+
+- **Room-Tabellen:** `trains` (PK = `catalogID`), `spottings` (PK = UUID, FK → `trains.id`), `bingo_games`, `bingo_cells`.
+- **Nutzerfotos als Dateien:** Speicherung in `filesDir/spotting_photos/<uuid>.jpg`, in Room liegt **nur** der relative Dateiname (`photoFileName`). Vermeidet SQLite-`CursorWindow`-Limits (~2 MB) und senkt den RAM-Verbrauch.
+- **Backup v2/v1:** Storage Access Framework (`CreateDocument` / `OpenDocument`), Streaming-Base64-Export/-Import, transaktionales `withTransaction { … }` inkl. Aufräumen temporärer Dateien bei Fehler. Beim Export werden die 8 bekannten SF-Symbol-Namen für `bingoGames[].cells[].iconName` geschrieben (Kompatibilität mit iOS 2.1).
+
+---
+
+## 4. Datenschutz, Auto-Backup & Berechtigungen
+
+- **Cloud Auto Backup ausgeschlossen:** `android:allowBackup="false"`, `android:fullBackupContent="@xml/backup_rules"` (API 26–30) und `android:dataExtractionRules="@xml/data_extraction_rules"` (API 31+) mit explizitem `<exclude>` unter `<cloud-backup>`.
+- **Lokale direkte Geräteübertragung:** `<device-transfer>` darf unterstützt werden (über `dataExtractionRules.xml` explizit geregelt und in `PRIVACY.md` transparent erklärt).
+- **Berechtigungen:**
+  - Standort (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`) nur im Vordergrund bei Bedarf; `Geocoder` ab API 33 asynchron (`GeocodeListener`), API 26–32 auf `Dispatchers.IO`.
+  - `CAMERA` (optional, `android:required="false"`).
+  - **Keine** `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE` dank Jetpack **Photo Picker (`PickVisualMedia`)**.
+- **Google Play Data Safety:** Vor Veröffentlichung prüfen (insb. OpenFreeMap-Kartenabruf, System-`Geocoder`, keine Tracking-/Werbe-SDKs).
+
+---
+
+## 5. Ressourcenschonende Entwicklung (8 GB RAM)
+
+- **Headless CLI-Setup** (erst zu Beginn von WP4 installieren): JDK (`temurin@17`) + Android Command-Line Tools (`platform-tools`, `platforms;android-36`, `build-tools;36.0.0`) — **ohne** lokalen Emulator und Android-Studio-Dauerbetrieb.
+- **Physisches Android-Testgerät** per USB/WLAN-ADB.
+- **`android/gradle.properties`-Limits:** `-Xmx1536m`, `org.gradle.workers.max=2`, `org.gradle.parallel=false`, `kotlin.compiler.execution.strategy=in-process`. Nach lokaler Arbeit `./gradlew --stop`.
+- **CI:** Vollständige Builds, Lint & JVM-Tests in GitHub Actions (`ubuntu-latest`).
+
+---
+
+## 6. Arbeitspakete (Übersicht)
+
+| WP | Paket | Ziel | Abhängig von |
+| --- | --- | --- | --- |
+| WP4 | Android-Foundation | Gradle KDSL, Theme, Navigation, DI, `ci-android.yml` | WP1 (+ WP2) |
+| WP5 | Data & Domain Core | Room, `PhotoFileStore`, Seeder, XP, Stats, Suche, Bingo + Golden Fixtures | WP3, WP4 |
+| WP6 | Core-UI | Train-Dex, Detail, Schnell-Sichtung, Logbuch-Liste, Stats, Settings | WP5 |
+| WP7 | DB-Bingo, Share-Cards & Backup | 3×3/4×4/5×5, Feldtausch, Archiv, PNG-Share-Cards, SAF-Backup v2/v1 | WP5 |
+| WP8 | Karte, Offline & Accessibility | MapLibre + OpenFreeMap (nach Datenschutzprüfung), TalkBack, Font Scale | WP6 |
+| WP9 | Play Internal Testing | Keystore/Secrets, `release-android.yml`, Data Safety, `PRIVACY.md`, Geräteabnahme | WP7, WP8 |

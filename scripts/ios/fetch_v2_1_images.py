@@ -10,13 +10,17 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from PIL import Image
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent.parent
 
 USER_AGENT = "TrainSammlerApp/2.1 (https://github.com/Amon-n/TrainSammler; info@trainsammler.de)"
 TARGET_WIDTH = 1200
 JPEG_QUALITY = 82
-ASSETS_DIR = "Assets.xcassets"
-META_OUTPUT = "scripts/v2_1_metadata.json"
+ASSETS_DIR = str(REPO_ROOT / "ios" / "Assets.xcassets")
+META_OUTPUT = str(SCRIPT_DIR / "v2_1_metadata.json")
 
 IMAGES = [
     # Split / corrected BR 423 main view (existing et_423.jpg actually shows DB 140 423-5)
