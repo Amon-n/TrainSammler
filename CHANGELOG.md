@@ -4,8 +4,36 @@ Alle wesentlichen Änderungen an **TrainSammler** basieren auf der verifizierbar
 
 ## [Unreleased]
 
+> **Hinweis:** Die folgenden Phase-B-Änderungen befinden sich auf dem Feature-Branch `feature/shared-catalog` (noch **nicht** auf `main` gemerged und nicht veröffentlicht).
+
+### [Shared]
+- Single Source of Truth unter `shared/` aufgebaut (Phase B, WP2/WP3 auf `feature/shared-catalog`):
+  - `shared/catalog/trains.json`: 50 aktive Baureihen, `legacyPlaceholder` (`legacy_s_bahn_423_430`) und 33 `legacySeriesCodeToCatalogID`-Mappings mit plattformneutralen `iconKey`s.
+  - `shared/catalog/photos.json` & `shared/assets/trains/*.jpg`: 107 byte-identische JPEGs (inkl. Legacy-Asset `et_423.jpg`), 34 `focalPoint`-Overrides, 11 zugelassene Lizenzen und SHA-256-Prüfsummen.
+  - `shared/bingo/incidents.json`: 240 DB-Bingo-Ereignisse (`ICE_IC_ONLY`, 21 `exclusivityGroup`s) mit `iconKey` und `legacySfSymbol`.
+  - `shared/rules/gamification.json`: XP-Regeln, 5 Ränge, Bingo-Quoten/Bonus und 14 Achievement-Definitionen.
+  - `shared/design/tokens.json`: Adaptive Light/Dark-Farben, Solide Farben, Gradients, Bingo-Seltenheitsfarben, Spacing, Radius, Shadow und Motion-Tokens.
+  - `shared/schemas/`: JSON Schema Draft 2020-12 für `train`, `photo`, `bingo`, `gamification`, `tokens` (inkl. `x-sf-symbol-map`: 75 Spotter-, 8 Bingo-, 17 Gamification-Icons) sowie `backup-v2.schema.json`.
+  - `shared/AGENTS.md` und `shared/README.md` mit Verbindlichkeitsregeln, 7 Standard-Workflows und kanonischen `iconKey`-Tabellen.
+
+### [iOS]
+- `ios/Models/SharedResourceLoader.swift` eingeführt (DTO-Loader für `TrainCatalog`, `PhotoCatalog`, `GamificationRules`, `DesignTokens` sowie `SharedIconResolver` und `SharedColorResolver`).
+- Katalogdaten (`TrainCatalogMetadata.swift`), Bild-Fokuspunkte (`TrainImageView.swift`), DB-Bingo (`BingoItem.swift`, `BingoGame.swift`, `BingoViewModel.swift`), Gamification/Stats (`StatsViewModel.swift`, `Enums.swift`, `SpottedTrain.swift`, `TrainModel+Identification.swift`), Design-Tokens (`AppTheme.swift`) und `DataSeeder.swift` (inkl. Guard gegen leeren Katalog und Legacy-ID in `trains[]`) auf die aus `shared/` synchronisierten Datasets umgestellt.
+- `scripts/ios/generate_project.py` und `ios/trainSammler.xcodeproj/project.pbxproj` um `SharedResourceLoader.swift` ergänzt; `scripts/ios/bingo-check/main.swift` angepasst.
+- Deterministisch synchronisierte Assets (225 verwaltete Dateien: 5 Datasets, 107 `.imageset`s, `ATTRIBUTION.md`) sowie `ios/SharedSyncManifest.json` übernommen.
+
+### [CI/Tooling]
+- Reine Python-3-Standardbibliothek-Skripte (ohne externe Abhängigkeiten) unter `scripts/shared/` ergänzt:
+  - `scripts/shared/validate_shared.py`: Validiert JSON-Schemas (Draft 2020-12-Subset), ID-Eindeutigkeit, Referenzen, JPEG-Header/-Größe, SHA-256, Lizenz-Allowlist & NC/ND-Ausschluss, `focalPoint`-Grenzen, `iconKey`-Mappings, Bingo-Quoten sowie Fixtures.
+  - `scripts/shared/sync_assets.py`: Synchronisiert deterministisch nach `ios/Assets.xcassets/`, generiert `ATTRIBUTION.md` (inkl. Header-Hinweis) und pflegt `ios/SharedSyncManifest.json`; bietet `--check` für Read-only-Drift-Checks und bereinigt verwaiste Dateien.
+  - `scripts/shared/test_shared_tooling.py`: 28 Unit- und isolierte Negativ-/Integrationstests (inkl. `--require-shared`).
+- `.github/workflows/ci-shared.yml` mit Pfadfilter und Gate-Job **`Shared CI Gate`** hinzugefügt; `.github/workflows/ci-ios.yml` um `validate_shared.py` und `sync_assets.py --check` erweitert.
+
+### [Tests]
+- Plattformübergreifende Golden Test Fixtures unter `shared/fixtures/` angelegt: **G01–G12** (XP, Tz-Normalisierung, case-insensitiver UUID-Tiebreak, unbestimmte Sichtungen, verzögerte Zuordnung, Unassign, v2.0-Waise, 2× `BR 423 / 430`-Klärung, `BR 605`-DMU-Ausschluss, Achievements/Ränge, `de_DE`-Token-AND-Suche, Backup-v2/v1-Roundtrip & Rollback) sowie `shared/fixtures/bingo/bingo_invariants.json`.
+
 ### [Repo/CI]
-- Monorepo-Migration Phase A (`refactor/monorepo`): Bestehendes iOS-Projekt per `git mv` nach `ios/` verschoben.
+- Monorepo-Migration Phase A (`refactor/monorepo`, gemerged nach `main` via PR #1 `e866c55`): Bestehendes iOS-Projekt per `git mv` nach `ios/` verschoben.
 - Aktive iOS-Skripte nach `scripts/ios/` verschoben und arbeitsverzeichnisunabhängig gemacht; vier historische v1.x-Skripte nach `scripts/archive/` ausgelagert.
 - Platzhalter-Dokumentation für geplante Bereiche `android/` und `shared/` sowie zentrale Dokumentation unter `docs/` und `AGENTS.md` angelegt.
 - `.github/workflows/testflight.yml` durch pfadgefiltertes `.github/workflows/ci-ios.yml` (mit stabilem Gate-Job `iOS CI Gate`) und explizites `.github/workflows/release-ios.yml` (Trigger: `ios-v*` oder `workflow_dispatch`) ersetzt.

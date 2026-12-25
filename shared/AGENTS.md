@@ -4,8 +4,8 @@ Diese Anleitung ergänzt die Root-[AGENTS.md](../AGENTS.md) für alle Änderunge
 
 ## 1. Verbindliche Rolle
 
-- `shared/` ist ab **Phase B** die einzige verbindliche Quelle (*Single Source of Truth*) für alle plattformunabhängigen Inhalte von **TrainSammler** (iOS & Android).
-- Plattformspezifische Dateien (z. B. `ios/Models/TrainCatalogMetadata.swift`, `ios/Assets.xcassets/BingoCatalog.dataset/incidents.json`) werden über Sync-Skripte gespeist und nicht unabhängig gepflegt.
+- `shared/` ist ab **Phase B** (`feature/shared-catalog`) die einzige verbindliche Quelle (*Single Source of Truth*) für alle plattformunabhängigen Inhalte von **TrainSammler** (iOS & Android).
+- Alle generierten Dateien (`ios/Assets.xcassets/{TrainCatalog,PhotoCatalog,BingoCatalog,GamificationRules,DesignTokens}.dataset/`, die 107 `.imageset`s, `ATTRIBUTION.md` und `ios/SharedSyncManifest.json`) werden ausschließlich über `python3 scripts/shared/sync_assets.py` aktualisiert. Swift-Code (z. B. `TrainCatalogMetadata.swift`) liest zur Laufzeit über `ios/Models/SharedResourceLoader.swift` aus diesen Datasets.
 
 ## 2. Nicht verhandelbare Datenregeln
 
@@ -27,14 +27,16 @@ Diese Anleitung ergänzt die Root-[AGENTS.md](../AGENTS.md) für alle Änderunge
 
 ## 3. Pflicht-Checks vor dem Commit
 
-1. Alle JSON-Dateien syntaktisch und gegen ihre JSON-Schemas (Draft 2020-12) validieren.
-2. Referentielle Integrität prüfen:
+1. Alle JSON-Dateien, Assets und Invarianten per `python3 scripts/shared/validate_shared.py` prüfen.
+2. Synchronisationsstand gegen `ios/` und `ATTRIBUTION.md` per `python3 scripts/shared/sync_assets.py --check` prüfen (bzw. vorher `python3 scripts/shared/sync_assets.py` ausführen).
+3. Bei Änderungen an Skripten oder Schemas zusätzlich `python3 scripts/shared/test_shared_tooling.py --require-shared` ausführen.
+4. Referentielle Integrität (automatisch durch `validate_shared.py` abgedeckt):
    - Jeder `assetName` und jeder Eintrag in `galleryAssetNames` existiert in `photos.json` und als `.jpg` unter `assets/trains/`.
    - Alle SHA-256-Summen stimmen exakt.
    - Kein aktiver Zug nutzt `et_423` oder `legacy_s_bahn_423_430`.
    - Alle Bingo-Quoten summieren sich auf `gridSize² - (joker ? 1 : 0)`.
-3. Keine ungetrackten Dateien, Secrets oder Änderungen an `generated_images/` aufnehmen.
-4. Bei neuen/geänderten `iconKey`s immer Schema (`x-sf-symbol-map`) **und** die Tabelle in [README.md](README.md) aktualisieren.
+5. Keine ungetrackten Dateien, Secrets oder Änderungen an `generated_images/` aufnehmen.
+6. Bei neuen/geänderten `iconKey`s immer Schema (`x-sf-symbol-map`), die Tabelle in [README.md](README.md) **und** `SharedIconResolver` in `ios/Models/SharedResourceLoader.swift` (bzw. künftig den Android-Mapper) aktualisieren.
 
 ## 4. Workflows & Zuständigkeiten
 

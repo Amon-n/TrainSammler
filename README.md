@@ -11,6 +11,7 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 
 > **Plattformstatus:**
 > - **iOS (`ios/`):** Aktiv implementiert (**Version 2.1**, iOS 17+).
+> - **Gemeinsame Datenbasis (`shared/`):** **Phase B auf Branch `feature/shared-catalog` umgesetzt** (Single Source of Truth für Katalog, Fotos, DB-Bingo, Regeln, Design-Tokens, Schemas & Golden Fixtures; Merge nach `main` noch ausstehend).
 > - **Android (`android/`):** **Geplant** (native App mit Kotlin, Jetpack Compose & Room, geplante Startversion `2.1.0`, noch nicht implementiert).
 
 ---
@@ -37,14 +38,15 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 
 ```text
 trainsammler/
-├── .github/workflows/       # ci-ios.yml (pfadgefiltert + Gate) & release-ios.yml (Tag/manuell)
+├── .github/workflows/       # ci-shared.yml, ci-ios.yml (pfadgefiltert + Gates) & release-ios.yml (Tag/manuell)
 ├── ios/                     # Native iOS-App (SwiftUI, SwiftData, Tests, Fastlane, Gemfile)
 │   ├── App/                 # App-Lifecycle, ModelContainer & Pre-Seeding
-│   ├── Models/              # SwiftData-Schema, Katalogmetadaten, Enums & Bingo-Logik
+│   ├── Models/              # SwiftData-Schema, SharedResourceLoader, Katalogmetadaten, Enums & Bingo-Logik
 │   ├── Services/            # DataSeeder, SpottingService, BackupService, LocationManager, ImageCompressor
 │   ├── ViewModels/          # QuickSpotViewModel, BingoViewModel, StatsViewModel
 │   ├── Views/               # Screens, DesignSystem/ & Components/
-│   ├── Assets.xcassets/     # AppIcon, 107 Katalogbilder & BingoCatalog.dataset
+│   ├── Assets.xcassets/     # AppIcon, 107 Katalogbilder & 5 aus shared/ synchronisierte JSON-Datasets
+│   ├── SharedSyncManifest.json # Generiertes Drift-Manifest (225 verwaltete Dateien)
 │   ├── trainSammlerTests/   # XCTest-Suite (Migration, Backup, Standort, Stats, Cover)
 │   ├── trainSammler.xcodeproj/
 │   ├── fastlane/            # TestFlight-Deployment (Appfile, Fastfile)
@@ -52,8 +54,18 @@ trainsammler/
 │   ├── Info.plist
 │   └── AGENTS.md
 ├── android/                 # Geplante native Android-App (aktuell nur README)
-├── shared/                  # Geplante gemeinsame Datenbasis ab Phase B (aktuell nur README)
+├── shared/                  # Single Source of Truth (Phase B auf feature/shared-catalog)
+│   ├── catalog/             # trains.json (50 Züge + Legacy), photos.json (107 Fotos, 34 focalPoints)
+│   ├── assets/trains/       # 107 lizenzierte JPEG-Quelldateien
+│   ├── bingo/               # incidents.json (240 ICE/IC-Ereignisse)
+│   ├── rules/               # gamification.json (XP, 5 Ränge, Bingo-Quoten, 14 Achievements)
+│   ├── design/              # tokens.json (Farben, Gradients, Spacing, Radius, Shadow, Motion)
+│   ├── schemas/             # JSON Schema Draft 2020-12 (inkl. backup-v2.schema.json)
+│   ├── fixtures/            # Golden Test Fixtures (G01–G12 & bingo_invariants.json)
+│   ├── AGENTS.md
+│   └── README.md
 ├── scripts/
+│   ├── shared/              # validate_shared.py, sync_assets.py, test_shared_tooling.py (Python 3 Stdlib)
 │   ├── ios/                 # generate_project.py, bingo-check/, fetch_v2_1_images.py
 │   └── archive/             # Historische v1.x-Skripte (nicht Teil aktiver Builds)
 ├── docs/                    # Architektur, Daten-Spec, Feature-Parität, Tests & Migration
@@ -78,13 +90,31 @@ Weiterführende Dokumentation:
 
 ### Voraussetzungen
 - macOS mit Xcode (iOS 17.0+ SDK oder neuer)
-- Python 3 (für `scripts/ios/generate_project.py`, falls Dateien hinzugefügt/entfernt werden)
+- Python 3.10+ (reine Standardbibliothek — für `scripts/shared/*` und `scripts/ios/generate_project.py`)
 
 ### Öffnen in Xcode
 ```bash
 git clone https://github.com/Amon-n/TrainSammler.git
 cd TrainSammler
 open ios/trainSammler.xcodeproj
+```
+
+### Shared-Daten prüfen & synchronisieren
+
+Produktdaten werden ausschließlich unter `shared/` bearbeitet und anschließend deterministisch nach `ios/` und `ATTRIBUTION.md` synchronisiert:
+
+```bash
+# 1. Shared-Schemas, Assets, SHA-256, Lizenzen & Invarianten validieren
+python3 scripts/shared/validate_shared.py
+
+# 2. Synchronisation nach ios/Assets.xcassets/, ATTRIBUTION.md & ios/SharedSyncManifest.json
+python3 scripts/shared/sync_assets.py
+
+# 3. Nur Drift-Check (ohne Schreibzugriff, auch in CI)
+python3 scripts/shared/sync_assets.py --check
+
+# 4. Tooling-Tests inkl. Negativtests ausführen
+python3 scripts/shared/test_shared_tooling.py --require-shared
 ```
 
 ### Build & Tests über die Befehlszeile

@@ -3,9 +3,9 @@
 Dieses Dokument beschreibt den **aktuellen Ist-Stand (iOS 2.1)** sowie die **beschlossene Zielarchitektur** für das gemeinsame Monorepo mit nativer iOS- und geplanter nativer Android-App.
 
 > **Status-Kennzeichnung:**
-> - **Implementiert:** Bestehende iOS-App (Version 2.1) unter `ios/` sowie Phase-A-Monorepo-Struktur.
+> - **Implementiert:** Bestehende iOS-App (Version 2.1) unter `ios/`, Phase-A-Monorepo-Struktur (gemerged via PR #1 `e866c55`) sowie Phase B (`shared/`, `scripts/shared/`, `ci-shared.yml`, iOS-Anbindung) auf Branch `feature/shared-catalog` (noch nicht auf `main` gemerged).
 > - **Beschlossene Zielarchitektur:** Verbindliche Entscheidungen für die kommenden Phasen.
-> - **Geplant:** Noch nicht umgesetzte Arbeitspakete (Phase B & Android).
+> - **Geplant:** Noch nicht umgesetzte Arbeitspakete (Android).
 > - **Offen:** Vor Implementierung bzw. Release noch abschließend zu klären.
 
 ---
@@ -27,8 +27,8 @@ Dieses Dokument beschreibt den **aktuellen Ist-Stand (iOS 2.1)** sowie die **bes
 | Android Application-ID | `de.amon.trainsammler` (Debug: `de.amon.trainsammler.debug`) | Beschlossen (unveränderbar nach Play-Upload) |
 | Versionierung | Gemeinsame fachliche Produktversion (Android-Startversion **`2.1.0`**); unabhängige technische Buildnummern (`CURRENT_PROJECT_VERSION` vs. `versionCode`) | Beschlossen |
 | Release-Prozess | Explizite Releases über Tags (`ios-v*` / `android-v*`) oder `workflow_dispatch`; **kein** automatisches Deployment bei normalem Push auf `main` | Beschlossen (für iOS umgesetzt) |
-| Gemeinsame Datenbasis | Plattformunabhängige Inhalte unter `shared/` als Single Source of Truth + deterministischer Sync & CI-Drift-Check | Beschlossen (Phase B) |
-| Geschäftsregeln | Keine eigene JSON-Regelsprache; Konfigurationsdaten in `shared/rules/`, native Logik in Swift & Kotlin, abgesichert über Golden Test Fixtures | Beschlossen (Phase B) |
+| Gemeinsame Datenbasis | Plattformunabhängige Inhalte unter `shared/` als Single Source of Truth + deterministischer Sync & CI-Drift-Check | Umgesetzt auf `feature/shared-catalog` (Phase B) |
+| Geschäftsregeln | Keine eigene JSON-Regelsprache; Konfigurationsdaten in `shared/rules/`, native Logik in Swift & Kotlin, abgesichert über Golden Test Fixtures | Umgesetzt auf `feature/shared-catalog` (Phase B) |
 | Android-Fotospeicher | Nutzerfotos als Dateien in `filesDir/spotting_photos/` statt Room-BLOBs (vermeidet SQLite-`CursorWindow`-Limits) | Beschlossen (geplant) |
 | Android-Karte | **MapLibre Native + OpenFreeMap** bevorzugt, **vorbehaltlich späterer technischer Datenschutzprüfung** | Bevorzugt / Prüfung offen |
 | Android-Backups | **Cloud Auto Backup ausgeschlossen** (`allowBackup="false"`, `<cloud-backup>` ausgeschlossen); **lokale direkte Geräteübertragung** (`<device-transfer>`) darf unterstützt werden | Beschlossen (geplant) |
@@ -39,23 +39,24 @@ Dieses Dokument beschreibt den **aktuellen Ist-Stand (iOS 2.1)** sowie die **bes
 
 | Kategorie | Bestandteile (iOS) | Ziel im Monorepo |
 | --- | --- | --- |
-| Direkt plattformübergreifend | `incidents.json` (bis auf `iconName`), 107 JPEGs in `Assets.xcassets`, `LICENSE`, `PRIVACY.md`, `ATTRIBUTION.md` | Ab Phase B unter `shared/` (bzw. Root für Lizenz/Datenschutz) |
-| In neutrale Datenformate extrahierbar | `TrainCatalogMetadata.swift`, 34 kuratierte `focalPoint`-Werte aus `TrainImageView.swift`, XP-/Rang-/Achievement-Schwellenwerte, Design-Tokens aus `AppTheme.swift` | Ab Phase B als JSON + Schemas unter `shared/` |
-| Fachlich spezifiziert & nativ neu zu implementieren | `DataSeeder`, `SpottingService`, `BackupService`, `StatsCalculator`, `SpottedTrain.normalizedTz`, Token-AND-Suche, `BingoBoardGenerator`, Gewinnlinien, `LocationManager`-Zustandsmaschine, `ImageCompressor` | Swift (iOS) & Kotlin (Android), geprüft gegen gemeinsame Golden Test Fixtures |
-| Ausschließlich iOS-spezifisch | `TrainSammlerApp.swift`, SwiftUI-Views, `CameraPickerView`, `ShareCardRenderer`, `Info.plist`, `trainSammler.xcodeproj`, `fastlane/`, `Gemfile`, `scripts/ios/` | Verbleibt unter `ios/` bzw. `scripts/ios/` |
+| Direkt plattformübergreifend | `incidents.json` (mit `iconKey` + `legacySfSymbol`), 107 JPEGs in `shared/assets/trains/`, `LICENSE`, `PRIVACY.md`, `ATTRIBUTION.md` (generiert) | Unter `shared/` (bzw. Root für Lizenz/Datenschutz/Attribution) auf `feature/shared-catalog` |
+| In neutrale Datenformate extrahiert | `trains.json` (50 Baureihen + Legacy), `photos.json` (inkl. 34 `focalPoint`-Werte & SHA-256), `gamification.json` (XP/Ränge/Quoten/14 Achievements), `tokens.json` (Design-Tokens) + JSON-Schemas (`shared/schemas/`) | Unter `shared/` als Single Source of Truth auf `feature/shared-catalog` (synchronisiert nach `ios/Assets.xcassets/` via `sync_assets.py`) |
+| Fachlich spezifiziert & nativ implementiert / geplant | `SharedResourceLoader`, `DataSeeder`, `SpottingService`, `BackupService`, `StatsCalculator`, `SpottedTrain.normalizedTz`, Token-AND-Suche, `BingoBoardGenerator`, Gewinnlinien, `LocationManager`-Zustandsmaschine, `ImageCompressor` | Swift (iOS) & künftig Kotlin (Android), abgesichert gegen `shared/fixtures/` (G01–G12 & `bingo_invariants.json`) |
+| Ausschließlich iOS-spezifisch | `TrainSammlerApp.swift`, SwiftUI-Views, `CameraPickerView`, `ShareCardRenderer`, `Info.plist`, `trainSammler.xcodeproj`, `ios/SharedSyncManifest.json`, `fastlane/`, `Gemfile`, `scripts/ios/` | Verbleibt unter `ios/` bzw. `scripts/ios/` |
 
 ## 4. Zielstruktur des Monorepos
 
 ```text
 trainsammler/
-├── .github/workflows/       # ci-ios.yml, release-ios.yml (später: ci-shared.yml, ci-android.yml, release-android.yml)
-├── ios/                     # Native iOS-App inkl. Tests, Xcode-Projekt, Fastlane, Gemfile, AGENTS.md
+├── .github/workflows/       # ci-shared.yml, ci-ios.yml, release-ios.yml (später: ci-android.yml, release-android.yml)
+├── ios/                     # Native iOS-App inkl. SharedResourceLoader, SharedSyncManifest.json, Tests, Xcode-Projekt, Fastlane, Gemfile, AGENTS.md
 ├── android/                 # Geplante native Android-App (Phase Android)
-├── shared/                  # Geplante gemeinsame Datenbasis, Schemas & Fixtures (Phase B)
+├── shared/                  # Single Source of Truth: catalog, assets, bingo, rules, design, schemas, fixtures (Phase B)
 ├── scripts/
+│   ├── shared/              # validate_shared.py, sync_assets.py, test_shared_tooling.py (Python 3 Stdlib)
 │   ├── ios/                 # Aktive iOS-Werkzeuge (generate_project.py, bingo-check/, fetch_v2_1_images.py)
 │   ├── archive/             # Historische v1.x-Skripte
-│   └── (shared/, android/)  # Ab Phase B bzw. Android-Start
+│   └── (android/)           # Ab Android-Start
 ├── docs/
 │   ├── architecture/        # Architektur, Shared Data Spec, Android-Plan
 │   ├── design/              # Designsystem & Feature-Parität
@@ -74,8 +75,9 @@ trainsammler/
 
 - **Branches:** `main` (immer buildbar), `refactor/monorepo`, `feature/shared-*`, `feature/ios-*`, `feature/android-*`, `fix/*`.
 - **CI (pfadgefiltert mit zuverlässigem Gate):**
-  - `.github/workflows/ci-ios.yml` läuft bei PRs/Pushes auf `main`, prüft geänderte Pfade in einem leichten Ubuntu-Job (`changes`), führt `ios-build-and-test` nur bei relevanten Änderungen aus (`ios/**`, `scripts/ios/**`, `scripts/shared/**`, `shared/**`, eigene Workflow-Dateien) und schließt immer über den Gate-Job **`iOS CI Gate`** ab (kein Branch-Protection-Deadlock bei Doku-/Android-PRs).
-  - Später analog `ci-shared.yml` (Schema-/Asset-/Lizenz-/Drift-Checks) und `ci-android.yml` (`lintDebug`, `testDebugUnitTest`, `assembleDebug`).
+  - `.github/workflows/ci-shared.yml` (auf `feature/shared-catalog`) läuft bei PRs/Pushes auf `main` und `workflow_dispatch`, prüft betroffene Pfade (`shared/`, `scripts/shared/`, `ios/Assets.xcassets/`, `ios/SharedSyncManifest.json`, `ATTRIBUTION.md`, `ci-shared.yml`), führt `validate_shared.py`, `sync_assets.py --check` und `test_shared_tooling.py --require-shared` auf Ubuntu (Python 3.12) aus und schließt immer über den Gate-Job **`Shared CI Gate`** ab.
+  - `.github/workflows/ci-ios.yml` läuft bei PRs/Pushes auf `main`, prüft geänderte Pfade in einem leichten Ubuntu-Job (`changes`), führt `ios-build-and-test` nur bei relevanten Änderungen aus (`ios/**`, `scripts/ios/**`, `scripts/shared/**`, `shared/**`, `ATTRIBUTION.md`, eigene Workflow-Dateien sowie `ci-shared.yml` / `release-ios.yml`), prüft darin zuerst `validate_shared.py` und `sync_assets.py --check` vor dem Xcode-Build und schließt immer über den Gate-Job **`iOS CI Gate`** ab (kein Branch-Protection-Deadlock bei Doku-/Android-PRs).
+  - Später analog `ci-android.yml` (`lintDebug`, `testDebugUnitTest`, `assembleDebug`).
 - **Releases (explizit & getrennt):**
   - `.github/workflows/release-ios.yml`: nur bei Tags `ios-v*` oder `workflow_dispatch` → Fastlane TestFlight-Upload.
   - Später `.github/workflows/release-android.yml`: nur bei Tags `android-v*` oder `workflow_dispatch` → signiertes AAB nach Google Play Internal Testing.
@@ -85,10 +87,10 @@ trainsammler/
 
 | WP | Beschreibung | Status |
 | --- | --- | --- |
-| WP0 | Dokumentation, `AGENTS.md`, `CHANGELOG.md`, aktualisierte `README.md` | Umgesetzt auf `refactor/monorepo` |
-| WP1 | Phase A: Umzug nach `ios/`, Skripte, `ci-ios.yml` & `release-ios.yml` | Umgesetzt auf `refactor/monorepo` (Review/Merge ausstehend) |
-| WP2 | Phase B: Extraktion `shared/` (`trains`, `photos`, `incidents`, `gamification`, `tokens`, 107 Bilder) + Validierungs-/Sync-Skripte | Geplant |
-| WP3 | Golden Test Fixtures (`shared/fixtures/`) + iOS-Anbindung an `shared/` + `ci-shared.yml` | Geplant |
+| WP0 | Dokumentation, `AGENTS.md`, `CHANGELOG.md`, aktualisierte `README.md` | Umgesetzt (`main`, PR #1 `e866c55`) |
+| WP1 | Phase A: Umzug nach `ios/`, Skripte, `ci-ios.yml` & `release-ios.yml` | Umgesetzt (`main`, PR #1 `e866c55`) |
+| WP2 | Phase B: Extraktion `shared/` (`trains`, `photos`, `incidents`, `gamification`, `tokens`, 107 Bilder) + Validierungs-/Sync-Skripte | Umgesetzt auf `feature/shared-catalog` (noch nicht auf `main` gemerged) |
+| WP3 | Golden Test Fixtures (`shared/fixtures/`) + iOS-Anbindung an `shared/` + `ci-shared.yml` | Umgesetzt auf `feature/shared-catalog` (noch nicht auf `main` gemerged) |
 | WP4 | Android-Grundgerüst (`android/`, Gradle, Theme, Navigation, DI, `ci-android.yml`) | Geplant |
 | WP5 | Android Data & Domain (Room, Dateispeicher, Seeder, XP, Stats, Suche, Bingo + Golden-Tests) | Geplant |
 | WP6 | Android Core-UI (Train-Dex, Detail, Schnell-Sichtung, Logbuch-Liste, Stats, Settings) | Geplant |
