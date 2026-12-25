@@ -1,6 +1,9 @@
-# Xcode
+# macOS & Editor
 .DS_Store
 */.DS_Store
+**/.DS_Store
+
+# Xcode & iOS
 build/
 *.pbxuser
 !default.pbxuser
@@ -14,21 +17,48 @@ xcuserdata/
 *.moved-aside
 DerivedData/
 *.xcuserstate
+*.xcresult
 
 # Swift Package Manager
 .build/
 .swiftpm/
 
-# Scripts & temporary downloads
-__pycache__/
-*.pyc
-
-# Fastlane & CI Signing Artifacts
+# Fastlane & Signing Artifacts (iOS & Android)
 *.p12
 *.p8
 *.mobileprovision
 *.ipa
 *.dSYM.zip
+*.jks
+*.keystore
+keystore.properties
+play-service-account.json
 fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/
+ios/fastlane/report.xml
+ios/fastlane/Preview.html
+ios/fastlane/screenshots/
+ios/vendor/
+
+# Android Studio, Gradle & Local SDKs
+# Hinweis: Gradle Wrapper (gradlew, gradlew.bat, gradle/wrapper/*) wird ausdrücklich versioniert.
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/*.iml
+android/.cxx/
+android/captures/
+!android/gradle/wrapper/gradle-wrapper.jar
+
+# Scripts & temporary files
+__pycache__/
+*.pyc
+*.tmp
+.tmp/
+
+# Local untracked design references
+generated_images/
