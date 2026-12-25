@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trainsammler.app/schemas/photo.schema.json",
+  "title": "TrainSammler Photo Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "defaultFocalPoint",
+    "allowedLicenses",
+    "photos"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "defaultFocalPoint": {
+      "$ref": "#/$defs/focalPoint"
+    },
+    "allowedLicenses": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https://"
+      }
+    },
+    "photos": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/photoEntry"
+      }
+    }
+  },
+  "$defs": {
+    "focalPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        }
+      }
+    },
+    "photoEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetName",
+        "filename",
+        "attributionSection",
+        "isLegacyAsset",
+        "label",
+        "characteristicDescription",
+        "photographer",
+        "license",
+        "licenseUrl",
+        "commonsUrl",
+        "focalPoint",
+        "sha256"
+      ],
+      "properties": {
+        "assetName": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "filename": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+\\.jpg$"
+        },
+        "attributionSection": {
+          "type": "string",
+          "enum": [
+            "special",
+            "high_speed",
+            "regional",
+            "s_bahn"
+          ]
+        },
+        "isLegacyAsset": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "characteristicDescription": {
+          "type": "string",
+          "minLength": 1
+        },
+        "photographer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "licenseUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "commonsUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "focalPoint": {
+          "$ref": "#/$defs/focalPoint"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  }
+}

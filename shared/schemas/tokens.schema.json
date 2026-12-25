@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trainsammler.app/schemas/tokens.schema.json",
+  "title": "TrainSammler Design Tokens",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "colors",
+    "spacing",
+    "radius",
+    "shadow",
+    "motion"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adaptive",
+        "solid",
+        "gradients",
+        "bingoRarity"
+      ],
+      "properties": {
+        "adaptive": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/adaptiveColor"
+          }
+        },
+        "solid": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/colorValue"
+          }
+        },
+        "gradients": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/gradient"
+          }
+        },
+        "bingoRarity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "common",
+            "uncommon",
+            "rare"
+          ],
+          "properties": {
+            "common": {
+              "$ref": "#/$defs/adaptiveColor"
+            },
+            "uncommon": {
+              "$ref": "#/$defs/adaptiveColor"
+            },
+            "rare": {
+              "$ref": "#/$defs/adaptiveColor"
+            }
+          }
+        }
+      }
+    },
+    "spacing": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "radius": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "shadow": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/shadowToken"
+      }
+    },
+    "motion": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/springMotion"
+      }
+    }
+  },
+  "$defs": {
+    "colorValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hex",
+        "rgba"
+      ],
+      "properties": {
+        "hex": {
+          "type": "string",
+          "pattern": "^#[0-9A-F]{6}([0-9A-F]{2})?$"
+        },
+        "rgba": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          }
+        }
+      }
+    },
+    "adaptiveColor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "light",
+        "dark"
+      ],
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "dark": {
+          "$ref": "#/$defs/colorValue"
+        }
+      }
+    },
+    "gradientStop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "location",
+        "hex",
+        "rgba"
+      ],
+      "properties": {
+        "location": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "hex": {
+          "type": "string",
+          "pattern": "^#[0-9A-F]{6}([0-9A-F]{2})?$"
+        },
+        "rgba": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          }
+        }
+      }
+    },
+    "gradient": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "startPoint",
+        "endPoint",
+        "stops"
+      ],
+      "properties": {
+        "startPoint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endPoint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stops": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/gradientStop"
+          }
+        }
+      }
+    },
+    "shadowToken": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "light",
+        "dark",
+        "radius",
+        "y"
+      ],
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "dark": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
+    "springMotion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "response",
+        "dampingFraction"
+      ],
+      "properties": {
+        "response": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "dampingFraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}
