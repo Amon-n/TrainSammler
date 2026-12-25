@@ -26,8 +26,8 @@ shared/
 │   ├── bingo.schema.json            # JSON Schema Draft 2020-12 (+ x-sf-symbol-map)
 │   ├── gamification.schema.json     # JSON Schema Draft 2020-12 (+ x-sf-symbol-map)
 │   ├── tokens.schema.json           # JSON Schema Draft 2020-12
-│   └── backup-v2.schema.json        # (durch QA/Backup-Paket gepflegt)
-└── fixtures/                        # (durch QA/Backup-Paket gepflegt)
+│   └── backup-v2.schema.json        # JSON Schema Draft 2020-12 (Backup v2 + v1-Import-Regeln)
+└── fixtures/                        # Golden Test Fixtures (G01–G12 & bingo/bingo_invariants.json)
 ```
 
 ## Bestandsübersicht (v2.1)
@@ -62,7 +62,7 @@ shared/
 2. Berechne die SHA-256-Prüfsumme (64-stelliger Kleinbuchstaben-Hex-String), z. B. `shasum -a 256 shared/assets/trains/<assetName>.jpg`.
 3. Ergänze den Eintrag in `shared/catalog/photos.json` in der passenden Sektion (`special`, `high_speed`, `regional`, `s_bahn`) mit `isLegacyAsset: false`, `photographer`, `license` (muss in `allowedLicenses` stehen), exakter `licenseUrl`, `commonsUrl`, `focalPoint` und `sha256`.
 4. Verknüpfe `assetName` in `shared/catalog/trains.json` (`assetName` und/oder `galleryAssetNames`).
-5. Aktualisiere die generierten Dateien und `ATTRIBUTION.md` über die Sync-/Validierungs-Skripte (Workflows 5 & 6).
+5. Aktualisiere die generierten iOS-Dateien und `ATTRIBUTION.md` über `python3 scripts/shared/sync_assets.py` (Workflow 6) und validiere anschließend (Workflow 5).
 
 ### 3. `focalPoint` eines Fotos anpassen
 1. Suche den Eintrag in `shared/catalog/photos.json` anhand von `assetName`.
@@ -77,19 +77,21 @@ shared/
 4. Validiere (`Workflow 5`) und synchronisiere iOS (`Workflow 6`).
 
 ### 5. `shared/` validieren
-1. Führe das Validierungsskript des Repositories unter `scripts/shared/` aus (sobald über das Tooling-Paket gemerged), z. B.: `python3 scripts/shared/validate_shared.py`.
-2. Prüfe: JSON-Schema-Konformität (Draft 2020-12), Eindeutigkeit aller IDs, Existenz aller referenzierten `assetName`s, exakte SHA-256-Übereinstimmung aller 107+ JPEGs, Lizenz-Whitelist (`allowedLicenses`), keine SF Symbols in `trains.json`, Konsistenz von Bingo-Quoten.
-3. Bei Bedarf iOS-Tests ohne Simulator gemäß `AGENTS.md` ausführen.
+1. Führe `python3 scripts/shared/validate_shared.py` aus (reine Python-3.10+-Standardbibliothek, keine externen Pakete).
+2. Prüfe: JSON-Schema-Konformität (Draft 2020-12), Eindeutigkeit aller IDs, Existenz aller referenzierten `assetName`s, exakte SHA-256-Übereinstimmung aller 107+ JPEGs, Lizenz-Whitelist (`allowedLicenses`), keine SF Symbols in `trains.json`, Konsistenz von Bingo-Quoten sowie Fixture-Validierung.
+3. Optional für Tooling-Änderungen: `python3 scripts/shared/test_shared_tooling.py --require-shared`.
+4. Bei Bedarf iOS-Tests ohne Simulator gemäß `AGENTS.md` ausführen.
 
 ### 6. iOS aus `shared/` synchronisieren
-1. Führe das Sync-Skript unter `scripts/shared/` aus (sobald über das Tooling-Paket gemerged), z. B.: `python3 scripts/shared/sync_ios.py`.
-2. Prüfe die erzeugten Diffs in `ios/` (Katalog-Metadaten, Bildausschnitte, Bingo-Dataset, Assets, `ATTRIBUTION.md`) mit `git diff`.
-3. Führe keine manuellen parallelen Edits in generierten iOS-Dateien durch.
+1. Führe `python3 scripts/shared/sync_assets.py` aus (schreibt deterministisch die 5 Datasets, 107 `.imageset`s, `ATTRIBUTION.md` und `ios/SharedSyncManifest.json`; 225 verwaltete Dateien).
+2. Prüfe Drift read-only mit `python3 scripts/shared/sync_assets.py --check`.
+3. Prüfe die erzeugten Diffs in `ios/` (`Assets.xcassets/`, `SharedSyncManifest.json`) und `ATTRIBUTION.md` mit `git diff`.
+4. Führe keine manuellen parallelen Edits in generierten Dateien durch.
 
 ### 7. Golden Test Fixture hinzufügen
-1. Lege neue plattformübergreifende Referenzdateien unter `shared/fixtures/` ab (z. B. Backup-Import/Export, XP-Berechnung, `displayTitle`-Normalisierung).
+1. Lege neue plattformübergreifende Referenzdateien unter `shared/fixtures/` ab (z. B. `backups/`, `bingo/`, `catalog/`, `gamification/`, `search/`).
 2. Verwende ausschließlich synthetische Testdaten — niemals echte Nutzerfotos, UUIDs oder Standortdaten.
-3. Stelle sicher, dass beide Plattform-Testsuiten (iOS Swift Testing & künftig Android JUnit) dieselbe Fixture-Datei konsumieren.
+3. Führe `python3 scripts/shared/validate_shared.py` aus und stelle sicher, dass beide Plattform-Testsuiten (iOS XCTest & künftig Android JUnit) dieselbe Fixture-Datei konsumieren.
 
 ## Kanonische `iconKey` → SF-Symbol-Tabellen
 
