@@ -94,7 +94,7 @@ public final class BingoGame: Identifiable {
         let cellXP = cells.filter { $0.isChecked && !$0.isJoker }.reduce(0) { sum, cell in
             sum + cell.rarity.xpPoints
         }
-        let bingoBonus = isBingoAchieved ? 150 : 0
+        let bingoBonus = isBingoAchieved ? BingoCatalog.bingoBonusXP : 0
         return cellXP + bingoBonus
     }
 

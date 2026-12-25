@@ -4,6 +4,13 @@ extension TrainModel {
     /// Bereinigter Anzeigename ohne doppelte Baureihennummer (reine Darstellungsebene, keine Persistenzänderung).
     /// Relevante Modellunterschiede wie „ICE 4 XXL (13-Teiler)“, „ICE 4 (7-Teiler)“ oder IC2-Varianten bleiben erhalten.
     public var displayTitle: String {
+        if let entryTitle = catalogEntry?.displayTitle, !entryTitle.isEmpty {
+            return entryTitle
+        }
+        if isLegacyEntry || resolvedCatalogID == TrainCatalogData.legacy423430CatalogID {
+            return TrainCatalogData.legacyPlaceholder.displayTitle
+        }
+
         switch resolvedCatalogID {
         case "s_bahn_br423", "s_bahn_br430":
             return "S-Bahn Triebzug"
@@ -32,11 +39,7 @@ extension TrainModel {
         let catalog = TrainCatalogData.photoCatalog
 
         if isLegacyEntry || resolvedCatalogID == TrainCatalogData.legacy423430CatalogID {
-            let legacyPhotos = [
-                catalog["s_bahn_br423"],
-                catalog["s_bahn_br430_rheinmain"],
-                catalog["et_423_interior"]
-            ].compactMap { $0 }
+            let legacyPhotos = TrainCatalogData.legacyPlaceholder.galleryAssetNames.compactMap { catalog[$0] }
             if !legacyPhotos.isEmpty {
                 return legacyPhotos
             }
@@ -72,18 +75,10 @@ extension TrainModel {
     /// Spotter-Guide: Visuelle Erkennungsmerkmale zum Identifizieren am Bahnsteig.
     public var spotterFeatures: [SpotterFeature] {
         if isLegacyEntry || resolvedCatalogID == TrainCatalogData.legacy423430CatalogID {
-            return [
-                SpotterFeature(
-                    icon: "exclamationmark.triangle.fill",
-                    title: "Altbestand BR 423 / 430",
-                    description: "Dieser Eintrag stammt aus einer früheren Version. Die BR 423 und BR 430 werden jetzt getrennt geführt."
-                ),
-                SpotterFeature(
-                    icon: "checkmark.circle.fill",
-                    title: "Einfach eindeutig zuordnen",
-                    description: "Öffne deine Sichtung und wähle BR 423 (z. B. München, Köln) oder BR 430 (Stuttgart, Rhein-Main mit modernerer LED-Front)."
-                )
-            ]
+            let legacyFeatures = TrainCatalogData.legacyPlaceholder.spotterFeatures
+            if !legacyFeatures.isEmpty {
+                return legacyFeatures
+            }
         }
 
         if let entry = catalogEntry, !entry.spotterFeatures.isEmpty {

@@ -28,13 +28,19 @@ guard let path = candidates.first(where: { fm.fileExists(atPath: $0) }) else {
     fputs("Fehler: incidents.json nicht gefunden. Geprüfte Pfade: \(candidates.joined(separator: ", "))\n", stderr)
     exit(1)
 }
-let catalog = try JSONDecoder().decode([BingoIncident].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+let rawData = try Data(contentsOf: URL(fileURLWithPath: path))
+let payload = try JSONDecoder().decode(BingoCatalogPayload.self, from: rawData)
+precondition(payload.schemaVersion == BingoCatalog.expectedSchemaVersion)
+precondition(payload.eligibleTrainScope == BingoCatalog.expectedTrainScope)
+let catalog = try BingoCatalog.decode(from: rawData)
 precondition(Set(catalog.map(\.id)).count == 240 && Set(catalog.map(\.text)).count == 240)
 precondition(BingoRarity.allCases.map { tier in catalog.filter { $0.rarity == tier }.count } == [80,85,55,20])
 let themes = Dictionary(grouping: catalog, by: \.category)
 precondition(themes.count == 8 && themes.values.allSatisfy { $0.count >= 20 })
 for entry in catalog {
-    precondition(!entry.rule.isEmpty && !entry.iconName.isEmpty)
+    precondition(!entry.rule.isEmpty && !entry.iconKey.isEmpty && !entry.legacySfSymbol.isEmpty && !entry.iconName.isEmpty)
+    precondition(BingoCatalog.iconKeyToSfSymbol[entry.iconKey] == entry.legacySfSymbol)
+    precondition(entry.iconName == entry.legacySfSymbol)
     if entry.rarity == .rare {
         precondition(entry.source?.url.scheme == "https" && ["Bericht", "Anekdote"].contains(entry.source?.kind))
     }

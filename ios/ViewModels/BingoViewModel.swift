@@ -195,7 +195,7 @@ public final class BingoViewModel {
         context.insert(newGame)
         guard save(context) else { return false }
 
-        recentBoards = Array((recentBoards + [board.compactMap { $0?.id }]).suffix(3))
+        recentBoards = Array((recentBoards + [board.compactMap { $0?.id }]).suffix(BingoCatalog.recentBoardsHistoryCount))
         self.activeGame = newGame
         self.difficultyMode = nextMode
         self.selectedGridSize = size

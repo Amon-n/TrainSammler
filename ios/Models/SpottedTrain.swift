@@ -69,13 +69,14 @@ public final class SpottedTrain: Identifiable {
     // Berechnete Punkte für diese Sichtung basierend auf der Seltenheit des Zuges.
     // Neue unbestimmte Sichtungen geben 0 XP bis zur Zuordnung; v2.0-Altbestand-Waisen behalten ihre 50 XP.
     public var pointsEarned: Int {
+        let rules = SharedGamificationRules.current.spotting
         guard let trainModel else {
-            return isPendingIdentification ? 0 : 50
+            return isPendingIdentification ? rules.pendingIdentificationPoints : rules.legacyUnlinkedFallbackPoints
         }
         let earlier = trainModel.spottings.filter {
             $0.spottedAt < spottedAt || ($0.spottedAt == spottedAt && $0.id.uuidString < id.uuidString)
         }
-        let base = trainModel.rarity.points * (earlier.isEmpty ? 2 : 1)
+        let base = trainModel.rarity.points * (earlier.isEmpty ? rules.firstCatchMultiplier : 1)
         guard let number = Self.normalizedTz(tzNumber),
               !earlier.contains(where: { Self.normalizedTz($0.tzNumber) == number }) else { return base }
         return base + StatsCalculator.uniqueTzBonusPoints
