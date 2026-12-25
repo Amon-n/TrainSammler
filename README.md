@@ -11,8 +11,8 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 
 > **Plattformstatus:**
 > - **iOS (`ios/`):** Aktiv implementiert (**Version 2.1**, iOS 17+).
-> - **Gemeinsame Datenbasis (`shared/`):** **Phase B auf Branch `feature/shared-catalog` umgesetzt** (Single Source of Truth für Katalog, Fotos, DB-Bingo, Regeln, Design-Tokens, Schemas & Golden Fixtures; Merge nach `main` noch ausstehend).
-> - **Android (`android/`):** **Geplant** (native App mit Kotlin, Jetpack Compose & Room, geplante Startversion `2.1.0`, noch nicht implementiert).
+> - **Gemeinsame Datenbasis (`shared/`):** **Phase B auf `main` gemerged (`b70f76a`)** (Single Source of Truth für Katalog, Fotos, DB-Bingo, Regeln, Design-Tokens, Schemas & Golden Fixtures).
+> - **Android (`android/`):** **WP4 Grundgerüst auf `feature/android-foundation` umgesetzt** (native App mit Kotlin, Jetpack Compose & Material 3, Version `2.1.0`; Room & Fachfunktionen ab WP5).
 
 ---
 
@@ -38,7 +38,7 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 
 ```text
 trainsammler/
-├── .github/workflows/       # ci-shared.yml, ci-ios.yml (pfadgefiltert + Gates) & release-ios.yml (Tag/manuell)
+├── .github/workflows/       # ci-shared.yml, ci-ios.yml, ci-android.yml (pfadgefiltert + Gates) & release-ios.yml (Tag/manuell)
 ├── ios/                     # Native iOS-App (SwiftUI, SwiftData, Tests, Fastlane, Gemfile)
 │   ├── App/                 # App-Lifecycle, ModelContainer & Pre-Seeding
 │   ├── Models/              # SwiftData-Schema, SharedResourceLoader, Katalogmetadaten, Enums & Bingo-Logik
@@ -53,7 +53,7 @@ trainsammler/
 │   ├── Gemfile              # Ruby/Bundler für iOS-Fastlane
 │   ├── Info.plist
 │   └── AGENTS.md
-├── android/                 # Geplante native Android-App (aktuell nur README)
+├── android/                 # Native Android-App (WP4 Grundgerüst auf feature/android-foundation, inkl. Gradle Wrapper & AGENTS.md)
 ├── shared/                  # Single Source of Truth (Phase B auf feature/shared-catalog)
 │   ├── catalog/             # trains.json (50 Züge + Legacy), photos.json (107 Fotos, 34 focalPoints)
 │   ├── assets/trains/       # 107 lizenzierte JPEG-Quelldateien
@@ -137,6 +137,23 @@ xcodebuild build -project ios/trainSammler.xcodeproj -scheme trainSammler \
 
 # 4. Xcode-Projekt regenerieren (nach Dateiänderungen in ios/)
 python3 scripts/ios/generate_project.py
+```
+
+---
+
+## Schnellstart (Android, WP4 Foundation)
+
+Details zu Entwicklungsumgebung, installierten Versionen, Gradle-Limits und ADB-Installation stehen in [android/README.md](android/README.md):
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+cd android
+
+# Unit-Tests, Lint, Debug-APK & unsignierte Release-APK (sequenziell)
+./gradlew clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --stacktrace
+
+# Daemon beenden (8-GB-RAM-Schutz)
+./gradlew --stop
 ```
 
 ---

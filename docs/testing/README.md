@@ -45,10 +45,16 @@ xcodebuild test -project ios/trainSammler.xcodeproj -scheme trainSammler \
 - **Lokal auf dem integrierten Stand von `feature/shared-catalog`:** Siehe Abschlussbericht (alle gemeinsamen Validierungen, Sync-Idempotenz, `test_shared_tooling.py`, `bingo-check`, `xcodebuild test` und unsigned Release-Build ausgeführt).
 - **GitHub Actions:** Echte `ci-shared.yml`- und `ci-ios.yml`-Läufe erfolgen erst auf GitHub nach Push/PR und werden nicht durch lokale Läufe ersetzt.
 
-## 3. Geplant (Android)
+## 3. Android-Tests & CI (WP4 auf `feature/android-foundation`)
 
-- **Android-Tests (`android/app/src/test/`):** JVM-Unit-Tests (JUnit, Turbine, Coroutines Test, Robolectric) gegen dieselben Golden Test Fixtures (`shared/fixtures/` G01–G12 & `bingo_invariants.json`) sowie Backup-Streaming/Rollback.
-- **Android-CI (`ci-android.yml`):** Pfadgefiltert (`lintDebug`, `testDebugUnitTest`, `assembleDebug`) mit stabilem Gate-Job.
+- **JVM-Unit-Tests (`android/app/src/test/kotlin/de/amon/trainsammler/`):**
+  - `SharedResourceLoaderTest`: Prüft `validateAllResources()` gegen die von Gradle generierten Produktions-Assets (50 aktive Züge, 107 Fotos, 34 `focalPoint`-Overrides, 240 Bingo-Ereignisse, 5 Ränge, 14 Achievements, JPEG-Header, Ausschluss von `legacy_s_bahn_423_430`/`et_423`) sowie 6 Negativtests (fehlendes Asset, falsche `schemaVersion`, Legacy-ID in `trains[]`, Legacy-Foto in aktivem Zug, ungültiger `focalPoint`, `pendingIdentificationPoints != 0`).
+  - `GeneratedAssetsExclusionTest`: Verifiziert exakt 112 Allowlist-Dateien (5 JSONs + 107 JPEGs) unter `assets/shared/` und Ausschluss von `fixtures`, `schemas`, `*.md`, Skripten und Secrets.
+  - `DesignTokensParsingTest`: Verifiziert RGBA-Farbkonvertierung inklusive 8-stelliger `#RRGGBBAA`-Tokens (`legendaryGlow`, `progressTrack`, `cardPhotoScrim`), `spacing` und `radius`.
+  - `SharedCatalogRepositoryTest`: Verifiziert End-to-End-Laden aller 50 Baureihen inkl. kuratierter `focalPoint`s und `file:///android_asset/`-URIs.
+- **Android Lint & APK-Prüfung:** `:app:lintDebug`, `aapt2 dump badging` / `permissions` sowie Python-`zipfile`-Audit beider APKs (`app-debug.apk` & `app-release-unsigned.apk`).
+- **Android-CI (`.github/workflows/ci-android.yml`):** Pfadgefilterter Ubuntu-Workflow (JDK 17, Gradle Caching, `validate_shared.py`, `sync_assets.py --check`, Wrapper Validation, Unit-Tests, Lint, Debug-/Release-Build, APK-Prüfung) mit Gate-Job **`Android CI Gate`**. Echte GitHub-Actions-Läufe erfolgen erst nach Push/PR.
+- **Geplant ab WP5:** Golden Test Fixtures (`shared/fixtures/` G01–G12 & `bingo_invariants.json`), Room-Tests sowie Backup-Streaming/Rollback.
 
 ## 4. Manuelle Geräte-Checkliste (iPhone / später Android)
 

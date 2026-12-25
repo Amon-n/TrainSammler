@@ -3,9 +3,9 @@
 Dieses Dokument beschreibt den **aktuellen Ist-Stand (iOS 2.1)** sowie die **beschlossene Zielarchitektur** für das gemeinsame Monorepo mit nativer iOS- und geplanter nativer Android-App.
 
 > **Status-Kennzeichnung:**
-> - **Implementiert:** Bestehende iOS-App (Version 2.1) unter `ios/`, Phase-A-Monorepo-Struktur (gemerged via PR #1 `e866c55`) sowie Phase B (`shared/`, `scripts/shared/`, `ci-shared.yml`, iOS-Anbindung) auf Branch `feature/shared-catalog` (noch nicht auf `main` gemerged).
+> - **Implementiert:** Bestehende iOS-App (Version 2.1) unter `ios/`, Phase-A-Monorepo-Struktur (`e866c55`) sowie Phase B (`shared/`, `scripts/shared/`, `ci-shared.yml`, iOS-Anbindung, gemerged auf `main` in `b70f76a`). Android-Grundgerüst (**WP4**) umgesetzt auf Branch `feature/android-foundation` (noch nicht auf `main` gemerged).
 > - **Beschlossene Zielarchitektur:** Verbindliche Entscheidungen für die kommenden Phasen.
-> - **Geplant:** Noch nicht umgesetzte Arbeitspakete (Android).
+> - **Geplant:** Noch nicht umgesetzte Android-Arbeitspakete (WP5–WP9).
 > - **Offen:** Vor Implementierung bzw. Release noch abschließend zu klären.
 
 ---
@@ -23,7 +23,7 @@ Dieses Dokument beschreibt den **aktuellen Ist-Stand (iOS 2.1)** sowie die **bes
 | --- | --- | --- |
 | Repository-Modell | Ein gemeinsames GitHub-Monorepo (`ios/`, `android/`, `shared/`, `scripts/`, `docs/`) | Beschlossen (Phase A umgesetzt) |
 | iOS-Plattform | Bestehende native App mit SwiftUI und SwiftData bleibt erhalten (kein Flutter / React Native / KMP) | Beschlossen |
-| Android-Plattform | Native App mit Kotlin, Jetpack Compose, Material 3 und Room (Einzelmodul `:app`, manuelle DI) | Beschlossen (geplant) |
+| Android-Plattform | Native App mit Kotlin, Jetpack Compose, Material 3 und Room (Einzelmodul `:app`, manuelle DI) | Beschlossen (WP4 Foundation auf `feature/android-foundation` umgesetzt; Room ab WP5) |
 | Android Application-ID | `de.amon.trainsammler` (Debug: `de.amon.trainsammler.debug`) | Beschlossen (unveränderbar nach Play-Upload) |
 | Versionierung | Gemeinsame fachliche Produktversion (Android-Startversion **`2.1.0`**); unabhängige technische Buildnummern (`CURRENT_PROJECT_VERSION` vs. `versionCode`) | Beschlossen |
 | Release-Prozess | Explizite Releases über Tags (`ios-v*` / `android-v*`) oder `workflow_dispatch`; **kein** automatisches Deployment bei normalem Push auf `main` | Beschlossen (für iOS umgesetzt) |
@@ -77,7 +77,7 @@ trainsammler/
 - **CI (pfadgefiltert mit zuverlässigem Gate):**
   - `.github/workflows/ci-shared.yml` (auf `feature/shared-catalog`) läuft bei PRs/Pushes auf `main` und `workflow_dispatch`, prüft betroffene Pfade (`shared/`, `scripts/shared/`, `ios/Assets.xcassets/`, `ios/SharedSyncManifest.json`, `ATTRIBUTION.md`, `ci-shared.yml`), führt `validate_shared.py`, `sync_assets.py --check` und `test_shared_tooling.py --require-shared` auf Ubuntu (Python 3.12) aus und schließt immer über den Gate-Job **`Shared CI Gate`** ab.
   - `.github/workflows/ci-ios.yml` läuft bei PRs/Pushes auf `main`, prüft geänderte Pfade in einem leichten Ubuntu-Job (`changes`), führt `ios-build-and-test` nur bei relevanten Änderungen aus (`ios/**`, `scripts/ios/**`, `scripts/shared/**`, `shared/**`, `ATTRIBUTION.md`, eigene Workflow-Dateien sowie `ci-shared.yml` / `release-ios.yml`), prüft darin zuerst `validate_shared.py` und `sync_assets.py --check` vor dem Xcode-Build und schließt immer über den Gate-Job **`iOS CI Gate`** ab (kein Branch-Protection-Deadlock bei Doku-/Android-PRs).
-  - Später analog `ci-android.yml` (`lintDebug`, `testDebugUnitTest`, `assembleDebug`).
+  - `.github/workflows/ci-android.yml` (auf `feature/android-foundation`) läuft bei PRs/Pushes auf `main` und `workflow_dispatch`, prüft betroffene Pfade (`android/**`, `shared/**`, `scripts/shared/**`, `scripts/android/**`, Android-Workflows — reine iOS-Änderungen überspringen den Build), führt `validate_shared.py`, `sync_assets.py --check`, Gradle Wrapper Validation, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug :app:assembleRelease` sowie APK-Inhalts-/Versions-/Berechtigungsprüfungen auf Ubuntu (JDK 17) aus und schließt über den Gate-Job **`Android CI Gate`** ab.
 - **Releases (explizit & getrennt):**
   - `.github/workflows/release-ios.yml`: nur bei Tags `ios-v*` oder `workflow_dispatch` → Fastlane TestFlight-Upload.
   - Später `.github/workflows/release-android.yml`: nur bei Tags `android-v*` oder `workflow_dispatch` → signiertes AAB nach Google Play Internal Testing.
@@ -89,9 +89,9 @@ trainsammler/
 | --- | --- | --- |
 | WP0 | Dokumentation, `AGENTS.md`, `CHANGELOG.md`, aktualisierte `README.md` | Umgesetzt (`main`, PR #1 `e866c55`) |
 | WP1 | Phase A: Umzug nach `ios/`, Skripte, `ci-ios.yml` & `release-ios.yml` | Umgesetzt (`main`, PR #1 `e866c55`) |
-| WP2 | Phase B: Extraktion `shared/` (`trains`, `photos`, `incidents`, `gamification`, `tokens`, 107 Bilder) + Validierungs-/Sync-Skripte | Umgesetzt auf `feature/shared-catalog` (noch nicht auf `main` gemerged) |
-| WP3 | Golden Test Fixtures (`shared/fixtures/`) + iOS-Anbindung an `shared/` + `ci-shared.yml` | Umgesetzt auf `feature/shared-catalog` (noch nicht auf `main` gemerged) |
-| WP4 | Android-Grundgerüst (`android/`, Gradle, Theme, Navigation, DI, `ci-android.yml`) | Geplant |
+| WP2 | Phase B: Extraktion `shared/` (`trains`, `photos`, `incidents`, `gamification`, `tokens`, 107 Bilder) + Validierungs-/Sync-Skripte | Umgesetzt (`main`, `b70f76a`) |
+| WP3 | Golden Test Fixtures (`shared/fixtures/`) + iOS-Anbindung an `shared/` + `ci-shared.yml` | Umgesetzt (`main`, `b70f76a`) |
+| WP4 | Android-Grundgerüst (`android/`, Gradle, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml`) | Umgesetzt auf `feature/android-foundation` (noch nicht auf `main` gemerged) |
 | WP5 | Android Data & Domain (Room, Dateispeicher, Seeder, XP, Stats, Suche, Bingo + Golden-Tests) | Geplant |
 | WP6 | Android Core-UI (Train-Dex, Detail, Schnell-Sichtung, Logbuch-Liste, Stats, Settings) | Geplant |
 | WP7 | Android DB-Bingo, Share-Cards & Backup v2/v1-Import/-Export | Geplant |

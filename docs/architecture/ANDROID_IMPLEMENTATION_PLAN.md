@@ -1,6 +1,6 @@
 # Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
 
-> **Status:** Geplant — **noch nicht implementiert** (in dieser Phase werden weder Android-Toolchain noch Android-Code eingerichtet).
+> **Status:** **WP4 Foundation auf Branch `feature/android-foundation` umgesetzt** (Gradle 8.13, AGP 8.13.2, Kotlin 2.2.21, Theme, Navigation, `AppContainer`, deterministische `shared/`-Einbindung, JVM-Tests, Lint, `ci-android.yml`). Fachfunktionen (WP5–WP9) noch nicht implementiert.
 
 ---
 
@@ -63,7 +63,7 @@
 
 | WP | Paket | Ziel | Abhängig von |
 | --- | --- | --- | --- |
-| WP4 | Android-Foundation | Gradle KDSL, Theme, Navigation, DI, `ci-android.yml` | WP1 (+ WP2) |
+| WP4 | Android-Foundation | Gradle KDSL, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml` | WP1 (+ WP2) — **umgesetzt auf `feature/android-foundation`** |
 | WP5 | Data & Domain Core | Room, `PhotoFileStore`, Seeder, XP, Stats, Suche, Bingo + Golden Fixtures | WP3, WP4 |
 | WP6 | Core-UI | Train-Dex, Detail, Schnell-Sichtung, Logbuch-Liste, Stats, Settings | WP5 |
 | WP7 | DB-Bingo, Share-Cards & Backup | 3×3/4×4/5×5, Feldtausch, Archiv, PNG-Share-Cards, SAF-Backup v2/v1 | WP5 |

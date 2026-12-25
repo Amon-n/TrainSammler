@@ -6,15 +6,15 @@ Diese Datei ist die verbindliche Arbeitsanleitung für alle Entwickler und KI-Ag
 
 - **Projekt:** TrainSammler — native, offline-fähige Trainspotting- und Sammler-App für den Bahnverkehr im deutschsprachigen Raum inklusive **DB-Bingo** für ICE- und IC-Fahrten.
 - **iOS (`ios/`):** **Implementiert (Version 2.1)** — Swift 5, SwiftUI (`@Observable`), SwiftData, iOS 17+, Bundle-ID `de.amon.trainSammler`, Xcode & Fastlane.
-- **Android (`android/`):** **Geplant (Startversion `2.1.0`, noch nicht implementiert)** — Kotlin, Jetpack Compose, Material 3, Room, `minSdk 26`, `targetSdk 36`, Application-ID `de.amon.trainsammler`.
-- **Gemeinsame Datenbasis (`shared/`):** **Phase B umgesetzt auf `feature/shared-catalog` (noch nicht auf `main` gemerged)** — Single Source of Truth für Katalog, Fotos, Bingo-Ereignisse, Regeln, Design-Tokens, Schemas und Golden Test Fixtures.
+- **Android (`android/`):** **WP4 umgesetzt auf `feature/android-foundation` (Startversion `2.1.0`, noch nicht auf `main` gemerged)** — Kotlin, Jetpack Compose, Material 3, Navigation Compose, manuelle DI (`AppContainer`), `minSdk 26`, `targetSdk 36`, Application-ID `de.amon.trainsammler` (Debug: `de.amon.trainsammler.debug`). Room & Fachfunktionen folgen ab WP5.
+- **Gemeinsame Datenbasis (`shared/`):** **Phase B umgesetzt und auf `main` gemerged (`b70f76a`)** — Single Source of Truth für Katalog, Fotos, Bingo-Ereignisse, Regeln, Design-Tokens, Schemas und Golden Test Fixtures.
 
 ## 2. Repository-Struktur
 
 ```text
-.github/workflows/   # Pfadgefilterte CI-Prüfungen (ci-shared.yml, ci-ios.yml) & explizite Release-Workflows
+.github/workflows/   # Pfadgefilterte CI-Prüfungen (ci-shared.yml, ci-ios.yml, ci-android.yml) & explizite Release-Workflows
 ios/                 # Bestehende native iOS-App (inkl. fastlane/, Gemfile, Tests, SharedSyncManifest.json, ios/AGENTS.md)
-android/             # Geplante native Android-App (aktuell nur Dokumentation)
+android/             # Native Android-App (WP4 Grundgerüst auf feature/android-foundation, inkl. android/AGENTS.md)
 shared/              # Single Source of Truth (Katalog, Fotos, Bingo, Regeln, Tokens, Schemas, Fixtures, shared/AGENTS.md)
 scripts/shared/      # Validierungs-, Sync- & Test-Skripte (validate_shared.py, sync_assets.py, test_shared_tooling.py)
 scripts/ios/         # Aktive iOS-Skripte (generate_project.py, bingo-check/, fetch_v2_1_images.py)
@@ -68,6 +68,7 @@ Details siehe [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE
 ## 8. Weiterführende Dokumente
 
 - Plattformspezifische iOS-Regeln: [ios/AGENTS.md](ios/AGENTS.md)
+- Plattformspezifische Android-Regeln: [android/AGENTS.md](android/AGENTS.md)
 - Verbindliche Regeln für `shared/`: [shared/AGENTS.md](shared/AGENTS.md)
 - Architekturüberblick: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)
 - Gemeinsame Daten- & Backup-Spezifikation: [docs/architecture/SHARED_DATA_SPECIFICATION.md](docs/architecture/SHARED_DATA_SPECIFICATION.md)

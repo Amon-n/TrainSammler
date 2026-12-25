@@ -4,7 +4,23 @@ Alle wesentlichen Änderungen an **TrainSammler** basieren auf der verifizierbar
 
 ## [Unreleased]
 
-> **Hinweis:** Die folgenden Phase-B-Änderungen befinden sich auf dem Feature-Branch `feature/shared-catalog` (noch **nicht** auf `main` gemerged und nicht veröffentlicht).
+> **Hinweis:** Die folgenden WP4-Änderungen befinden sich auf dem Feature-Branch `feature/android-foundation` (noch **nicht** auf `main` gemerged und nicht veröffentlicht). Die Phase-B-Änderungen (`shared/`) wurden bereits in `b70f76a` auf `main` gemerged.
+
+### [Android]
+- **WP4 Native Android Foundation** (`android/`, Branch `feature/android-foundation`):
+  - Gradle-Kotlin-DSL-Einzelmodulprojekt (`:app`) mit offiziellem Gradle Wrapper (`8.13`, SHA-256 verifiziert), Version Catalog (`gradle/libs.versions.toml`), AGP `8.13.2`, Kotlin `2.2.21`, `compileSdk 36`, `targetSdk 36`, `minSdk 26`, Version `2.1.0` (`versionCode = 1`), `de.amon.trainsammler` (Debug: `.debug`).
+  - Ressourcenschonende `gradle.properties`-Konfiguration für 8-GB-RAM-Systeme (`-Xmx1536m`, `workers.max=2`, `parallel=false`, `kotlin.compiler.execution.strategy=in-process`).
+  - Deterministische Allowlist-Einbindung aus `shared/` über die cachebare Gradle-Task `SyncSharedAssetsTask` (exakt 5 Produkt-JSONs + 107 Katalog-JPEGs in `assets/shared/`; Fixtures, Schemas, Dokumentation, Skripte und Secrets strikt ausgeschlossen).
+  - Strikter `SharedResourceLoader`, `SharedAssetSource` und `SharedCatalogRepository` inkl. Validierungs-Parität zu iOS (Legacy-ID-, Legacy-Asset-, Lizenz-, `focalPoint`- und Regel-Checks).
+  - TrainSammler Material-3-Designsystem aus `shared/design/tokens.json` (RGBA-Parsing gegen `#RRGGBBAA`-Fallen, Dynamic Color deaktiviert, Monospace-Typografie, `RailwayProgressTrack`, `RailwayTicketCard`, `TrainPhotoImage` mit exaktem `BiasAlignment`-Fokuspunkt, `TrainCatalogCard` mit legendärem Goldrahmen, `RarityBadge`, schlanke Vektor-Icons ohne `material-icons-extended`).
+  - Adaptive Navigation für die 5 Hauptbereiche (**Spotten**, **Train-Dex**, **DB-Bingo**, **Logbuch**, **Statistiken**) sowie **Einstellungen** (`NavigationBar` < 600 dp, `NavigationRail` >= 600 dp, Edge-to-Edge, Light/Dark, `fontScale >= 1.5f` Einspalten-Raster im Train-Dex).
+  - Adaptives Android-App-Icon aus dem bestehenden iOS-Artwork (iOS-Datei unverändert).
+  - Datenschutz- & Backup-Regeln: keine Laufzeitberechtigungen im Manifest; Cloud Auto Backup über `android:allowBackup="false"`, `backup_rules.xml` und `data_extraction_rules.xml` ausgeschlossen; lokale direkte Geräteübertragung (`<device-transfer>`) ab Android 12 erlaubt.
+  - JVM-Unit-Tests (`SharedResourceLoaderTest`, `GeneratedAssetsExclusionTest`, `DesignTokensParsingTest`, `SharedCatalogRepositoryTest`).
+  - Dokumentation: `android/AGENTS.md` angelegt und `android/README.md`, `AGENTS.md`, `README.md`, `docs/architecture/*` und `docs/testing/README.md` aktualisiert.
+
+### [CI/Tooling]
+- `.github/workflows/ci-android.yml` hinzugefügt: pfadgefilterter Ubuntu-Workflow (JDK 17, Gradle Caching, `validate_shared.py`, `sync_assets.py --check`, Gradle Wrapper Validation, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug :app:assembleRelease`, APK-Inhalts-/Versions-/Berechtigungsprüfung) mit stabilem Gate-Job **`Android CI Gate`**; reine iOS-Änderungen lösen keinen Android-Build aus.
 
 ### [Shared]
 - Single Source of Truth unter `shared/` aufgebaut (Phase B, WP2/WP3 auf `feature/shared-catalog`):
