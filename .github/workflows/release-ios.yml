@@ -74,12 +74,14 @@ jobs:
             fi
           fi
 
-          MARKETING_VERSION=$(python3 -c '
-          import re, pathlib
-          text = pathlib.Path("ios/trainSammler.xcodeproj/project.pbxproj").read_text()
-          m = re.search(r"MARKETING_VERSION\s*=\s*([^;]+);", text)
-          print(m.group(1).strip() if m else "")
-          ')
+          MARKETING_VERSION=$(python3 - <<'PY'
+          import pathlib, re
+
+          text = pathlib.Path("ios/trainSammler.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+          match = re.search(r"MARKETING_VERSION\s*=\s*([^;]+);", text)
+          print(match.group(1).strip() if match else "")
+          PY
+          )
           echo "MARKETING_VERSION=${MARKETING_VERSION} | REF_NAME=${REF_NAME}"
           if [ -z "$MARKETING_VERSION" ]; then
             echo "FEHLER: MARKETING_VERSION konnte nicht aus ios/trainSammler.xcodeproj/project.pbxproj gelesen werden."
@@ -94,42 +96,86 @@ jobs:
             fi
           fi
 
-          echo "Prüfe abgeschlossenen erfolgreichen ci-ios.yml-Lauf für ${HEAD_SHA}..."
-          CI_RUNS_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci-ios.yml/runs?head_sha=${HEAD_SHA}&status=completed&per_page=100")
-          CI_RUNS_JSON="$CI_RUNS_JSON" python3 -c '
-          import json, os, sys
-          data = json.loads(os.environ["CI_RUNS_JSON"])
-          success_runs = [r for r in data.get("workflow_runs", []) if r.get("conclusion") == "success"]
+          HEAD_SHA="$HEAD_SHA" python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          REQUIRED_IOS_JOB = "iOS Build, Tests & Release Check"
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          head_sha = os.environ["HEAD_SHA"]
+          event_name = os.environ["EVENT_NAME"]
+          allow_rerelease = os.environ.get("ALLOW_RERELEASE", "false")
+          current_run_id = int(os.environ["GITHUB_RUN_ID"])
+
+
+          def gh_api_json(endpoint):
+              try:
+                  raw = subprocess.check_output(["gh", "api", endpoint], text=True)
+              except subprocess.CalledProcessError as exc:
+                  sys.exit(f"FEHLER: GitHub-API-Aufruf fehlgeschlagen ({endpoint}): Exit {exc.returncode}")
+              return json.loads(raw)
+
+
+          print(f"Prüfe abgeschlossenen erfolgreichen ci-ios.yml-Lauf inkl. '{REQUIRED_IOS_JOB}' für {head_sha}...")
+          ci_data = gh_api_json(
+              f"repos/{repo}/actions/workflows/ci-ios.yml/runs?head_sha={head_sha}&status=completed&per_page=100"
+          )
+          success_runs = [
+              r for r in ci_data.get("workflow_runs", []) if r.get("conclusion") == "success"
+          ]
           if not success_runs:
               sys.exit("FEHLER: Kein erfolgreich abgeschlossener ci-ios.yml-Lauf für diesen Commit gefunden.")
-          latest = success_runs[0]
-          print(f"OK: Verifizierter iOS-CI-Lauf #{latest.get(\"run_number\")} ({latest.get(\"html_url\")})")
-          '
 
-          echo "Prüfe auf frühere erfolgreiche TestFlight-Releases für ${HEAD_SHA}..."
-          RELEASE_RUNS_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/release-ios.yml/runs?head_sha=${HEAD_SHA}&status=completed&per_page=100")
-          PRIOR_SUCCESS=$(RELEASE_RUNS_JSON="$RELEASE_RUNS_JSON" CURRENT_RUN_ID="$GITHUB_RUN_ID" python3 -c '
-          import json, os
-          data = json.loads(os.environ["RELEASE_RUNS_JSON"])
-          current_id = int(os.environ["CURRENT_RUN_ID"])
-          prior = [
-              r for r in data.get("workflow_runs", [])
-              if int(r.get("id", 0)) != current_id and r.get("conclusion") == "success"
+          verified_run = None
+          for run in success_runs:
+              run_id = run.get("id")
+              jobs_data = gh_api_json(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
+              jobs = jobs_data.get("jobs", [])
+              ios_job_ok = any(
+                  j.get("name") == REQUIRED_IOS_JOB and j.get("conclusion") == "success"
+                  for j in jobs
+              )
+              if ios_job_ok:
+                  verified_run = run
+                  break
+
+          if verified_run is None:
+              sys.exit(
+                  f"FEHLER: Kein ci-ios.yml-Lauf für {head_sha} hat den Job '{REQUIRED_IOS_JOB}' "
+                  "erfolgreich ausgeführt (ein übersprungener macOS-Build genügt nicht für ein Release). "
+                  "Bitte zuerst 'iOS CI' per workflow_dispatch auf main ausführen."
+              )
+
+          run_number = verified_run.get("run_number")
+          html_url = verified_run.get("html_url")
+          print(f"OK: Verifizierter iOS-CI-Lauf #{run_number} mit erfolgreichem macOS-Build ({html_url})")
+
+          print(f"Prüfe auf frühere erfolgreiche TestFlight-Releases für {head_sha}...")
+          release_data = gh_api_json(
+              f"repos/{repo}/actions/workflows/release-ios.yml/runs?head_sha={head_sha}&status=completed&per_page=100"
+          )
+          prior_runs = [
+              r for r in release_data.get("workflow_runs", [])
+              if int(r.get("id", 0)) != current_run_id and r.get("conclusion") == "success"
           ]
-          if prior:
-              print(prior[0].get("html_url", "unbekannt"))
-          ')
-          if [ -n "$PRIOR_SUCCESS" ]; then
-            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$ALLOW_RERELEASE" = "true" ]; then
-              echo "WARNUNG: Dieser Commit wurde bereits erfolgreich veröffentlicht (${PRIOR_SUCCESS}), aber allow_rerelease=true wurde gesetzt."
-            else
-              echo "FEHLER: Dieser Commit wurde bereits erfolgreich über release-ios.yml veröffentlicht: ${PRIOR_SUCCESS}"
-              echo "Für einen bewussten erneuten Build workflow_dispatch mit allow_rerelease=true verwenden."
-              exit 1
-            fi
-          else
-            echo "OK: Kein früheres erfolgreiches Release für ${HEAD_SHA} gefunden."
-          fi
+          if prior_runs:
+              prior_url = prior_runs[0].get("html_url", "unbekannt")
+              if event_name == "workflow_dispatch" and allow_rerelease == "true":
+                  print(
+                      f"WARNUNG: Dieser Commit wurde bereits erfolgreich veröffentlicht ({prior_url}), "
+                      "aber allow_rerelease=true wurde gesetzt."
+                  )
+              else:
+                  sys.exit(
+                      f"FEHLER: Dieser Commit wurde bereits erfolgreich über release-ios.yml veröffentlicht: {prior_url}\n"
+                      "Für einen bewussten erneuten Build workflow_dispatch mit allow_rerelease=true verwenden."
+                  )
+          else:
+              print(f"OK: Kein früheres erfolgreiches Release für {head_sha} gefunden.")
+          PY
 
   deploy:
     name: Build & Upload iOS to TestFlight
