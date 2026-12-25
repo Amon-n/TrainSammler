@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trainsammler.app/schemas/bingo.schema.json",
+  "title": "TrainSammler DB-Bingo Incidents",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eligibleTrainScope",
+    "incidents"
+  ],
+  "x-sf-symbol-map": {
+    "announcement": "speaker.wave.2",
+    "bistro": "cup.and.saucer",
+    "luggage": "suitcase",
+    "observation": "binoculars",
+    "passengers": "person.2",
+    "tech": "gearshape",
+    "time": "clock",
+    "train": "tram"
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "eligibleTrainScope": {
+      "type": "string",
+      "const": "ICE_IC_ONLY"
+    },
+    "incidents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/incident"
+      }
+    }
+  },
+  "$defs": {
+    "incident": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text",
+        "rule",
+        "category",
+        "rarity",
+        "iconKey",
+        "legacySfSymbol"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rarity": {
+          "type": "string",
+          "enum": [
+            "everyday",
+            "common",
+            "uncommon",
+            "rare"
+          ]
+        },
+        "iconKey": {
+          "type": "string",
+          "enum": [
+            "announcement",
+            "bistro",
+            "luggage",
+            "observation",
+            "passengers",
+            "tech",
+            "time",
+            "train"
+          ]
+        },
+        "legacySfSymbol": {
+          "type": "string",
+          "enum": [
+            "binoculars",
+            "clock",
+            "cup.and.saucer",
+            "gearshape",
+            "person.2",
+            "speaker.wave.2",
+            "suitcase",
+            "tram"
+          ]
+        },
+        "exclusivityGroup": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "url"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "Bericht",
+                "Anekdote"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            }
+          }
+        }
+      }
+    }
+  }
+}

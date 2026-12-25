@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trainsammler.app/schemas/train.schema.json",
+  "title": "TrainSammler Train Catalog",
+  "description": "Single Source of Truth schema for shared/catalog/trains.json (no fixed maxItems/minItems on trains so future catalog expansions validate cleanly).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "catalogVersion",
+    "legacy423430CatalogID",
+    "legacyPlaceholder",
+    "legacySeriesCodeToCatalogID",
+    "trains"
+  ],
+  "x-sf-symbol-map": {
+    "aero_wind": "wind",
+    "align_bottom": "arrow.down.to.line",
+    "battery_block": "bolt.batteryblock.fill",
+    "battery_full": "battery.100.bolt",
+    "bed_double": "bed.double.fill",
+    "bogie_pair_outline": "circle.grid.2x1",
+    "bogie_pair_solid": "circle.grid.2x1.fill",
+    "cab_window": "window.ceiling",
+    "carriage_side": "car.side.fill",
+    "check_verified": "checkmark.circle.fill",
+    "circle_solid": "circle.fill",
+    "color_palette": "paintpalette.fill",
+    "couple_direction": "arrow.triangle.pull",
+    "coupler_link": "link",
+    "crown": "crown.fill",
+    "diamond_solid": "diamond.fill",
+    "diesel_engine": "engine.combustion",
+    "door_open": "door.left.hand.open",
+    "door_sliding_open": "door.sliding.left.hand.open",
+    "door_split_double": "rectangle.portrait.split.2x1",
+    "double_deck": "arrow.up.and.down",
+    "electric_bolt": "bolt.fill",
+    "electric_dual_system": "bolt.badge.a.fill",
+    "end_to_end": "arrow.forward.to.line",
+    "eye_view": "eye.fill",
+    "face_smile": "face.smiling",
+    "face_smile_filled": "face.smiling.inverse",
+    "fast_accel": "hare.fill",
+    "flag": "flag.fill",
+    "flags_crossed": "flag.2.crossed",
+    "front_grid": "square.grid.2x2",
+    "gap_bridge": "rectangle.compress.vertical",
+    "gears_testing": "gearshape.2.fill",
+    "headlight_bulb": "lightbulb.fill",
+    "headlight_led": "lightbulb.led.fill",
+    "heritage_cycle": "clock.arrow.circlepath",
+    "hybrid_deck": "arrow.up.arrow.down.square",
+    "hydrogen_drop": "drop.fill",
+    "leaf_efficiency": "leaf.fill",
+    "led_strip": "light.strip.2",
+    "length_measure_outline": "ruler",
+    "length_measure_solid": "ruler.fill",
+    "locomotive_box": "cube.fill",
+    "locomotive_tunnel": "tram.tunnel.fill",
+    "louvers_horizontal": "line.3.horizontal",
+    "music_note": "music.note",
+    "name_tag": "tag.fill",
+    "network_multi_system": "network",
+    "night_stars": "moon.stars.fill",
+    "number_hash": "number",
+    "oval_nose": "oval.fill",
+    "paintbrush": "paintbrush.fill",
+    "panorama_zoom": "arrow.up.left.and.down.right.magnifyingglass",
+    "people_group": "person.3.fill",
+    "people_two": "person.2.fill",
+    "radio_waves": "antenna.radiowaves.left.and.right",
+    "raised_roof": "building.2.crop.none",
+    "roof_mounted": "arrow.up.to.line",
+    "sensor_waveform": "waveform.path.ecg",
+    "shield_half": "shield.lefthalf.filled",
+    "sound_wave": "speaker.wave.3.fill",
+    "sparkles": "sparkles",
+    "speedometer": "speedometer",
+    "split_wing_train": "scissors",
+    "square_solid": "square.fill",
+    "swiss_cross_square": "plus.square.fill",
+    "third_rail_power": "bolt.horizontal.fill",
+    "tilt_horizontal": "arrow.left.and.right",
+    "train_solid": "tram.fill",
+    "trapezoid_windows": "rectangle.on.rectangle.angled",
+    "walk_boarding": "figure.walk",
+    "warning": "exclamationmark.triangle.fill",
+    "wheelchair_accessible": "figure.roll",
+    "window_laser": "window.shade.closed",
+    "windshield_curved": "windshield.front.and.heat.waves"
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "catalogVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "legacy423430CatalogID": {
+      "type": "string",
+      "const": "legacy_s_bahn_423_430"
+    },
+    "legacyPlaceholder": {
+      "$ref": "#/$defs/legacyPlaceholder"
+    },
+    "legacySeriesCodeToCatalogID": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "trains": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/trainEntry"
+      }
+    }
+  },
+  "$defs": {
+    "rarity": {
+      "type": "string",
+      "enum": [
+        "common",
+        "uncommon",
+        "rare",
+        "legendary"
+      ]
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "high_speed",
+        "regional",
+        "s_bahn",
+        "special"
+      ]
+    },
+    "propulsion": {
+      "type": "string",
+      "enum": [
+        "electric",
+        "third_rail",
+        "diesel",
+        "battery",
+        "hydrogen",
+        "dual_mode"
+      ]
+    },
+    "iconKey": {
+      "type": "string",
+      "enum": [
+        "aero_wind",
+        "align_bottom",
+        "battery_block",
+        "battery_full",
+        "bed_double",
+        "bogie_pair_outline",
+        "bogie_pair_solid",
+        "cab_window",
+        "carriage_side",
+        "check_verified",
+        "circle_solid",
+        "color_palette",
+        "couple_direction",
+        "coupler_link",
+        "crown",
+        "diamond_solid",
+        "diesel_engine",
+        "door_open",
+        "door_sliding_open",
+        "door_split_double",
+        "double_deck",
+        "electric_bolt",
+        "electric_dual_system",
+        "end_to_end",
+        "eye_view",
+        "face_smile",
+        "face_smile_filled",
+        "fast_accel",
+        "flag",
+        "flags_crossed",
+        "front_grid",
+        "gap_bridge",
+        "gears_testing",
+        "headlight_bulb",
+        "headlight_led",
+        "heritage_cycle",
+        "hybrid_deck",
+        "hydrogen_drop",
+        "leaf_efficiency",
+        "led_strip",
+        "length_measure_outline",
+        "length_measure_solid",
+        "locomotive_box",
+        "locomotive_tunnel",
+        "louvers_horizontal",
+        "music_note",
+        "name_tag",
+        "network_multi_system",
+        "night_stars",
+        "number_hash",
+        "oval_nose",
+        "paintbrush",
+        "panorama_zoom",
+        "people_group",
+        "people_two",
+        "radio_waves",
+        "raised_roof",
+        "roof_mounted",
+        "sensor_waveform",
+        "shield_half",
+        "sound_wave",
+        "sparkles",
+        "speedometer",
+        "split_wing_train",
+        "square_solid",
+        "swiss_cross_square",
+        "third_rail_power",
+        "tilt_horizontal",
+        "train_solid",
+        "trapezoid_windows",
+        "walk_boarding",
+        "warning",
+        "wheelchair_accessible",
+        "window_laser",
+        "windshield_curved"
+      ]
+    },
+    "spotterFeature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "iconKey",
+        "title",
+        "description"
+      ],
+      "properties": {
+        "iconKey": {
+          "$ref": "#/$defs/iconKey"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "legacyPlaceholder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "seriesCode",
+        "commercialName",
+        "displayTitle",
+        "designation",
+        "rarity",
+        "category",
+        "overviewDescription",
+        "assetName",
+        "maxSpeedKmH",
+        "galleryAssetNames",
+        "spotterFeatures"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "const": "legacy_s_bahn_423_430"
+        },
+        "seriesCode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commercialName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "displayTitle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "designation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rarity": {
+          "$ref": "#/$defs/rarity"
+        },
+        "category": {
+          "$ref": "#/$defs/category"
+        },
+        "overviewDescription": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assetName": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "maxSpeedKmH": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "galleryAssetNames": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "spotterFeatures": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/spotterFeature"
+          }
+        }
+      }
+    },
+    "trainEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "catalogID",
+        "seriesCode",
+        "commercialName",
+        "displayTitle",
+        "designation",
+        "rarity",
+        "category",
+        "overviewDescription",
+        "assetName",
+        "maxSpeedKmH",
+        "propulsion",
+        "isDieselMultipleUnit",
+        "manufacturer",
+        "builtFromYear",
+        "regions",
+        "operators",
+        "searchKeywords",
+        "galleryAssetNames",
+        "spotterFeatures"
+      ],
+      "properties": {
+        "catalogID": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "not": {
+            "const": "legacy_s_bahn_423_430"
+          }
+        },
+        "seriesCode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commercialName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "displayTitle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "designation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rarity": {
+          "$ref": "#/$defs/rarity"
+        },
+        "category": {
+          "$ref": "#/$defs/category"
+        },
+        "overviewDescription": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assetName": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "maxSpeedKmH": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "propulsion": {
+          "$ref": "#/$defs/propulsion"
+        },
+        "isDieselMultipleUnit": {
+          "type": "boolean"
+        },
+        "manufacturer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "builtFromYear": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1800,
+          "maximum": 2100
+        },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "operators": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "searchKeywords": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "galleryAssetNames": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "spotterFeatures": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/spotterFeature"
+          }
+        }
+      }
+    }
+  }
+}
