@@ -7,6 +7,8 @@ Zero external dependencies (Python 3.10+ standard library only).
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import hashlib
@@ -580,8 +582,9 @@ def validate_photos(
     photo_schema: dict[str, Any] | None,
     assets_dir: Path,
     errors: list[str],
-) -> set[str]:
+) -> tuple[set[str], set[str]]:
     valid_asset_names: set[str] = set()
+    legacy_asset_names: set[str] = set()
     validate_schema_version(photos_doc, "catalog/photos.json", errors)
 
     if photo_schema is not None:
@@ -619,7 +622,7 @@ def validate_photos(
     photos = photos_doc.get("photos")
     if not isinstance(photos, list) or len(photos) < 1:
         errors.append("photos.json: 'photos' must be a non-empty array")
-        return valid_asset_names
+        return valid_asset_names, legacy_asset_names
 
     seen_assets: set[str] = set()
     seen_filenames: set[str] = set()
@@ -641,6 +644,8 @@ def validate_photos(
             errors.append(f"{label}: duplicate assetName '{asset_name}'")
         seen_assets.add(asset_name)
         valid_asset_names.add(asset_name)
+        if photo.get("isLegacyAsset") is True:
+            legacy_asset_names.add(asset_name)
 
         filename = photo.get("filename")
         if not isinstance(filename, str) or not filename.strip():
@@ -734,7 +739,7 @@ def validate_photos(
                     f"shared/assets/trains/{entry.name}: unreferenced image file not listed in photos.json"
                 )
 
-    return valid_asset_names
+    return valid_asset_names, legacy_asset_names
 
 
 def validate_trains(
@@ -742,8 +747,10 @@ def validate_trains(
     train_schema: dict[str, Any] | None,
     valid_asset_names: set[str],
     errors: list[str],
+    legacy_asset_names: set[str] | None = None,
 ) -> set[str]:
     active_catalog_ids: set[str] = set()
+    legacy_assets = legacy_asset_names or set()
     validate_schema_version(trains_doc, "catalog/trains.json", errors)
 
     if train_schema is not None:
@@ -775,11 +782,15 @@ def validate_trains(
                     f"{owner_label} spotterFeatures[{f_idx}]: unknown iconKey {icon_key!r} (not in train.schema.json canonical set)"
                 )
 
-    def check_assets(asset_name: Any, gallery: Any, owner_label: str) -> None:
+    def check_assets(asset_name: Any, gallery: Any, owner_label: str, *, allow_legacy: bool = False) -> None:
         if not isinstance(asset_name, str) or not asset_name.strip():
             errors.append(f"{owner_label}: missing/empty assetName")
         elif valid_asset_names and asset_name not in valid_asset_names:
             errors.append(f"{owner_label}: assetName {asset_name!r} not found in photos.json")
+        elif not allow_legacy and asset_name in legacy_assets:
+            errors.append(
+                f"{owner_label}: assetName {asset_name!r} is marked isLegacyAsset=true and must not be used by active trains"
+            )
         if isinstance(gallery, list):
             for g_idx, g_name in enumerate(gallery):
                 if not isinstance(g_name, str) or not g_name.strip():
@@ -787,6 +798,10 @@ def validate_trains(
                 elif valid_asset_names and g_name not in valid_asset_names:
                     errors.append(
                         f"{owner_label}: galleryAssetNames[{g_idx}] {g_name!r} not found in photos.json"
+                    )
+                elif not allow_legacy and g_name in legacy_assets:
+                    errors.append(
+                        f"{owner_label}: galleryAssetNames[{g_idx}] {g_name!r} is marked isLegacyAsset=true and must not be used by active trains"
                     )
 
     # Check legacyPlaceholder
@@ -801,6 +816,7 @@ def validate_trains(
             placeholder.get("assetName"),
             placeholder.get("galleryAssetNames"),
             "trains.json legacyPlaceholder",
+            allow_legacy=True,
         )
         check_spotter_icons(placeholder.get("spotterFeatures"), "trains.json legacyPlaceholder")
     else:
@@ -1104,14 +1120,56 @@ def validate_tokens(
             errors.append(f"schema(tokens): {err}")
 
 
+REQUIRED_FIXTURE_SUBDIRS = ("backups", "bingo", "catalog", "gamification", "search")
+
+REQUIRED_GOLDEN_IO_FIXTURES: tuple[tuple[str, str], ...] = (
+    ("fixtures/gamification/g01_first_catch_tz_bonus.json", "G01"),
+    ("fixtures/gamification/g02_repeat_and_tz_normalization.json", "G02"),
+    ("fixtures/gamification/g03_same_timestamp_tiebreak.json", "G03"),
+    ("fixtures/gamification/g04_unidentified_zero_xp.json", "G04"),
+    ("fixtures/gamification/g05_delayed_identification.json", "G05"),
+    ("fixtures/gamification/g06_unassign_spotting.json", "G06"),
+    ("fixtures/gamification/g07_legacy_v20_orphan.json", "G07"),
+    ("fixtures/gamification/g09_br605_dmu_classification.json", "G09"),
+)
+
+REQUIRED_BACKUP_FILES = (
+    "g12_v1_backup_sample.json",
+    "g12_v2_backup_roundtrip.json",
+    "g12_dangling_cover_and_duplicates.json",
+    "g12_corrupt_base64_rollback.json",
+)
+
+
+def _decode_strict_base64(raw: str) -> bytes | None:
+    trimmed = raw.strip()
+    if not trimmed:
+        return b""
+    try:
+        return base64.b64decode(trimmed.encode("ascii"), validate=True)
+    except (ValueError, UnicodeEncodeError, binascii.Error):
+        return None
+
+
 def validate_fixtures(
     shared_dir: Path,
     backup_schema: dict[str, Any] | None,
     errors: list[str],
+    bingo_icon_map: dict[str, str] | None = None,
 ) -> int:
     fixtures_dir = shared_dir / "fixtures"
     if not fixtures_dir.is_dir():
+        errors.append(f"Missing required directory: {fixtures_dir}")
         return 0
+
+    for sub in REQUIRED_FIXTURE_SUBDIRS:
+        sub_dir = fixtures_dir / sub
+        if not sub_dir.is_dir():
+            errors.append(f"Missing required fixture subdirectory: {sub_dir}")
+        elif not any(p.is_file() and p.suffix == ".json" for p in sub_dir.iterdir()):
+            errors.append(f"Fixture subdirectory is empty (no .json files): {sub_dir}")
+
+    loaded_by_rel: dict[str, Any] = {}
     checked = 0
     for json_path in sorted(fixtures_dir.rglob("*.json")):
         checked += 1
@@ -1119,9 +1177,184 @@ def validate_fixtures(
         if data is None:
             continue
         rel = json_path.relative_to(shared_dir).as_posix()
-        if rel == "fixtures/backups/g12_v2_backup_roundtrip.json" and backup_schema is not None:
-            for err in validate_against_schema(data, backup_schema, path=rel):
+        if not isinstance(data, dict):
+            errors.append(f"{rel}: fixture root must be a JSON object")
+            continue
+        loaded_by_rel[rel] = data
+
+    # 1. Standard input/expected golden fixtures (G01-G07, G09)
+    for rel, expected_id in REQUIRED_GOLDEN_IO_FIXTURES:
+        if not (shared_dir / rel).is_file():
+            errors.append(f"Missing required golden fixture: {shared_dir / rel}")
+            continue
+        doc = loaded_by_rel.get(rel)
+        if not isinstance(doc, dict):
+            continue
+        if doc.get("fixtureId") != expected_id:
+            errors.append(f"{rel}: expected fixtureId {expected_id!r}, got {doc.get('fixtureId')!r}")
+        if not isinstance(doc.get("input"), dict):
+            errors.append(f"{rel}: missing or invalid 'input' object")
+        if not isinstance(doc.get("expected"), dict):
+            errors.append(f"{rel}: missing or invalid 'expected' object")
+
+    # 2. G08 legacy BR 423 / 430 migration
+    g08_rel = "fixtures/catalog/g08_legacy_423_430_migration.json"
+    if not (shared_dir / g08_rel).is_file():
+        errors.append(f"Missing required golden fixture: {shared_dir / g08_rel}")
+    elif g08_rel in loaded_by_rel:
+        doc = loaded_by_rel[g08_rel]
+        if doc.get("fixtureId") != "G08":
+            errors.append(f"{g08_rel}: expected fixtureId 'G08', got {doc.get('fixtureId')!r}")
+        setup = doc.get("setup")
+        if not isinstance(setup, dict):
+            errors.append(f"{g08_rel}: missing or invalid 'setup' object")
+        else:
+            for key in ("legacyTrain", "otherSpottedLocalTransit", "legacySpottings"):
+                if key not in setup:
+                    errors.append(f"{g08_rel}: setup missing required key '{key}'")
+        steps = doc.get("steps")
+        if not isinstance(steps, list) or len(steps) < 1:
+            errors.append(f"{g08_rel}: 'steps' must be a non-empty array")
+
+    # 3. G10 achievements, ranks & level formula
+    g10_rel = "fixtures/gamification/g10_achievements_and_ranks.json"
+    if not (shared_dir / g10_rel).is_file():
+        errors.append(f"Missing required golden fixture: {shared_dir / g10_rel}")
+    elif g10_rel in loaded_by_rel:
+        doc = loaded_by_rel[g10_rel]
+        if doc.get("fixtureId") != "G10":
+            errors.append(f"{g10_rel}: expected fixtureId 'G10', got {doc.get('fixtureId')!r}")
+        if not isinstance(doc.get("levelFormula"), dict):
+            errors.append(f"{g10_rel}: missing or invalid 'levelFormula' object")
+        for key in ("rankBoundaries", "ranks", "achievements"):
+            val = doc.get(key)
+            if not isinstance(val, list) or len(val) < 1:
+                errors.append(f"{g10_rel}: '{key}' must be a non-empty array")
+
+    # 4. G11 tokenized search
+    g11_rel = "fixtures/search/g11_tokenized_search.json"
+    if not (shared_dir / g11_rel).is_file():
+        errors.append(f"Missing required golden fixture: {shared_dir / g11_rel}")
+    elif g11_rel in loaded_by_rel:
+        doc = loaded_by_rel[g11_rel]
+        if doc.get("fixtureId") != "G11":
+            errors.append(f"{g11_rel}: expected fixtureId 'G11', got {doc.get('fixtureId')!r}")
+        if doc.get("locale") != "de_DE":
+            errors.append(f"{g11_rel}: expected locale 'de_DE', got {doc.get('locale')!r}")
+        cases = doc.get("cases")
+        if not isinstance(cases, list) or len(cases) < 1:
+            errors.append(f"{g11_rel}: 'cases' must be a non-empty array")
+
+    # 5. Bingo invariants
+    bingo_rel = "fixtures/bingo/bingo_invariants.json"
+    if not (shared_dir / bingo_rel).is_file():
+        errors.append(f"Missing required golden fixture: {shared_dir / bingo_rel}")
+    elif bingo_rel in loaded_by_rel:
+        doc = loaded_by_rel[bingo_rel]
+        if doc.get("fixtureId") != "BINGO_INVARIANTS":
+            errors.append(f"{bingo_rel}: expected fixtureId 'BINGO_INVARIANTS', got {doc.get('fixtureId')!r}")
+        if doc.get("eligibleTrainScope") != "ICE_IC_ONLY":
+            errors.append(f"{bingo_rel}: expected eligibleTrainScope 'ICE_IC_ONLY', got {doc.get('eligibleTrainScope')!r}")
+        if not isinstance(doc.get("catalogCounts"), dict):
+            errors.append(f"{bingo_rel}: missing or invalid 'catalogCounts' object")
+        board_configs = doc.get("boardConfigs")
+        if not isinstance(board_configs, list) or len(board_configs) < 1:
+            errors.append(f"{bingo_rel}: 'boardConfigs' must be a non-empty array")
+        if bingo_icon_map and doc.get("iconBijectiveMap") != bingo_icon_map:
+            errors.append(f"{bingo_rel}: iconBijectiveMap does not match canonical bingo.schema.json map")
+
+    # 6. G12 expected summary & backup fixtures
+    g12_expected_rel = "fixtures/backups/g12_expected.json"
+    if not (shared_dir / g12_expected_rel).is_file():
+        errors.append(f"Missing required golden fixture: {shared_dir / g12_expected_rel}")
+    elif g12_expected_rel in loaded_by_rel:
+        doc = loaded_by_rel[g12_expected_rel]
+        if doc.get("fixtureId") != "G12":
+            errors.append(f"{g12_expected_rel}: expected fixtureId 'G12', got {doc.get('fixtureId')!r}")
+        files_map = doc.get("files")
+        if not isinstance(files_map, dict) or not files_map:
+            errors.append(f"{g12_expected_rel}: 'files' must be a non-empty object")
+        else:
+            for req_name in REQUIRED_BACKUP_FILES:
+                if req_name not in files_map:
+                    errors.append(f"{g12_expected_rel}: missing expectation entry for '{req_name}'")
+            for filename, spec in files_map.items():
+                if not isinstance(spec, dict):
+                    errors.append(f"{g12_expected_rel}: files['{filename}'] must be an object")
+                    continue
+                if not isinstance(spec.get("shouldSucceed"), bool):
+                    errors.append(f"{g12_expected_rel}: files['{filename}'].shouldSucceed must be a boolean")
+                if not is_strict_int(spec.get("schemaVersion")):
+                    errors.append(f"{g12_expected_rel}: files['{filename}'].schemaVersion must be an integer")
+                target_path = shared_dir / "fixtures" / "backups" / filename
+                if not target_path.is_file():
+                    errors.append(f"{g12_expected_rel}: referenced backup fixture not found: {target_path}")
+
+    # 6a. v1 legacy backup sample
+    v1_rel = "fixtures/backups/g12_v1_backup_sample.json"
+    if not (shared_dir / v1_rel).is_file():
+        errors.append(f"Missing required backup fixture: {shared_dir / v1_rel}")
+    elif v1_rel in loaded_by_rel:
+        doc = loaded_by_rel[v1_rel]
+        if not is_strict_int(doc.get("schemaVersion")) or doc.get("schemaVersion") != 1:
+            errors.append(f"{v1_rel}: expected schemaVersion == 1, got {doc.get('schemaVersion')!r}")
+        exported_at = doc.get("exportedAt")
+        if not isinstance(exported_at, str) or not _check_format(exported_at, "date-time"):
+            errors.append(f"{v1_rel}: invalid exportedAt date-time {exported_at!r}")
+        app_ver = doc.get("appVersion")
+        if not isinstance(app_ver, str) or not app_ver.strip():
+            errors.append(f"{v1_rel}: missing or empty appVersion")
+        if not isinstance(doc.get("spottings"), list) or len(doc["spottings"]) < 1:
+            errors.append(f"{v1_rel}: 'spottings' must be a non-empty array")
+        if not isinstance(doc.get("bingoGames"), list):
+            errors.append(f"{v1_rel}: 'bingoGames' must be an array")
+        if "customCovers" in doc:
+            errors.append(f"{v1_rel}: v1 backup sample must not contain 'customCovers'")
+
+    # 6b. v2 backup fixtures (all three must conform to backup-v2.schema.json)
+    v2_normal_files = (
+        "fixtures/backups/g12_v2_backup_roundtrip.json",
+        "fixtures/backups/g12_dangling_cover_and_duplicates.json",
+    )
+    for rel in v2_normal_files:
+        if not (shared_dir / rel).is_file():
+            errors.append(f"Missing required backup fixture: {shared_dir / rel}")
+            continue
+        doc = loaded_by_rel.get(rel)
+        if not isinstance(doc, dict):
+            continue
+        if backup_schema is not None:
+            for err in validate_against_schema(doc, backup_schema, path=rel):
                 errors.append(f"schema(backup-v2): {err}")
+        for idx, spot in enumerate(doc.get("spottings", [])):
+            if isinstance(spot, dict) and isinstance(spot.get("photoBase64"), str):
+                raw_b64 = spot["photoBase64"]
+                if raw_b64.strip():
+                    decoded = _decode_strict_base64(raw_b64)
+                    if decoded is None or len(decoded) == 0:
+                        errors.append(f"{rel}: spottings[{idx}].photoBase64 is not valid non-empty Base64")
+
+    # 6c. Deliberate rollback fixture: valid backup-v2 JSON envelope, MUST retain invalid non-empty Base64
+    rollback_rel = "fixtures/backups/g12_corrupt_base64_rollback.json"
+    if not (shared_dir / rollback_rel).is_file():
+        errors.append(f"Missing required backup rollback fixture: {shared_dir / rollback_rel}")
+    elif rollback_rel in loaded_by_rel:
+        doc = loaded_by_rel[rollback_rel]
+        if backup_schema is not None:
+            for err in validate_against_schema(doc, backup_schema, path=rollback_rel):
+                errors.append(f"schema(backup-v2): {err}")
+        has_invalid_base64 = False
+        for spot in doc.get("spottings", []):
+            if isinstance(spot, dict) and isinstance(spot.get("photoBase64"), str):
+                raw_b64 = spot["photoBase64"]
+                if raw_b64.strip() and _decode_strict_base64(raw_b64) is None:
+                    has_invalid_base64 = True
+                    break
+        if not has_invalid_base64:
+            errors.append(
+                f"{rollback_rel}: rollback fixture must deliberately contain at least one non-empty invalid photoBase64 value"
+            )
+
     return checked
 
 
@@ -1144,6 +1377,7 @@ def validate_shared(shared_dir: Path, repo_root: Path | None = None) -> list[str
         "bingo": schemas_dir / "bingo.schema.json",
         "gamification": schemas_dir / "gamification.schema.json",
         "tokens": schemas_dir / "tokens.schema.json",
+        "backup-v2": schemas_dir / "backup-v2.schema.json",
     }
     schemas: dict[str, dict[str, Any] | None] = {}
     for key, s_path in schema_files.items():
@@ -1153,14 +1387,7 @@ def validate_shared(shared_dir: Path, repo_root: Path | None = None) -> list[str
             loaded = None
         schemas[key] = loaded
 
-    backup_schema_path = schemas_dir / "backup-v2.schema.json"
-    backup_schema: dict[str, Any] | None = None
-    if backup_schema_path.is_file():
-        loaded = load_json_file(backup_schema_path, errors)
-        if isinstance(loaded, dict):
-            backup_schema = loaded
-        elif loaded is not None:
-            errors.append(f"Schema {backup_schema_path} must be a JSON object")
+    backup_schema = schemas["backup-v2"]
 
     photos_doc = load_json_file(shared_dir / "catalog" / "photos.json", errors)
     trains_doc = load_json_file(shared_dir / "catalog" / "trains.json", errors)
@@ -1169,15 +1396,22 @@ def validate_shared(shared_dir: Path, repo_root: Path | None = None) -> list[str
     tokens_doc = load_json_file(shared_dir / "design" / "tokens.json", errors)
 
     valid_asset_names: set[str] = set()
+    legacy_asset_names: set[str] = set()
     if isinstance(photos_doc, dict):
-        valid_asset_names = validate_photos(
+        valid_asset_names, legacy_asset_names = validate_photos(
             photos_doc, schemas["photo"], shared_dir / "assets" / "trains", errors
         )
     elif photos_doc is not None:
         errors.append("catalog/photos.json must be a JSON object")
 
     if isinstance(trains_doc, dict):
-        validate_trains(trains_doc, schemas["train"], valid_asset_names, errors)
+        validate_trains(
+            trains_doc,
+            schemas["train"],
+            valid_asset_names,
+            errors,
+            legacy_asset_names=legacy_asset_names,
+        )
     elif trains_doc is not None:
         errors.append("catalog/trains.json must be a JSON object")
 
@@ -1198,7 +1432,13 @@ def validate_shared(shared_dir: Path, repo_root: Path | None = None) -> list[str
     elif tokens_doc is not None:
         errors.append("design/tokens.json must be a JSON object")
 
-    validate_fixtures(shared_dir, backup_schema, errors)
+    bingo_icon_map: dict[str, str] | None = None
+    if schemas["bingo"] is not None:
+        maps = find_sf_symbol_maps(schemas["bingo"])
+        if maps:
+            bingo_icon_map = maps[0]
+
+    validate_fixtures(shared_dir, backup_schema, errors, bingo_icon_map=bingo_icon_map)
     return errors
 
 

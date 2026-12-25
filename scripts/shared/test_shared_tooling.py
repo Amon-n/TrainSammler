@@ -566,6 +566,142 @@ class TestSharedValidationAndSync(unittest.TestCase):
             self.assertTrue((repo / "ios" / "Assets.xcassets" / "AppIcon.appiconset" / "Contents.json").is_file())
             self.assertTrue((repo / "ios" / "Assets.xcassets" / "AccentColor.colorset" / "Contents.json").is_file())
 
+    def test_missing_backup_v2_schema_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            (shared / "schemas" / "backup-v2.schema.json").unlink()
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("backup-v2.schema.json" in e for e in errs), errs)
+
+    def test_missing_fixtures_directory_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            shutil.rmtree(shared / "fixtures")
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("Missing required directory" in e and "fixtures" in e for e in errs), errs)
+
+    def test_empty_fixture_subdirectory_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            search_dir = shared / "fixtures" / "search"
+            for child in search_dir.iterdir():
+                child.unlink()
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("empty" in e.lower() and "search" in e for e in errs), errs)
+
+    def test_missing_individual_golden_fixtures_fail(self) -> None:
+        targets = (
+            "fixtures/gamification/g01_first_catch_tz_bonus.json",
+            "fixtures/catalog/g08_legacy_423_430_migration.json",
+            "fixtures/search/g11_tokenized_search.json",
+            "fixtures/bingo/bingo_invariants.json",
+            "fixtures/backups/g12_expected.json",
+        )
+        for rel in targets:
+            with tempfile.TemporaryDirectory() as tmp:
+                shared = self._copy_shared(tmp)
+                (shared / rel).unlink()
+                errs = validate_shared.validate_shared(shared)
+                self.assertTrue(
+                    any("Missing required" in e and Path(rel).name in e for e in errs),
+                    (rel, errs),
+                )
+
+    def test_invalid_fixture_structure_fails(self) -> None:
+        # Wrong fixtureId
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            p = shared / "fixtures" / "gamification" / "g01_first_catch_tz_bonus.json"
+            doc = _read_json(p)
+            doc["fixtureId"] = "WRONG"
+            _write_json(p, doc)
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("fixtureId" in e and "g01_" in e for e in errs), errs)
+
+        # Missing expected object
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            p = shared / "fixtures" / "gamification" / "g02_repeat_and_tz_normalization.json"
+            doc = _read_json(p)
+            del doc["expected"]
+            _write_json(p, doc)
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("expected" in e and "g02_" in e for e in errs), errs)
+
+        # Empty G11 cases
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            p = shared / "fixtures" / "search" / "g11_tokenized_search.json"
+            doc = _read_json(p)
+            doc["cases"] = []
+            _write_json(p, doc)
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("cases" in e and "g11_" in e for e in errs), errs)
+
+    def test_missing_or_corrupt_backup_fixture_fails(self) -> None:
+        # Missing v1 backup sample
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            (shared / "fixtures" / "backups" / "g12_v1_backup_sample.json").unlink()
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("g12_v1_backup_sample.json" in e for e in errs), errs)
+
+        # Corrupt JSON in v2 roundtrip fixture
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            (shared / "fixtures" / "backups" / "g12_v2_backup_roundtrip.json").write_text("{corrupt", encoding="utf-8")
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("Invalid JSON" in e and "g12_v2_backup_roundtrip.json" in e for e in errs), errs)
+
+        # Invalid Base64 in v2 roundtrip fixture
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            p = shared / "fixtures" / "backups" / "g12_v2_backup_roundtrip.json"
+            doc = _read_json(p)
+            doc["spottings"][0]["photoBase64"] = "!!!not-base64!!!"
+            _write_json(p, doc)
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("photoBase64" in e and "g12_v2_backup_roundtrip.json" in e for e in errs), errs)
+
+        # Wrong schemaVersion in v1 backup sample
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            p = shared / "fixtures" / "backups" / "g12_v1_backup_sample.json"
+            doc = _read_json(p)
+            doc["schemaVersion"] = 2
+            _write_json(p, doc)
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("schemaVersion == 1" in e and "g12_v1_backup_sample.json" in e for e in errs), errs)
+
+    def test_rollback_fixture_must_retain_corrupt_base64(self) -> None:
+        # Replacing deliberate invalid Base64 with valid Base64 must fail
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            p = shared / "fixtures" / "backups" / "g12_corrupt_base64_rollback.json"
+            doc = _read_json(p)
+            for spot in doc["spottings"]:
+                spot["photoBase64"] = "YWJj"  # valid Base64 "abc"
+            _write_json(p, doc)
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("deliberately contain" in e and "g12_corrupt_base64_rollback.json" in e for e in errs), errs)
+
+        # Structurally corrupt JSON in rollback fixture must ALSO fail
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            (shared / "fixtures" / "backups" / "g12_corrupt_base64_rollback.json").write_text("{broken", encoding="utf-8")
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("Invalid JSON" in e and "g12_corrupt_base64_rollback.json" in e for e in errs), errs)
+
+    def test_active_train_referencing_legacy_photo_asset_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = self._copy_shared(tmp)
+            p = shared / "catalog" / "trains.json"
+            doc = _read_json(p)
+            doc["trains"][0]["galleryAssetNames"].append("et_423")
+            _write_json(p, doc)
+            errs = validate_shared.validate_shared(shared)
+            self.assertTrue(any("et_423" in e and "isLegacyAsset" in e for e in errs), errs)
+
 
 def main(argv: list[str] | None = None) -> int:
     global REQUIRE_SHARED, SHARED_DIR
