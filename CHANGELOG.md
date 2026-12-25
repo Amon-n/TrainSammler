@@ -26,8 +26,12 @@ Alle wesentlichen Änderungen an **TrainSammler** basieren auf der verifizierbar
 - Reine Python-3-Standardbibliothek-Skripte (ohne externe Abhängigkeiten) unter `scripts/shared/` ergänzt:
   - `scripts/shared/validate_shared.py`: Validiert JSON-Schemas (Draft 2020-12-Subset), ID-Eindeutigkeit, Referenzen, JPEG-Header/-Größe, SHA-256, Lizenz-Allowlist & NC/ND-Ausschluss, `focalPoint`-Grenzen, `iconKey`-Mappings, Bingo-Quoten sowie Fixtures.
   - `scripts/shared/sync_assets.py`: Synchronisiert deterministisch nach `ios/Assets.xcassets/`, generiert `ATTRIBUTION.md` (inkl. Header-Hinweis) und pflegt `ios/SharedSyncManifest.json`; bietet `--check` für Read-only-Drift-Checks und bereinigt verwaiste Dateien.
-  - `scripts/shared/test_shared_tooling.py`: 28 Unit- und isolierte Negativ-/Integrationstests (inkl. `--require-shared`).
-- `.github/workflows/ci-shared.yml` mit Pfadfilter und Gate-Job **`Shared CI Gate`** hinzugefügt; `.github/workflows/ci-ios.yml` um `validate_shared.py` und `sync_assets.py --check` erweitert.
+  - `scripts/shared/test_shared_tooling.py`: 36 Unit- und isolierte Negativ-/Integrationstests (inkl. `--require-shared`).
+- `.github/workflows/ci-shared.yml` mit Pfadfilter und Gate-Job **`Shared CI Gate`** hinzugefügt; `.github/workflows/ci-ios.yml` um `validate_shared.py`, `sync_assets.py --check` und Ausschlussprüfung für `fixtures`/`schemas` im Release-Bundle erweitert.
+- **Review-Härtung (Phase B):**
+  - `validate_shared.py` erzwingt `shared/schemas/backup-v2.schema.json`, `shared/fixtures/` (alle 5 Unterordner, alle 17 kanonischen Dateien G01–G12 & `bingo_invariants.json`), `backup-v2.schema.json`-Konformität aller drei v2-Backups, strikte Base64-Unterscheidung zwischen gültigen Backups und dem bewussten Rollback-Fixture (`g12_corrupt_base64_rollback.json`) sowie das Verbot von `isLegacyAsset`-Fotos in aktiven Zügen.
+  - `SharedResourceLoader.swift` legt direkte `public static func decode*(from:)`-Methoden für alle 4 Datasets offen, entfernt die duplizierten produktiven Fallback-Regeln für `GamificationRules`/`DesignTokens` (nur minimaler leerer `#if DEBUG`-Preview-Platzhalter unter `XCODE_RUNNING_FOR_PREVIEWS=1`) und prüft über `validateAllResources()` sämtliche 5 Datasets inkl. `BingoCatalog` vor Datenbank-Schreibzugriffen; `scripts/ios/bingo-check/main.swift` lädt `gamification.json` direkt über `BingoCatalog.configureRules(from:)`.
+  - `GoldenFixturesTests.swift` prüft die tatsächlichen produktiven Decoder und Validatoren direkt gegen Negativfälle.
 
 ### [Tests]
 - Plattformübergreifende Golden Test Fixtures unter `shared/fixtures/` angelegt: **G01–G12** (XP, Tz-Normalisierung, case-insensitiver UUID-Tiebreak, unbestimmte Sichtungen, verzögerte Zuordnung, Unassign, v2.0-Waise, 2× `BR 423 / 430`-Klärung, `BR 605`-DMU-Ausschluss, Achievements/Ränge, `de_DE`-Token-AND-Suche, Backup-v2/v1-Roundtrip & Rollback) sowie `shared/fixtures/bingo/bingo_invariants.json`.

@@ -148,7 +148,10 @@ jobs:
             echo "$FOUND_DEBUG"
             exit 1
           fi
-          echo "Release-Binary ist frei von DEBUG-Harness-Symbolen."
+          test ! -e "${APP_PATH}/fixtures"
+          test ! -e "${APP_PATH}/schemas"
+          test ! -e "${APP_PATH}/design"
+          echo "Release-Binary ist frei von DEBUG-Harness-Symbolen und Test-Fixtures."
 
   ios-ci-gate:
     name: iOS CI Gate

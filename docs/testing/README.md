@@ -6,7 +6,7 @@ Alle gemeinsamen Daten, Schemas, Assets und Sync-Ergebnisse werden ohne externe 
 
 - **`scripts/shared/validate_shared.py`:** Prüft JSON-Schemas (Draft 2020-12), ID-Eindeutigkeit, Referenzen, JPEG-Integrität, SHA-256-Summen, Lizenz-Allowlist & NC/ND-Ausschluss, `focalPoint`-Grenzen, `iconKey`-Maps, Bingo-Quoten sowie die Fixtures unter `shared/fixtures/`.
 - **`scripts/shared/sync_assets.py --check`:** Read-only Drift-Check gegen `ios/Assets.xcassets/`, `ATTRIBUTION.md` und `ios/SharedSyncManifest.json` (225 verwaltete Dateien).
-- **`scripts/shared/test_shared_tooling.py --require-shared`:** 28 Unit- und isolierte Negativ-/Integrationstests für Validator und Sync-Tooling.
+- **`scripts/shared/test_shared_tooling.py --require-shared`:** 36 Unit- und isolierte Negativ-/Integrationstests für Validator und Sync-Tooling.
 - **GitHub Actions (`.github/workflows/ci-shared.yml`):** Pfadgefilterter Ubuntu-Workflow (Python 3.12), führt alle drei Kommandos aus und schließt über **`Shared CI Gate`** ab.
 
 ```bash

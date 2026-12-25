@@ -54,7 +54,7 @@ Beide Werkzeuge nutzen **ausschließlich die Python-3.10+-Standardbibliothek** (
   - Synchronisiert deterministisch die 5 Datasets und 107 `.imageset`s nach `ios/Assets.xcassets/`.
   - Generiert **`ATTRIBUTION.md`** direkt aus `shared/catalog/photos.json` (kein separates `generate_attribution.py`-Skript erforderlich) inkl. Auto-Generated-Kommentar.
   - Pflegt **`ios/SharedSyncManifest.json`** (225 verwaltete Dateien) und bereinigt verwaiste Sync-Artefakte (geschützte Pfade wie `AppIcon.appiconset/` und `AccentColor.colorset/` werden niemals angetastet).
-- **`scripts/shared/test_shared_tooling.py --require-shared`:** 28 Unit- und isolierte Negativ-/Integrationstests.
+- **`scripts/shared/test_shared_tooling.py --require-shared`:** 36 Unit- und isolierte Negativ-/Integrationstests.
 
 ---
 
