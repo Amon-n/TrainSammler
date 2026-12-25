@@ -1,0 +1,40 @@
+{
+  "fixtureId": "G07",
+  "description": "A v2.0 legacy unlinked orphan spotting (trainModel = null, isPendingIdentification = false) retains its historical 50 XP, counts in totalSpottings, and preserves isPendingIdentification = false when metadata is edited while trainModel remains null.",
+  "input": {
+    "initialSpotting": {
+      "id": "20000000-0000-0000-0000-000000000601",
+      "trainCatalogID": null,
+      "isPendingIdentification": false,
+      "spottedAt": "2026-01-15T12:00:00Z",
+      "stationOrLocationName": "Alte Sicherung",
+      "notes": null,
+      "hasPhoto": false
+    },
+    "editMetadataAction": {
+      "trainCatalogID": null,
+      "stationOrLocationName": "Bremen Hbf",
+      "tzNumber": null,
+      "notes": "Aktualisierte Notiz",
+      "hasPhoto": false
+    }
+  },
+  "expected": {
+    "beforeEdit": {
+      "isLegacyUnlinked": true,
+      "isUnidentified": false,
+      "pointsEarned": 50,
+      "totalScore": 50,
+      "totalSpottings": 1,
+      "unidentifiedSpottingCount": 0
+    },
+    "afterEdit": {
+      "isLegacyUnlinked": true,
+      "isUnidentified": false,
+      "isPendingIdentification": false,
+      "pointsEarned": 50,
+      "stationOrLocationName": "Bremen Hbf",
+      "notes": "Aktualisierte Notiz"
+    }
+  }
+}

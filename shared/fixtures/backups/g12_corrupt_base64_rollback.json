@@ -1,0 +1,24 @@
+{
+  "appVersion": "2.1",
+  "bingoGames": [],
+  "exportedAt": "2026-06-01T10:00:00Z",
+  "schemaVersion": 2,
+  "spottings": [
+    {
+      "id": "50000000-0000-0000-0000-000000000001",
+      "isPendingIdentification": false,
+      "photoBase64": null,
+      "spottedAt": "2026-06-01T08:00:00Z",
+      "trainCatalogID": "ice_4",
+      "trainSeriesCode": "BR 412"
+    },
+    {
+      "id": "50000000-0000-0000-0000-000000000002",
+      "isPendingIdentification": false,
+      "photoBase64": "%%%NOT_VALID_BASE64%%%",
+      "spottedAt": "2026-06-01T09:00:00Z",
+      "trainCatalogID": "ice_3neo",
+      "trainSeriesCode": "BR 408"
+    }
+  ]
+}

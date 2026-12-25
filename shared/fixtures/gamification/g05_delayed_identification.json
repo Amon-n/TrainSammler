@@ -1,0 +1,56 @@
+{
+  "fixtureId": "G05",
+  "description": "Delayed identification of a pending spotting preserves all captured metadata (spottedAt, latitude, longitude, stationOrLocationName, notes, photo) and awards regular XP. Calling identify a second time throws alreadyIdentified.",
+  "input": {
+    "initialSpotting": {
+      "id": "20000000-0000-0000-0000-000000000401",
+      "spottedAt": "2026-06-02T14:30:00Z",
+      "trainCatalogID": null,
+      "isPendingIdentification": true,
+      "latitude": 50.1071,
+      "longitude": 8.6638,
+      "stationOrLocationName": "Frankfurt Hbf",
+      "notes": "Schwieriges Licht",
+      "hasPhoto": true
+    },
+    "identifyAction": {
+      "targetCatalogID": "ice_3neo",
+      "tzNumber": "Tz 8012",
+      "notes": null,
+      "stationOrLocationName": null
+    }
+  },
+  "expected": {
+    "identifyReward": {
+      "isFirstCatch": true,
+      "isNewTzUnit": true,
+      "earnedPoints": 1025
+    },
+    "resultingSpotting": {
+      "id": "20000000-0000-0000-0000-000000000401",
+      "trainCatalogID": "ice_3neo",
+      "isPendingIdentification": false,
+      "isUnidentified": false,
+      "spottedAt": "2026-06-02T14:30:00Z",
+      "latitude": 50.1071,
+      "longitude": 8.6638,
+      "stationOrLocationName": "Frankfurt Hbf",
+      "notes": "Schwieriges Licht",
+      "tzNumber": "Tz 8012",
+      "hasPhoto": true,
+      "pointsEarned": 1025
+    },
+    "statsAfter": {
+      "totalScore": 1025,
+      "totalSpottings": 1,
+      "unidentifiedSpottingCount": 0,
+      "rarestSpotID": "20000000-0000-0000-0000-000000000401",
+      "achievementValues": {
+        "first_spot": 1,
+        "photo_spotter": 1,
+        "station_hopper": 1
+      }
+    },
+    "secondIdentifyError": "alreadyIdentified"
+  }
+}

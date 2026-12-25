@@ -1,0 +1,50 @@
+{
+  "fixtureId": "G09",
+  "description": "BR 605 (advanced_trainlab, category=special, propulsion=diesel, isDieselMultipleUnit=false) MUST NOT count as a diesel multiple unit toward achievement 'auf_dem_land'. Three real regional DMUs unlock it.",
+  "input": {
+    "spottingsStep1": [
+      {
+        "id": "20000000-0000-0000-0000-000000000801",
+        "trainCatalogID": "advanced_trainlab",
+        "spottedAt": "2026-06-04T08:00:00Z",
+        "expectedIsDMU": false
+      },
+      {
+        "id": "20000000-0000-0000-0000-000000000802",
+        "trainCatalogID": "coradia_lint",
+        "spottedAt": "2026-06-04T08:05:00Z",
+        "expectedIsDMU": true
+      },
+      {
+        "id": "20000000-0000-0000-0000-000000000803",
+        "trainCatalogID": "desiro_classic_642",
+        "spottedAt": "2026-06-04T08:10:00Z",
+        "expectedIsDMU": true
+      }
+    ],
+    "additionalSpottingStep2": {
+      "id": "20000000-0000-0000-0000-000000000804",
+      "trainCatalogID": "regio_shuttle_650",
+      "spottedAt": "2026-06-04T08:15:00Z",
+      "expectedIsDMU": true
+    }
+  },
+  "expected": {
+    "afterStep1": {
+      "aufDemLandCurrentValue": 2,
+      "aufDemLandUnlocked": false,
+      "specialLuckUnlocked": true
+    },
+    "afterStep2": {
+      "aufDemLandCurrentValue": 3,
+      "aufDemLandUnlocked": true
+    },
+    "allCatalogDMUTrainIDs": [
+      "coradia_lint",
+      "desiro_classic_642",
+      "regio_shuttle_650",
+      "talent_643",
+      "br_628"
+    ]
+  }
+}

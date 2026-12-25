@@ -1,0 +1,28 @@
+{
+  "fixtureId": "G01",
+  "description": "First catch of a rare train (ice_3neo, base 500 XP) with a new normalized Tz number ('tz 8012' -> '8012') earns 2x base (1000) + 25 unique Tz bonus = 1025 XP.",
+  "input": {
+    "trainCatalogID": "ice_3neo",
+    "rarity": "rare",
+    "basePoints": 500,
+    "existingSpottings": [],
+    "newSpotting": {
+      "id": "20000000-0000-0000-0000-000000000001",
+      "spottedAt": "2026-06-01T10:00:00Z",
+      "tzNumber": "tz 8012",
+      "stationOrLocationName": "Köln Hbf, Gleis 4"
+    }
+  },
+  "expected": {
+    "normalizedTz": "8012",
+    "isFirstCatch": true,
+    "isNewTzUnit": true,
+    "earnedPoints": 1025,
+    "spottingScore": 1025,
+    "uniqueTzCount": 1,
+    "uniqueTrainsSpotted": 1,
+    "totalSpottings": 1,
+    "userRank": "scout",
+    "level": 2
+  }
+}
