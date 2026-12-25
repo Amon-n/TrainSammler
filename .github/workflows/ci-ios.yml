@@ -37,6 +37,7 @@ jobs:
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "run_ios=true" >> "$GITHUB_OUTPUT"
             echo "Manueller Lauf: iOS CI wird ausgeführt."
@@ -59,7 +60,7 @@ jobs:
           echo "Geänderte Dateien:"
           echo "$CHANGED_FILES"
 
-          if echo "$CHANGED_FILES" | grep -qE '^(ios/|scripts/ios/|scripts/shared/|shared/|\.github/workflows/ci-ios\.yml$|\.github/workflows/release-ios\.yml$)'; then
+          if grep -qE '^(ios/|scripts/ios/|scripts/shared/|shared/|\.github/workflows/ci-ios\.yml$|\.github/workflows/release-ios\.yml$)' <<< "$CHANGED_FILES"; then
             echo "run_ios=true" >> "$GITHUB_OUTPUT"
             echo "Relevante iOS-/Shared-/Workflow-Änderung erkannt."
           else
