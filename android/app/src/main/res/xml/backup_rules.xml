@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    API 26–30 Backup-Regeln (Defense-in-Depth zu android:allowBackup="false").
+    Schließt sämtliche App-Domains explizit vom Cloud Auto Backup aus.
+-->
+<full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+</full-backup-content>
