@@ -60,7 +60,7 @@ jobs:
           echo "Geänderte Dateien:"
           echo "$CHANGED_FILES"
 
-          if grep -qE '^(ios/|scripts/ios/|scripts/shared/|shared/|\.github/workflows/ci-ios\.yml$|\.github/workflows/release-ios\.yml$)' <<< "$CHANGED_FILES"; then
+          if grep -qE '^(ios/|scripts/ios/|scripts/shared/|shared/|ATTRIBUTION\.md$|\.github/workflows/ci-ios\.yml$|\.github/workflows/ci-shared\.yml$|\.github/workflows/release-ios\.yml$)' <<< "$CHANGED_FILES"; then
             echo "run_ios=true" >> "$GITHUB_OUTPUT"
             echo "Relevante iOS-/Shared-/Workflow-Änderung erkannt."
           else
@@ -77,6 +77,11 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Shared-Daten & Sync-Konsistenz prüfen
+        run: |
+          python3 scripts/shared/validate_shared.py
+          python3 scripts/shared/sync_assets.py --check
 
       - name: Neuestes Xcode (26+) auswählen
         uses: maxim-lobanov/setup-xcode@v1
