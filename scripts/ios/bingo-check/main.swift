@@ -1,7 +1,28 @@
-// Run from the repository root with Models/BingoItem.swift in the same swiftc invocation.
+// Aufruf (beliebiges Arbeitsverzeichnis) mit ios/Models/BingoItem.swift in derselben swiftc-Invocation:
+//   swiftc ios/Models/BingoItem.swift scripts/ios/bingo-check/main.swift -o /tmp/bingo-check && /tmp/bingo-check
+// Optional kann ein abweichender Pfad zu incidents.json als erstes CLI-Argument übergeben werden.
 import Foundation
 
-let path = "Assets.xcassets/BingoCatalog.dataset/incidents.json"
+let fm = FileManager.default
+let scriptRepoRoot = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent() // bingo-check
+    .deletingLastPathComponent() // ios
+    .deletingLastPathComponent() // scripts
+    .deletingLastPathComponent() // repo root
+let candidates: [String] = {
+    if let explicit = CommandLine.arguments.dropFirst().first, !explicit.isEmpty {
+        return [explicit]
+    }
+    return [
+        scriptRepoRoot.appendingPathComponent("ios/Assets.xcassets/BingoCatalog.dataset/incidents.json").path,
+        "ios/Assets.xcassets/BingoCatalog.dataset/incidents.json",
+        "Assets.xcassets/BingoCatalog.dataset/incidents.json"
+    ]
+}()
+guard let path = candidates.first(where: { fm.fileExists(atPath: $0) }) else {
+    fputs("Fehler: incidents.json nicht gefunden. Geprüfte Pfade: \(candidates.joined(separator: ", "))\n", stderr)
+    exit(1)
+}
 let catalog = try JSONDecoder().decode([BingoIncident].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
 precondition(Set(catalog.map(\.id)).count == 240 && Set(catalog.map(\.text)).count == 240)
 precondition(BingoRarity.allCases.map { tier in catalog.filter { $0.rarity == tier }.count } == [80,85,55,20])
