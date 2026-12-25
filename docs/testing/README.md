@@ -23,7 +23,7 @@ python3 scripts/shared/test_shared_tooling.py --require-shared
   - `LocationManagerTests`: Bahnhof-A→B-Verhalten, fehlgeschlagene/langsame Ortung, Offline-Geocoding, Race Conditions, `maxValidLocationAge`, Berechtigungsentzug, manueller Override.
   - `SpottingServiceAndCoverTests`: Cover-Validierung, unbestimmte Sichtungen (0 XP), Legacy-Klärung, XP-/Tz-Bonus, Unassign-Semantik, Thumbnail-Cache-Invalidierung.
   - `StatsAndSearchTests`: Alle 14 Achievements, `BR 605`-DMU-Ausschluss, Fortschritt, erweiterte Token-AND-Suche.
-  - `GoldenFixturesTests.swift` *(Wave 3 auf `feature/shared-catalog`)*: Verifiziert die gemeinsamen Golden Test Fixtures **G01–G12** sowie `shared/fixtures/bingo/bingo_invariants.json` gegen die produktive Swift-Logik. *(Hinweis: wird im parallelen QA-Arbeitspaket dieser Welle ergänzt und ist nicht in jeder Einzel-Doku-Revision bereits enthalten.)*
+  - `GoldenFixturesTests.swift`: Verifiziert die gemeinsamen Golden Test Fixtures **G01–G12** sowie `shared/fixtures/bingo/bingo_invariants.json` gegen die produktive Swift-Logik (inkl. Resolver-Parität und `DataSeeder`-Validierungsschutz; 5 `shared/`-Ordnerreferenzen sind ausschließlich ins Test-Target `trainSammlerTests` eingebunden, nicht in die App).
   - `VisualReviewExportTests`: Normalerweise übersprungen (nur bei `TRAINSAMMLER_EXPORT_REVIEW_PNGS=1`).
 - **DB-Bingo-Verifikation (`scripts/ios/bingo-check/main.swift`):** 6 Kombinationen (`3/4/5 × Chaos false/true`) à 1.000 Bretter und Feldtausche.
 - **GitHub Actions (`.github/workflows/ci-ios.yml`):** Pfadgefilterter macOS-Workflow (`macos-26`), führt vor dem Xcode-Build `validate_shared.py` und `sync_assets.py --check` aus und schließt über **`iOS CI Gate`** ab.
@@ -42,16 +42,15 @@ xcodebuild test -project ios/trainSammler.xcodeproj -scheme trainSammler \
 
 ### Ehrliche Abgrenzung (Lokal vs. GitHub Actions)
 
-- **Lokal in dieser Dokumentations-Revision ausgeführt:** `validate_shared.py` (`PASSED`), `sync_assets.py --check` (`PASSED`), `test_shared_tooling.py --require-shared` (`28/28 OK`).
-- **Lokal hier *nicht* ausgeführt:** `xcodebuild test`, `bingo-check`, iOS-Simulator-Läufe.
-- **GitHub Actions:** Echte `ci-shared.yml`- und `ci-ios.yml`-Läufe erfolgen erst auf GitHub nach Push/PR und werden nicht durch lokale Python-Läufe ersetzt.
+- **Lokal auf dem integrierten Stand von `feature/shared-catalog`:** Siehe Abschlussbericht (alle gemeinsamen Validierungen, Sync-Idempotenz, `test_shared_tooling.py`, `bingo-check`, `xcodebuild test` und unsigned Release-Build ausgeführt).
+- **GitHub Actions:** Echte `ci-shared.yml`- und `ci-ios.yml`-Läufe erfolgen erst auf GitHub nach Push/PR und werden nicht durch lokale Läufe ersetzt.
 
 ## 3. Geplant (Android)
 
 - **Android-Tests (`android/app/src/test/`):** JVM-Unit-Tests (JUnit, Turbine, Coroutines Test, Robolectric) gegen dieselben Golden Test Fixtures (`shared/fixtures/` G01–G12 & `bingo_invariants.json`) sowie Backup-Streaming/Rollback.
 - **Android-CI (`ci-android.yml`):** Pfadgefiltert (`lintDebug`, `testDebugUnitTest`, `assembleDebug`) mit stabilem Gate-Job.
 
-## 3. Manuelle Geräte-Checkliste (iPhone / später Android)
+## 4. Manuelle Geräte-Checkliste (iPhone / später Android)
 
 - [ ] Echtes App-Upgrade über Vorversion (Sichtungen, Fotos, Notizen, Tz, XP, Achievements, Bingo-Historie & laufende Runde erhalten).
 - [ ] `BR 423 / 430`-Altbestand schrittweise im Logbuch zuordnen.
