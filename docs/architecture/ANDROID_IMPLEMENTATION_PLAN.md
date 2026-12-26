@@ -1,6 +1,6 @@
 # Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
 
-> **Status:** **WP4 Foundation auf Branch `feature/android-foundation` umgesetzt** (Gradle 8.13, AGP 8.13.2, Kotlin 2.2.21, Theme, Navigation, `AppContainer`, deterministische `shared/`-Einbindung, JVM-Tests, Lint, `ci-android.yml`). Fachfunktionen (WP5–WP9) noch nicht implementiert.
+> **Status:** **WP4 Foundation auf `main` gemerged (PR #3, `6aba376`). WP5 Data & Domain Core auf Branch `feature/android-domain` umgesetzt** (Room `2.7.2`, KSP `2.2.21-2.0.5`, DataStore Preferences `1.1.7`, Robolectric `4.16.1`, Turbine `1.2.1`, `PhotoFileStore`, Seeder, XP, Stats, Token-AND-Suche, DB-Bingo-Engine, Backup-Kompatibilitäts-Fundament, `AppContainer`-Verdrahtung, 108/108 Tests grün). Fach-UI (WP6–WP9) noch nicht implementiert.
 
 ---
 
@@ -63,8 +63,8 @@
 
 | WP | Paket | Ziel | Abhängig von |
 | --- | --- | --- | --- |
-| WP4 | Android-Foundation | Gradle KDSL, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml` | WP1 (+ WP2) — **umgesetzt auf `feature/android-foundation`** |
-| WP5 | Data & Domain Core | Room, `PhotoFileStore`, Seeder, XP, Stats, Suche, Bingo + Golden Fixtures | WP3, WP4 |
+| WP4 | Android-Foundation | Gradle KDSL, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml` | WP1 (+ WP2) — **gemerged (`6aba376`, PR #3)** |
+| WP5 | Data & Domain Core | Room `2.7.2`/KSP `2.2.21-2.0.5`, DataStore `1.1.7`, `PhotoFileStore`, Seeder, XP, Stats, Suche, Bingo, G01–G12 (G12-Fundament) | WP3, WP4 — **umgesetzt auf `feature/android-domain`** |
 | WP6 | Core-UI | Train-Dex, Detail, Schnell-Sichtung, Logbuch-Liste, Stats, Settings | WP5 |
 | WP7 | DB-Bingo, Share-Cards & Backup | 3×3/4×4/5×5, Feldtausch, Archiv, PNG-Share-Cards, SAF-Backup v2/v1 | WP5 |
 | WP8 | Karte, Offline & Accessibility | MapLibre + OpenFreeMap (nach Datenschutzprüfung), TalkBack, Font Scale | WP6 |

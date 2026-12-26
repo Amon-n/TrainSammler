@@ -1,14 +1,25 @@
 package de.amon.trainsammler.app
 
 import android.content.Context
+import de.amon.trainsammler.data.local.TrainSammlerDatabase
+import de.amon.trainsammler.data.preferences.DataStoreBingoPreferencesStore
+import de.amon.trainsammler.data.repository.BingoRepository
 import de.amon.trainsammler.data.repository.SharedCatalogRepository
+import de.amon.trainsammler.data.repository.SpottingRepository
 import de.amon.trainsammler.data.repository.toSummary
+import de.amon.trainsammler.data.seed.CatalogDataSeeder
 import de.amon.trainsammler.data.shared.AndroidAssetSource
 import de.amon.trainsammler.data.shared.DesignTokensDto
 import de.amon.trainsammler.data.shared.SharedAssetSource
 import de.amon.trainsammler.data.shared.SharedResourceLoader
 import de.amon.trainsammler.data.shared.ValidatedSharedBundle
+import de.amon.trainsammler.data.storage.PhotoFileStore
+import de.amon.trainsammler.domain.bingo.BingoGameEngine
+import de.amon.trainsammler.domain.bingo.BingoIncident
+import de.amon.trainsammler.domain.bingo.BingoPreferencesContract
+import de.amon.trainsammler.domain.bingo.BingoRepositoryContract
 import de.amon.trainsammler.domain.model.SharedResourceSummary
+import de.amon.trainsammler.domain.spotting.SpottingRepositoryContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -16,7 +27,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Einfache manuelle Dependency Injection ohne Hilt/Dagger.
- * WP5 ergänzt hier Room-Datenbank, `PhotoFileStore` und DataStore Preferences.
+ * Stellt seit WP5 auch Room-Datenbank, `PhotoFileStore`, Seeder, Repositories,
+ * DataStore-Einstellungen und die Factory für `BingoGameEngine` bereit.
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -42,6 +54,47 @@ class AppContainer(context: Context) {
         SharedCatalogRepository(
             loader = resourceLoader,
             bundleProvider = ::getValidatedBundle,
+        )
+    }
+
+    val database: TrainSammlerDatabase by lazy {
+        TrainSammlerDatabase.build(appContext)
+    }
+
+    val photoFileStore: PhotoFileStore by lazy {
+        PhotoFileStore(appContext)
+    }
+
+    val catalogDataSeeder: CatalogDataSeeder by lazy {
+        CatalogDataSeeder(database)
+    }
+
+    val spottingRepository: SpottingRepositoryContract by lazy {
+        SpottingRepository(
+            database = database,
+            seeder = catalogDataSeeder,
+            photoFileStore = photoFileStore,
+            trainCatalogProvider = { getValidatedBundle().trainCatalog },
+            gamificationRulesProvider = { getValidatedBundle().gamificationRules },
+        )
+    }
+
+    val bingoPreferencesStore: BingoPreferencesContract by lazy {
+        DataStoreBingoPreferencesStore.create(appContext)
+    }
+
+    val bingoRepository: BingoRepositoryContract by lazy {
+        BingoRepository(database)
+    }
+
+    suspend fun createBingoGameEngine(): BingoGameEngine = withContext(Dispatchers.IO) {
+        val bundle = getValidatedBundle()
+        val incidents = bundle.bingoCatalog.incidents.map(BingoIncident::fromDto)
+        BingoGameEngine(
+            catalog = incidents,
+            rules = bundle.gamificationRules,
+            repository = bingoRepository,
+            preferences = bingoPreferencesStore,
         )
     }
 }

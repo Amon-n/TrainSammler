@@ -26,6 +26,9 @@ enum class TrainCategory(
     S_BAHN("s_bahn", "S-Bahn", "S-Bahn"),
     SPECIAL("special", "Sonderzüge", "Sonder- & Testzüge");
 
+    val isLocalTransit: Boolean
+        get() = this == REGIONAL || this == S_BAHN
+
     companion object {
         fun fromJsonValue(value: String): TrainCategory =
             entries.firstOrNull { it.jsonValue == value }
@@ -36,13 +39,17 @@ enum class TrainCategory(
 enum class PropulsionType(
     val jsonValue: String,
     val shortLabel: String,
+    val fullLabel: String,
 ) {
-    ELECTRIC("electric", "Elektrisch"),
-    THIRD_RAIL("third_rail", "Stromschiene"),
-    DIESEL("diesel", "Diesel"),
-    BATTERY("battery", "Batterie"),
-    HYDROGEN("hydrogen", "Wasserstoff"),
-    DUAL_MODE("dual_mode", "Zweikraft");
+    ELECTRIC("electric", "Elektrisch", "Elektrisch (Oberleitung)"),
+    THIRD_RAIL("third_rail", "Stromschiene", "Elektrisch (Stromschiene)"),
+    DIESEL("diesel", "Diesel", "Diesel"),
+    BATTERY("battery", "Batterie", "Batterie-Hybrid"),
+    HYDROGEN("hydrogen", "Wasserstoff", "Wasserstoff"),
+    DUAL_MODE("dual_mode", "Zweikraft", "Zweikraft");
+
+    val isAlternativeCleanPropulsion: Boolean
+        get() = this == BATTERY || this == HYDROGEN
 
     companion object {
         fun fromJsonValue(value: String): PropulsionType =

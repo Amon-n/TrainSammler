@@ -1,7 +1,7 @@
 # Android (`android/`)
 
-> **Status: WP4 — Native Android Foundation umgesetzt (Branch `feature/android-foundation`).**  
-> Baubares Grundgerüst mit 5 navigierbaren Hauptbereichen, TrainSammler-Designsystem, deterministischer `shared/`-Ressourcenpipeline, JVM-Unit-Tests, Lint und Android-CI. Fachfunktionen folgen in WP5 bis WP9.
+> **Status: WP5 — Data & Domain Core umgesetzt (Branch `feature/android-domain`; WP4 Foundation gemerged via PR #3 `6aba376`).**
+> Room-Datenbank v1, `PhotoFileStore`, DataStore, `CatalogDataSeeder`, Repositories, XP-/Stats-/Such-/Backup-Domänenlogik, DB-Bingo-Engine, `AppContainer`-Verdrahtung und 108/108 bestandene JVM-/Robolectric-/Golden-/Bingo-Tests. Fach-UI folgt in WP6 bis WP9.
 
 ---
 
@@ -18,7 +18,9 @@ Auf dem Apple-Silicon-Entwicklungsgerät (8 GB RAM, ohne Android Studio und ohne
 | Android SDK Platform | `platforms/android-36` (`2.0.0`) | Android 16 (API 36) |
 | Build-Tools | `build-tools/36.0.0` (`aapt2 2.20-13193326`) & `35.0.0` | `35.0.0` wurde von AGP `8.13.2` als Standard automatisch nachinstalliert |
 | Gradle Wrapper | **8.13** (`gradle-8.13-bin.zip`, SHA-256 verifiziert) | Projektlokal unter `android/gradlew` |
-| AGP / Kotlin | **8.13.2** / **2.2.21** | Verwaltet über `android/gradle/libs.versions.toml` |
+| AGP / Kotlin / KSP | **8.13.2** / **2.2.21** / **2.2.21-2.0.5** | Verwaltet über `android/gradle/libs.versions.toml` |
+| Persistenz | **Room 2.7.2** (`exportSchema = true`), **DataStore Preferences 1.1.7** | Schema v1 in `android/app/schemas/` (nur `test`-Assets) |
+| Test-Stack | **JUnit 4.13.2**, **Coroutines Test 1.10.2**, **Robolectric 4.16.1**, **Turbine 1.2.1** | `androidx.test:core-ktx 1.6.1`, `ext:junit 1.2.1`, `runner 1.6.2` |
 
 ---
 
@@ -109,8 +111,9 @@ android/
 │   ├── libs.versions.toml    # Zentraler Version Catalog
 │   └── wrapper/              # gradle-wrapper.jar & gradle-wrapper.properties
 └── app/
-    ├── build.gradle.kts      # App-Konfiguration & SyncSharedAssetsTask
-    ├── proguard-rules.pro    # R8-Regeln für Release-Builds
+    ├── build.gradle.kts      # App-Konfiguration, KSP, Room & SyncSharedAssetsTask
+    ├── proguard-rules.pro    # R8-Regeln für Release-Builds (inkl. Room keep-Regeln)
+    ├── schemas/              # Exportierte Room-Schemas (Version 1, in Git versioniert, nur test-Assets)
     └── src/
         ├── main/
         │   ├── AndroidManifest.xml
@@ -118,11 +121,24 @@ android/
         │   │   ├── app/              # Application, MainActivity, AppContainer, TrainSammlerApp
         │   │   ├── navigation/       # Type-safe Routes, TopLevelDestination, NavHost
         │   │   ├── designsystem/     # Theme, Tokens, Typography, Icons & Komponenten
-        │   │   ├── data/             # SharedAssetSource, SharedResourceLoader, Repository
-        │   │   ├── domain/           # Enums & Katalogmodelle
+        │   │   ├── data/
+        │   │   │   ├── local/        # TrainSammlerDatabase, Entities & DAOs (Room v1)
+        │   │   │   ├── preferences/  # BingoPreferencesStore (DataStore & InMemory)
+        │   │   │   ├── repository/   # SharedCatalogRepository, SpottingRepository, BingoRepository
+        │   │   │   ├── seed/         # CatalogDataSeeder (idempotent, ohne Legacy-Waisen)
+        │   │   │   ├── shared/       # SharedAssetSource, SharedResourceLoader, SharedResourceModels
+        │   │   │   └── storage/      # PhotoFileStore (atomares Staging & Orphan-Cleanup)
+        │   │   ├── domain/
+        │   │   │   ├── model/        # Enums, CatalogTrain, SpotterFeature, LegacyTrainPlaceholder
+        │   │   │   ├── spotting/     # TzNormalizer, UuidNormalizer, SpottingXpCalculator, Contract
+        │   │   │   ├── stats/        # StatsCalculator, CollectionProgressCalculator, BingoStatsInput
+        │   │   │   ├── search/       # TrainCatalogSearch (de_DE Token-AND-Suche & Sortierung)
+        │   │   │   ├── bingo/        # BingoBoardGenerator, Evaluator, Engine, IconMapper, Contract
+        │   │   │   └── backup/       # BackupCompatibilityMapper & DTOs (WP5-Fundament für G12)
         │   │   └── features/         # spotting, catalog, bingo, logbook, statistics, settings
         │   └── res/                  # Adaptive Icon, Themes (Light/Dark), Strings, Backup-Regeln
-        └── test/                     # JVM-Unit-Tests (Loader, Exclusion, Tokens, Repository)
+        ├── androidTest/              # Instrumentierte Room-Tests (kompiliert, lokal nicht ausgeführt)
+        └── test/                     # 108 Tests: WP4, data (Robolectric), domain, bingo, golden (G01–G12), integration
 ```
 
 ---
@@ -158,17 +174,41 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ---
 
-## 8. Bekannte Einschränkungen (WP4)
+## 8. Technische Schnittstellen für WP6
 
-- Noch keine Room-Datenbank, keine Sichtungen, kein XP-/Achievement-Tracking, kein spielbares DB-Bingo, keine Kamera/Standort, keine Karte und kein Backup-v2-Export/-Import.
-- Interaktive Geräteprüfung (Touch, Back-Gesten, TalkBack, Dark/Light-Wechsel, Schriftgrößen) ist offen, sofern kein physisches Android-Gerät per ADB angeschlossen ist.
+### `AppContainer` (`app/AppContainer.kt`, lazy & thread-safe, kein Main-Thread-DB-I/O)
+- **WP4 (unverändert):** `assetSource`, `resourceLoader`, `designTokens`, `suspend getValidatedBundle()`, `suspend loadSummary()`, `catalogRepository`
+- **WP5 (neu):**
+  - `database: TrainSammlerDatabase` (Room v1, `exportSchema = true`, kein `fallbackToDestructiveMigration`)
+  - `photoFileStore: PhotoFileStore` (`filesDir/spotting_photos/<uuid>.jpg`, atomares Staging & `PhotoReadResult`)
+  - `catalogDataSeeder: CatalogDataSeeder` (idempotentes Seeding der 50 aktiven Baureihen ohne `custom_cover_spotting_id` zu überschreiben)
+  - `spottingRepository: SpottingRepositoryContract`
+  - `bingoPreferencesStore: BingoPreferencesContract`
+  - `bingoRepository: BingoRepositoryContract`
+  - `suspend fun createBingoGameEngine(): BingoGameEngine`
+
+### Zentrale Domänen- & Datenschichten
+- **`SpottingRepositoryContract` (`domain/spotting/`):** `observeAllSpottings()`, `observeTrainStates()`, `ensureSeeded()`, `saveSpotting(CreateSpottingRequest)`, `saveUnidentifiedSpotting(CreateUnidentifiedSpottingRequest)`, `identifySpotting(IdentifySpottingRequest)`, `updateSpotting(UpdateSpottingRequest)`, `deleteSpotting(spottingId)`, `setCustomCover(trainCatalogId, spottingId)`, `clearCustomCover(trainCatalogId)`, `reconcileOrphanPhotos(minTempAgeMs)`. Fehler als sealed `SpottingError`.
+- **`SpottingXpCalculator` (`domain/spotting/`):** Einzige XP-Berechnungsquelle (`calculateRewardForCandidate`, `calculateSpottingPointsMap`) mit `GamificationRulesDto` und deterministischem Tiebreak `(spottedAtEpochMs asc, lowercase UUID asc)`.
+- **`StatsCalculator` & `CollectionProgressCalculator` (`domain/stats/`):** 5 Ränge, Level-Formel, `rankProgress`, `pointsToNextRank`, alle 14 Achievements in `gamification.json`-Reihenfolge (inkl. `regio_commuter` ohne Doppelzählung, `auf_dem_land` ohne BR 605, `nahverkehrsexperte` dynamisch), `rarestSpot`, entkoppeltes `BingoStatsInput`, `percentageInt` maximal `99` solange unvollständig.
+- **`TrainCatalogSearch` (`domain/search/`):** Tokenisierte `de_DE`-AND-Suche (NFD + Strip `\p{M}` + `ß`/`ẞ`→`ss`) über alle 11 iOS-Felder sowie `filterAndSort` (`SERIES`, `RARITY`, `NAME`, `UNSPOTTED_FIRST`).
+- **`BingoGameEngine` (`domain/bingo/`):** Vollständiger Lebenszyklus (`loadOrCreateGame`, `startNewGame`, `toggleCell`, `replaceSingleCell`, `finishCurrentTrip`, `discardCurrentRound`, `updateTripTitle`) inkl. 8 bijektiver Icons + Joker `star.fill` (`BingoIconMapper`).
+- **`PhotoFileStore` (`data/storage/`):** Reservierungsgeschütztes Vorab-Schreiben eindeutiger Dateinamen (`allocateUniquePhotoFileName`, `preparePhotoForTransaction`, `rollbackPreparedPhoto`), `stagePhoto` / `commitStagedPhoto` / `discardStagedPhoto`, `readPhoto` (`Found`/`Missing`/`Corrupted`), `reconcileOrphans` sowie WP7-Hooks `stageBatch` / `commitBatch` / `rollbackBatch`.
+- **`BackupCompatibilityMapper` (`domain/backup/`):** v1/v2-JSON-Parsing, strikte `java.util.Base64`- und JPEG-Header-Prüfung, ISO-8601 (`OffsetDateTime`), GPS-Validierung, case-insensitive UUID-Deduplizierung, `customCovers` inkl. gültiger Legacy-Cover ohne Orphan-Legacy-Einträge.
 
 ---
 
-## 9. Nächste Arbeitspakete
+## 9. Verifikation & bekannte Einschränkungen (WP5)
 
-- **WP5:** Data & Domain Core (Room, `PhotoFileStore`, Seeder, XP, Stats, Token-AND-Suche, Bingo-Generator + Golden Fixtures G01–G12 & `bingo_invariants.json`).
-- **WP6:** Core-UI (Train-Dex-Detail, Suche, Graustufen-Status, Schnell-Sichtung mit Kamera/Photo Picker/Standort, Logbuch-Liste, Stats).
-- **WP7:** DB-Bingo, Share-Cards & SAF-Backup v2/v1.
+- **Bestätigt (lokal, OpenJDK 17):** **108/108 Tests grün** (`WP4`: 18, `data`: 26, `domain`: 29, `bingo`: 22, `golden`: 12, `integration`: 1), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 0 Nicht-Versions-Warnungen** (26 Dependency-/AGP-Update-Hinweise), `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (`app-debug.apk`: 46.402.893 Bytes, `app-release-unsigned.apk`: 34.246.333 Bytes, jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
+- **Noch nicht UI-seitig umgesetzt:** Fach-UI für Schnell-Sichtung, Kamera/Photo Picker, Standort, Logbuch, Stats, DB-Bingo-UI (WP6/WP7), SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
+- **Lokal nicht ausgeführt:** Instrumentierungslauf von `TrainSammlerDatabaseInstrumentedTest.kt` (kein Gerät/Emulator), interaktive Geräteprüfung und echte GitHub-Actions-Läufe.
+
+---
+
+## 10. Nächste Arbeitspakete
+
+- **WP6:** Core-UI (Train-Dex-Detail, Suche, Graustufen-Status, Schnell-Sichtung mit Kamera/Photo Picker/Standort, Logbuch-Liste, Stats, Settings).
+- **WP7:** DB-Bingo-UI, Share-Cards & SAF-Backup v2/v1.
 - **WP8:** Karte (MapLibre + OpenFreeMap nach Datenschutzprüfung), Offline & Barrierefreiheit.
 - **WP9:** Google Play Internal Testing, Signing, `release-android.yml` & Geräteabnahme.
