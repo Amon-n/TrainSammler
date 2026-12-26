@@ -1,6 +1,7 @@
 package de.amon.trainsammler.domain.backup
 
 import de.amon.trainsammler.data.repository.CatalogSnapshot
+import de.amon.trainsammler.data.storage.PhotoFileStore
 import de.amon.trainsammler.domain.spotting.SpottingRecord
 import de.amon.trainsammler.domain.spotting.UuidNormalizer
 import java.time.OffsetDateTime
@@ -69,7 +70,13 @@ object BackupCompatibilityMapper {
         val seriesCodeToCatalogId = catalogSnapshot.trains.associate { it.seriesCode to it.catalogId }
         val legacySeriesMap = catalogSnapshot.legacySeriesCodeToCatalogId
 
-        var needsLegacyPlaceholderTrain = false
+        val knownSpottingsById = mutableMapOf<String, ExistingSpottingRef>()
+        for (existing in existingSpottings) {
+            val normId = normalizeUuid("existingSpottings.id", existing.id)
+            knownSpottingsById.putIfAbsent(normId, existing.copy(id = normId))
+        }
+
+        var needsLegacyPlaceholderTrain = knownSpottingsById.values.any { it.trainCatalogId == legacyCatalogId }
 
         fun resolveTrainCatalogId(
             catalogId: String?,
@@ -85,7 +92,7 @@ object BackupCompatibilityMapper {
                         needsLegacyPlaceholderTrain = true
                         return legacyCatalogId
                     }
-                    return null
+                    return if (needsLegacyPlaceholderTrain) legacyCatalogId else null
                 }
                 if (catalogId in activeCatalogIds) {
                     return catalogId
@@ -97,7 +104,7 @@ object BackupCompatibilityMapper {
                         needsLegacyPlaceholderTrain = true
                         return legacyCatalogId
                     }
-                    return null
+                    return if (needsLegacyPlaceholderTrain) legacyCatalogId else null
                 }
                 seriesCodeToCatalogId[seriesCode]?.let { return it }
                 legacySeriesMap[seriesCode]?.let { mappedId ->
@@ -105,12 +112,6 @@ object BackupCompatibilityMapper {
                 }
             }
             return null
-        }
-
-        val knownSpottingsById = mutableMapOf<String, ExistingSpottingRef>()
-        for (existing in existingSpottings) {
-            val normId = normalizeUuid("existingSpottings.id", existing.id)
-            knownSpottingsById.putIfAbsent(normId, existing.copy(id = normId))
         }
 
         val spottingsToImport = mutableListOf<MappedBackupSpotting>()
@@ -274,7 +275,7 @@ object BackupCompatibilityMapper {
         } catch (e: IllegalArgumentException) {
             throw BackupCompatibilityError.InvalidBase64Photo(spottingId, e)
         }
-        if (decoded.isEmpty()) {
+        if (decoded.isEmpty() || !PhotoFileStore.hasValidJpegHeader(decoded)) {
             throw BackupCompatibilityError.InvalidBase64Photo(spottingId)
         }
         return decoded

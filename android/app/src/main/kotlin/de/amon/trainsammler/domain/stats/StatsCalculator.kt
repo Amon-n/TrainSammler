@@ -137,6 +137,9 @@ object StatsCalculator {
                     if (lhsPoints != rhsPoints) {
                         return@Comparator rhsPoints.compareTo(lhsPoints)
                     }
+                    if (lhsRarity != rhsRarity) {
+                        return@Comparator rhsRarity.ordinal.compareTo(lhsRarity.ordinal)
+                    }
                     val lhsHasPhoto = lhs.hasPhoto
                     val rhsHasPhoto = rhs.hasPhoto
                     if (lhsHasPhoto != rhsHasPhoto) {

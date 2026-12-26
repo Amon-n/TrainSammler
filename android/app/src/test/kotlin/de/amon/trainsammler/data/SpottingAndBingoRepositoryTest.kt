@@ -25,11 +25,20 @@ import de.amon.trainsammler.domain.spotting.SpottingError
 import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -175,8 +184,8 @@ class SpottingAndBingoRepositoryTest {
         spottingRepo.setCustomCover("ice_3neo", spotId)
         assertEquals(spotId, database.trainDao().getTrainById("ice_3neo")?.customCoverSpottingId)
 
-        // Replace photo atomically -> cover remains.
-        spottingRepo.updateSpotting(
+        // Replace photo atomically -> cover remains, new unique filename is persisted, old file is deleted.
+        val replaced = spottingRepo.updateSpotting(
             UpdateSpottingRequest(
                 spottingId = spotId,
                 trainCatalogId = "ice_3neo",
@@ -187,10 +196,13 @@ class SpottingAndBingoRepositoryTest {
                 photoUpdate = PhotoUpdate.Replace(jpegV2),
             ),
         )
-        assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(photoName))
+        val replacedPhotoName = replaced.photoFileName!!
+        assertNotEquals(photoName, replacedPhotoName)
+        assertEquals(PhotoReadResult.Missing, photoFileStore.readPhoto(photoName))
+        assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(replacedPhotoName))
         assertEquals(spotId, database.trainDao().getTrainById("ice_3neo")?.customCoverSpottingId)
 
-        // Failed update (unknown target train) leaves existing photo intact and no temp file behind.
+        // Failed update (unknown target train) leaves existing photo intact and no orphan/temp file behind.
         var failed = false
         try {
             spottingRepo.updateSpotting(
@@ -205,8 +217,11 @@ class SpottingAndBingoRepositoryTest {
             failed = true
         }
         assertTrue(failed)
-        assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(photoName))
-        assertTrue(photoFileStore.photosDir.listFiles().orEmpty().none { ".tmp." in it.name })
+        assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(replacedPhotoName))
+        assertEquals(
+            setOf(replacedPhotoName),
+            photoFileStore.photosDir.listFiles().orEmpty().map { it.name }.toSet(),
+        )
 
         // Unassigning clears custom cover and sets isPendingIdentification = true.
         val unassigned = spottingRepo.updateSpotting(
@@ -239,7 +254,7 @@ class SpottingAndBingoRepositoryTest {
         // Delete removes spotting and deletes photo file after commit.
         spottingRepo.deleteSpotting(spotId)
         assertNull(database.spottingDao().getSpottingById(spotId))
-        assertEquals(PhotoReadResult.Missing, photoFileStore.readPhoto(photoName))
+        assertEquals(PhotoReadResult.Missing, photoFileStore.readPhoto(replacedPhotoName))
     }
 
     @Test
@@ -341,6 +356,211 @@ class SpottingAndBingoRepositoryTest {
         assertEquals(2, bingoRepo.getDraftGames().size)
         bingoRepo.deleteExtraDraftGames(g2.id)
         assertEquals(listOf(g2.id), bingoRepo.getDraftGames().map { it.id })
+    }
+
+    @Test
+    fun photoIntegrity_corruptBytesAndFailedTransactionsLeaveZeroDanglingReferences() = runTest {
+        spottingRepo.ensureSeeded()
+        val corruptBytes = "definitely-not-a-jpeg".toByteArray()
+
+        // 1. Corrupt bytes on saveSpotting -> rejected before DB insert, 0 rows, 0 files.
+        var saveCorruptRejected = false
+        try {
+            spottingRepo.saveSpotting(
+                CreateSpottingRequest(
+                    trainCatalogId = "ice_3neo",
+                    spottedAtEpochMs = 1_700_000_000_000L,
+                    photoBytes = corruptBytes,
+                ),
+            )
+        } catch (_: IllegalArgumentException) {
+            saveCorruptRejected = true
+        }
+        assertTrue(saveCorruptRejected)
+        assertTrue(database.spottingDao().getAllSpottings().isEmpty())
+        assertTrue(photoFileStore.photosDir.listFiles().orEmpty().isEmpty())
+
+        // 2. Valid photo with unknown train -> DB transaction fails, prepared file is rolled back.
+        var unknownTrainFailed = false
+        try {
+            spottingRepo.saveSpotting(
+                CreateSpottingRequest(
+                    trainCatalogId = "unknown_catalog_id",
+                    spottedAtEpochMs = 1_700_000_000_000L,
+                    photoBytes = jpegV1,
+                ),
+            )
+        } catch (_: SpottingError.TrainNotFound) {
+            unknownTrainFailed = true
+        }
+        assertTrue(unknownTrainFailed)
+        assertTrue(database.spottingDao().getAllSpottings().isEmpty())
+        assertTrue(photoFileStore.photosDir.listFiles().orEmpty().isEmpty())
+
+        // 3. Valid baseline spotting with photo, followed by failed Replace(corrupt) -> original untouched.
+        val baseline = spottingRepo.saveSpotting(
+            CreateSpottingRequest(
+                trainCatalogId = "ice_4",
+                spottedAtEpochMs = 1_700_000_010_000L,
+                photoBytes = jpegV1,
+            ),
+        ).spotting
+        val baselineFile = baseline.photoFileName!!
+
+        var replaceCorruptRejected = false
+        try {
+            spottingRepo.updateSpotting(
+                UpdateSpottingRequest(
+                    spottingId = baseline.id,
+                    trainCatalogId = "ice_4",
+                    spottedAtEpochMs = 1_700_000_011_000L,
+                    photoUpdate = PhotoUpdate.Replace(corruptBytes),
+                ),
+            )
+        } catch (_: IllegalArgumentException) {
+            replaceCorruptRejected = true
+        }
+        assertTrue(replaceCorruptRejected)
+        assertEquals(baselineFile, database.spottingDao().getSpottingById(baseline.id)?.photoFileName)
+        assertEquals(PhotoReadResult.Found(jpegV1), photoFileStore.readPhoto(baselineFile))
+
+        val cleanup = spottingRepo.reconcileOrphanPhotos()
+        assertTrue(cleanup.deletedOrphanPhotos.isEmpty())
+        assertTrue(cleanup.deletedTempFiles.isEmpty())
+    }
+
+    @Test
+    fun photoIntegrity_cancellationAndConcurrentReconcileNeverCreateDanglingReferencesOrLosePhotos() = runTest {
+        spottingRepo.ensureSeeded()
+
+        val anchor = spottingRepo.saveSpotting(
+            CreateSpottingRequest(
+                trainCatalogId = "ice_3neo",
+                spottedAtEpochMs = 1_700_000_000_000L,
+                photoBytes = jpegV1,
+            ),
+        ).spotting
+
+        // Run real multi-threaded concurrent saves, photo replacements, cancellations, and orphan reconciliations.
+        withContext(Dispatchers.Default) {
+            coroutineScope {
+                val saveJobs = (0 until 20).map { idx ->
+                    async {
+                        val job = launch {
+                            spottingRepo.saveSpotting(
+                                CreateSpottingRequest(
+                                    trainCatalogId = "ice_4",
+                                    spottedAtEpochMs = 1_700_000_100_000L + idx,
+                                    notes = "Concurrent-$idx",
+                                    photoBytes = if (idx % 2 == 0) jpegV1 else jpegV2,
+                                ),
+                            )
+                        }
+                        if (idx % 4 == 0) {
+                            delay((idx % 3).toLong())
+                            job.cancel(CancellationException("Simulated mid-flight cancellation $idx"))
+                        }
+                        job.join()
+                    }
+                }
+
+                val replaceJobs = (0 until 12).map { idx ->
+                    async {
+                        val replacementBytes = byteArrayOf(
+                            0xFF.toByte(),
+                            0xD8.toByte(),
+                            0xFF.toByte(),
+                            0xE0.toByte(),
+                            idx.toByte(),
+                            0x7F,
+                        )
+                        val job = launch {
+                            spottingRepo.updateSpotting(
+                                UpdateSpottingRequest(
+                                    spottingId = anchor.id,
+                                    trainCatalogId = "ice_3neo",
+                                    notes = "Replace-$idx",
+                                    spottedAtEpochMs = 1_700_000_200_000L + idx,
+                                    photoUpdate = PhotoUpdate.Replace(replacementBytes),
+                                ),
+                            )
+                        }
+                        if (idx % 3 == 0) {
+                            job.cancel(CancellationException("Simulated replace cancellation $idx"))
+                        }
+                        job.join()
+                    }
+                }
+
+                val reconcileJobs = (0 until 10).map {
+                    async {
+                        spottingRepo.reconcileOrphanPhotos()
+                    }
+                }
+
+                (saveJobs + replaceJobs + reconcileJobs).awaitAll()
+            }
+        }
+
+        // Final coordinated reconciliation cleans up any residue from cancelled pre-commit writes.
+        spottingRepo.reconcileOrphanPhotos()
+
+        val persisted = database.spottingDao().getAllSpottings()
+        assertTrue(persisted.isNotEmpty())
+
+        // CRITICAL INVARIANT 1: Every single DB row with photoFileName MUST resolve to a valid, non-missing JPEG file.
+        val referencedNames = mutableSetOf<String>()
+        for (spot in persisted) {
+            val fileName = spot.photoFileName
+            assertNotNull("Expected non-null photoFileName for ${spot.id}", fileName)
+            referencedNames += fileName!!
+            val readResult = photoFileStore.readPhoto(fileName)
+            assertTrue(
+                "Dangling or corrupted DB photo reference '$fileName' for spotting ${spot.id}: $readResult",
+                readResult is PhotoReadResult.Found,
+            )
+        }
+
+        // CRITICAL INVARIANT 2: Exact 1:1 bijection between files on disk and DB photo_file_name references.
+        val diskFiles = photoFileStore.photosDir.listFiles().orEmpty().map { it.name }.toSet()
+        assertEquals(referencedNames, diskFiles)
+    }
+
+    @Test
+    fun saveSpotting_sanitizesInvalidAndHalfNullCoordinates() = runTest {
+        spottingRepo.ensureSeeded()
+
+        val invalidCases = listOf(
+            Double.NaN to 8.6,
+            50.1 to Double.NEGATIVE_INFINITY,
+            91.0 to 8.6,
+            50.1 to -181.0,
+            50.1 to null,
+            null to 8.6,
+        )
+
+        for ((lat, lon) in invalidCases) {
+            val saved = spottingRepo.saveSpotting(
+                CreateSpottingRequest(
+                    trainCatalogId = "ice_1",
+                    spottedAtEpochMs = 1_700_000_000_000L,
+                    latitude = lat,
+                    longitude = lon,
+                ),
+            ).spotting
+            assertNull(saved.latitude)
+            assertNull(saved.longitude)
+
+            val pending = spottingRepo.saveUnidentifiedSpotting(
+                CreateUnidentifiedSpottingRequest(
+                    spottedAtEpochMs = 1_700_000_001_000L,
+                    latitude = lat,
+                    longitude = lon,
+                ),
+            )
+            assertNull(pending.latitude)
+            assertNull(pending.longitude)
+        }
     }
 
     private fun sampleGame(title: String, startedAt: Long): BingoGameRecord {

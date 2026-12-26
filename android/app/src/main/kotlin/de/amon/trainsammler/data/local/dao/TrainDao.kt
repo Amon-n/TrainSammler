@@ -24,6 +24,13 @@ interface TrainDao {
             category = :category,
             is_legacy_entry = :isLegacyEntry
         WHERE catalog_id = :catalogId
+          AND (
+              series_code != :seriesCode OR
+              commercial_name != :commercialName OR
+              rarity != :rarity OR
+              category != :category OR
+              is_legacy_entry != :isLegacyEntry
+          )
         """,
     )
     suspend fun updateCatalogFields(
@@ -61,6 +68,7 @@ interface TrainDao {
         UPDATE trains
         SET custom_cover_spotting_id = NULL
         WHERE custom_cover_spotting_id = :spottingId
+           OR LOWER(custom_cover_spotting_id) = LOWER(:spottingId)
         """,
     )
     suspend fun clearCustomCoverBySpottingId(spottingId: String): Int

@@ -273,4 +273,68 @@ class BackupCompatibilityMapperTest {
         )
         BackupCompatibilityMapper.mapForImport(dto, snapshot)
     }
+
+    @Test
+    fun v2Backup_restoresValidLegacyCustomCoverWhenLegacySpottingExists() = runTest {
+        val snapshot = loadSnapshot(testScheduler)
+        val photoBase64 = Base64.getEncoder().encodeToString(
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x42),
+        )
+        val raw = """
+            {
+              "schemaVersion": 2,
+              "exportedAt": "2026-06-15T12:00:00Z",
+              "appVersion": "2.1",
+              "spottings": [
+                {
+                  "id": "90000000-0000-0000-0000-000000000001",
+                  "spottedAt": "2026-06-15T08:00:00Z",
+                  "trainCatalogID": "legacy_s_bahn_423_430",
+                  "trainSeriesCode": "BR 423 / 430",
+                  "photoBase64": "$photoBase64",
+                  "isPendingIdentification": false
+                }
+              ],
+              "customCovers": [
+                {
+                  "trainCatalogID": "legacy_s_bahn_423_430",
+                  "trainSeriesCode": "BR 423 / 430",
+                  "spottingID": "90000000-0000-0000-0000-000000000001"
+                }
+              ],
+              "bingoGames": []
+            }
+        """.trimIndent()
+
+        val plan = BackupCompatibilityMapper.mapForImport(raw, snapshot)
+        assertTrue(plan.needsLegacyPlaceholderTrain)
+        assertEquals(1, plan.summary.importedSpottings)
+        assertEquals(1, plan.summary.restoredCustomCovers)
+        assertEquals(0, plan.ignoredCustomCoverCount)
+        assertEquals("legacy_s_bahn_423_430", plan.customCoversToRestore.single().trainCatalogId)
+        assertEquals("90000000-0000-0000-0000-000000000001", plan.customCoversToRestore.single().spottingId)
+    }
+
+    @Test(expected = BackupCompatibilityError.InvalidBase64Photo::class)
+    fun nonJpegBase64Payload_throwsInvalidBase64Photo() = runTest {
+        val snapshot = loadSnapshot(testScheduler)
+        val nonJpegBase64 = Base64.getEncoder().encodeToString("plain-text-not-jpeg".toByteArray())
+        val raw = """
+            {
+              "schemaVersion": 2,
+              "exportedAt": "2026-06-01T10:00:00Z",
+              "appVersion": "2.1",
+              "bingoGames": [],
+              "spottings": [
+                {
+                  "id": "91000000-0000-0000-0000-000000000001",
+                  "spottedAt": "2026-06-01T09:00:00Z",
+                  "trainCatalogID": "ice_3neo",
+                  "photoBase64": "$nonJpegBase64"
+                }
+              ]
+            }
+        """.trimIndent()
+        BackupCompatibilityMapper.mapForImport(raw, snapshot)
+    }
 }

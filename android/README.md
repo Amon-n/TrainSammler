@@ -1,7 +1,7 @@
 # Android (`android/`)
 
-> **Status: WP5 — Data & Domain Core umgesetzt (Branch `feature/android-domain`; WP4 Foundation gemerged via PR #3 `6aba376`).**  
-> Room-Datenbank v1, `PhotoFileStore`, DataStore, `CatalogDataSeeder`, Repositories, XP-/Stats-/Such-/Backup-Domänenlogik, DB-Bingo-Engine, `AppContainer`-Verdrahtung und 98/98 bestandene JVM-/Robolectric-/Golden-/Bingo-Tests. Fach-UI folgt in WP6 bis WP9.
+> **Status: WP5 — Data & Domain Core umgesetzt (Branch `feature/android-domain`; WP4 Foundation gemerged via PR #3 `6aba376`).**
+> Room-Datenbank v1, `PhotoFileStore`, DataStore, `CatalogDataSeeder`, Repositories, XP-/Stats-/Such-/Backup-Domänenlogik, DB-Bingo-Engine, `AppContainer`-Verdrahtung und 106/106 bestandene JVM-/Robolectric-/Golden-/Bingo-Tests. Fach-UI folgt in WP6 bis WP9.
 
 ---
 
@@ -138,7 +138,7 @@ android/
         │   │   └── features/         # spotting, catalog, bingo, logbook, statistics, settings
         │   └── res/                  # Adaptive Icon, Themes (Light/Dark), Strings, Backup-Regeln
         ├── androidTest/              # Instrumentierte Room-Tests (kompiliert, lokal nicht ausgeführt)
-        └── test/                     # 98 Tests: WP4, data (Robolectric), domain, bingo, golden (G01–G12), integration
+        └── test/                     # 106 Tests: WP4, data (Robolectric), domain, bingo, golden (G01–G12), integration
 ```
 
 ---
@@ -188,19 +188,19 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
   - `suspend fun createBingoGameEngine(): BingoGameEngine`
 
 ### Zentrale Domänen- & Datenschichten
-- **`SpottingRepositoryContract` (`domain/spotting/`):** `observeAllSpottings()`, `observeTrainStates()`, `ensureSeeded()`, `saveSpotting(CreateSpottingRequest)`, `saveUnidentifiedSpotting(CreateUnidentifiedSpottingRequest)`, `identifySpotting(IdentifySpottingRequest)`, `updateSpotting(UpdateSpottingRequest)`, `deleteSpotting(spottingId)`, `setCustomCover(trainCatalogId, spottingId)`, `clearCustomCover(trainCatalogId)`. Fehler als sealed `SpottingError`.
+- **`SpottingRepositoryContract` (`domain/spotting/`):** `observeAllSpottings()`, `observeTrainStates()`, `ensureSeeded()`, `saveSpotting(CreateSpottingRequest)`, `saveUnidentifiedSpotting(CreateUnidentifiedSpottingRequest)`, `identifySpotting(IdentifySpottingRequest)`, `updateSpotting(UpdateSpottingRequest)`, `deleteSpotting(spottingId)`, `setCustomCover(trainCatalogId, spottingId)`, `clearCustomCover(trainCatalogId)`, `reconcileOrphanPhotos(minTempAgeMs)`. Fehler als sealed `SpottingError`.
 - **`SpottingXpCalculator` (`domain/spotting/`):** Einzige XP-Berechnungsquelle (`calculateRewardForCandidate`, `calculateSpottingPointsMap`) mit `GamificationRulesDto` und deterministischem Tiebreak `(spottedAtEpochMs asc, lowercase UUID asc)`.
 - **`StatsCalculator` & `CollectionProgressCalculator` (`domain/stats/`):** 5 Ränge, Level-Formel, `rankProgress`, `pointsToNextRank`, alle 14 Achievements in `gamification.json`-Reihenfolge (inkl. `regio_commuter` ohne Doppelzählung, `auf_dem_land` ohne BR 605, `nahverkehrsexperte` dynamisch), `rarestSpot`, entkoppeltes `BingoStatsInput`, `percentageInt` maximal `99` solange unvollständig.
-- **`TrainCatalogSearch` (`domain/search/`):** Tokenisierte `de_DE`-AND-Suche (NFD + Strip `\p{M}`) über alle 11 iOS-Felder sowie `filterAndSort` (`SERIES`, `RARITY`, `NAME`, `UNSPOTTED_FIRST`).
+- **`TrainCatalogSearch` (`domain/search/`):** Tokenisierte `de_DE`-AND-Suche (NFD + Strip `\p{M}` + `ß`/`ẞ`→`ss`) über alle 11 iOS-Felder sowie `filterAndSort` (`SERIES`, `RARITY`, `NAME`, `UNSPOTTED_FIRST`).
 - **`BingoGameEngine` (`domain/bingo/`):** Vollständiger Lebenszyklus (`loadOrCreateGame`, `startNewGame`, `toggleCell`, `replaceSingleCell`, `finishCurrentTrip`, `discardCurrentRound`, `updateTripTitle`) inkl. 8 bijektiver Icons + Joker `star.fill` (`BingoIconMapper`).
-- **`PhotoFileStore` (`data/storage/`):** `stagePhoto` / `commitStagedPhoto` / `discardStagedPhoto`, `readPhoto` (`Found`/`Missing`/`Corrupted`), `reconcileOrphans` sowie WP7-Hooks `stageBatch` / `commitBatch` / `rollbackBatch`.
-- **`BackupCompatibilityMapper` (`domain/backup/`):** v1/v2-JSON-Parsing, strikte `java.util.Base64`-Prüfung, ISO-8601 (`OffsetDateTime`), GPS-Validierung, case-insensitive UUID-Deduplizierung, `customCovers` ohne Orphan-Legacy-Einträge.
+- **`PhotoFileStore` (`data/storage/`):** Reservierungsgeschütztes Vorab-Schreiben eindeutiger Dateinamen (`allocateUniquePhotoFileName`, `preparePhotoForTransaction`, `rollbackPreparedPhoto`), `stagePhoto` / `commitStagedPhoto` / `discardStagedPhoto`, `readPhoto` (`Found`/`Missing`/`Corrupted`), `reconcileOrphans` sowie WP7-Hooks `stageBatch` / `commitBatch` / `rollbackBatch`.
+- **`BackupCompatibilityMapper` (`domain/backup/`):** v1/v2-JSON-Parsing, strikte `java.util.Base64`- und JPEG-Header-Prüfung, ISO-8601 (`OffsetDateTime`), GPS-Validierung, case-insensitive UUID-Deduplizierung, `customCovers` inkl. gültiger Legacy-Cover ohne Orphan-Legacy-Einträge.
 
 ---
 
 ## 9. Verifikation & bekannte Einschränkungen (WP5)
 
-- **Bestätigt (lokal, OpenJDK 17):** **98/98 Tests grün** (`WP4`: 18, `data`: 18, `domain`: 27, `bingo`: 22, `golden`: 12, `integration`: 1), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 0 Nicht-Versions-Warnungen** (26 Dependency-/AGP-Update-Hinweise), `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (`app-debug.apk`: 46.402.893 Bytes, `app-release-unsigned.apk`: 34.246.333 Bytes, jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
+- **Bestätigt (lokal, OpenJDK 17):** **106/106 Tests grün** (`WP4`: 18, `data`: 24, `domain`: 29, `bingo`: 22, `golden`: 12, `integration`: 1), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 0 Nicht-Versions-Warnungen** (26 Dependency-/AGP-Update-Hinweise), `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (`app-debug.apk`: 46.402.893 Bytes, `app-release-unsigned.apk`: 34.246.333 Bytes, jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
 - **Noch nicht UI-seitig umgesetzt:** Fach-UI für Schnell-Sichtung, Kamera/Photo Picker, Standort, Logbuch, Stats, DB-Bingo-UI (WP6/WP7), SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
 - **Lokal nicht ausgeführt:** Instrumentierungslauf von `TrainSammlerDatabaseInstrumentedTest.kt` (kein Gerät/Emulator), interaktive Geräteprüfung und echte GitHub-Actions-Läufe.
 

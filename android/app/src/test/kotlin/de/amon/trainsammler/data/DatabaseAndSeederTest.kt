@@ -107,13 +107,19 @@ class DatabaseAndSeederTest {
         )
         val second = seeder.seed(updatedCatalog)
         assertEquals(0, second.insertedCount)
-        assertEquals(50, second.updatedCount)
+        assertEquals(1, second.updatedCount)
         assertFalse(second.legacyPlaceholderPresent)
 
         val ice3neo = database.trainDao().getTrainById("ice_3neo")!!
         assertEquals("ICE 3neo Aktualisiert", ice3neo.commercialName)
         assertEquals(spotId, ice3neo.customCoverSpottingId)
         assertEquals(1, database.spottingDao().getAllSpottings().size)
+
+        // Unchanged re-seed must perform 0 inserts and 0 row updates.
+        val third = seeder.seed(updatedCatalog)
+        assertEquals(0, third.insertedCount)
+        assertEquals(0, third.updatedCount)
+        assertFalse(third.legacyPlaceholderPresent)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package de.amon.trainsammler.domain.spotting
 
+import de.amon.trainsammler.data.storage.OrphanCleanupResult
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -21,7 +22,9 @@ import kotlinx.coroutines.flow.Flow
  *   einem anderen Zug zugeordnet oder ihr Foto entfernt wird.
  * - Bei `identifySpotting`: `tzNumber`, `notes` und `stationOrLocationName` überschreiben
  *   bestehende Werte nur, wenn nach `trim()` nicht leer/null (analog iOS `tzNumber.map(normalizedOptional) ?? normalizedOptional(spot.tzNumber)`).
- * - Fotodateien werden atomar gestaged und erst nach erfolgreichem DB-Commit ersetzt bzw. gelöscht.
+ * - Neue und ersetzte Fotodateien erhalten eindeutige Dateinamen, werden vor der DB-Transaktion
+ *   vollständig `fsync`-gesichert geschrieben und bei Rollback/Cancellation rückstandsfrei entfernt;
+ *   ersetzte oder gelöschte Altdateien werden erst nach erfolgreichem DB-Commit gelöscht.
  */
 interface SpottingRepositoryContract {
     fun observeAllSpottings(): Flow<List<SpottingRecord>>
@@ -34,4 +37,5 @@ interface SpottingRepositoryContract {
     suspend fun deleteSpotting(spottingId: String)
     suspend fun setCustomCover(trainCatalogId: String, spottingId: String)
     suspend fun clearCustomCover(trainCatalogId: String)
+    suspend fun reconcileOrphanPhotos(minTempAgeMs: Long = 0L): OrphanCleanupResult
 }

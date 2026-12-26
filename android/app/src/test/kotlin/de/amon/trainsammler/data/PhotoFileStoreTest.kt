@@ -152,4 +152,59 @@ class PhotoFileStoreTest {
         assertEquals(PhotoReadResult.Found(validJpegB), store.readPhoto(existingName))
         assertEquals(PhotoReadResult.Found(validJpegB), store.readPhoto(newName))
     }
+
+    @Test
+    fun stageAndPrepare_rejectNonJpegPayloadsBeforeTouchingDisk() = runTest {
+        val fileName = store.allocateUniquePhotoFileName(UUID.randomUUID().toString())
+        val invalidPayloads = listOf(
+            ByteArray(0),
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte()),
+            "not-a-jpeg-payload".toByteArray(),
+        )
+
+        for (payload in invalidPayloads) {
+            var stageRejected = false
+            try {
+                store.stagePhoto(fileName, payload)
+            } catch (_: IllegalArgumentException) {
+                stageRejected = true
+            }
+            assertTrue(stageRejected)
+
+            var prepareRejected = false
+            try {
+                store.preparePhotoForTransaction(fileName, payload)
+            } catch (_: IllegalArgumentException) {
+                prepareRejected = true
+            }
+            assertTrue(prepareRejected)
+        }
+
+        assertTrue(store.photosDir.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun preparePhotoForTransaction_protectsReservedFileFromReconcileAndRollsBackCleanly() = runTest {
+        val spotId = UUID.randomUUID().toString()
+        val reservedName = store.allocateUniquePhotoFileName(spotId)
+        val prepared = store.preparePhotoForTransaction(reservedName, validJpegA)
+        assertEquals(PhotoReadResult.Found(validJpegA), store.readPhoto(reservedName))
+
+        // While transaction is in flight (not yet in DB referencedFileNames), reconcileOrphans must NOT delete it!
+        val midTxCleanup = store.reconcileOrphans(referencedFileNames = emptySet())
+        assertTrue(midTxCleanup.deletedOrphanPhotos.isEmpty())
+        assertEquals(PhotoReadResult.Found(validJpegA), store.readPhoto(reservedName))
+
+        // Simulated DB rollback removes the prepared file and releases its reservation.
+        store.rollbackPreparedPhoto(prepared)
+        assertEquals(PhotoReadResult.Missing, store.readPhoto(reservedName))
+
+        // Prepared + released without DB reference is cleaned up normally on subsequent reconcile.
+        val secondName = store.allocateUniquePhotoFileName(spotId)
+        val secondPrepared = store.preparePhotoForTransaction(secondName, validJpegB)
+        store.releasePreparedPhotoReservation(secondPrepared)
+        val afterReleaseCleanup = store.reconcileOrphans(referencedFileNames = emptySet())
+        assertEquals(listOf(secondName), afterReleaseCleanup.deletedOrphanPhotos)
+        assertEquals(PhotoReadResult.Missing, store.readPhoto(secondName))
+    }
 }

@@ -55,6 +55,10 @@ class TrainCatalogSearchTest {
         assertTrue(TrainCatalogSearch.matches(byId.getValue("s_bahn_br481"), "Berlin Stromschiene"))
         assertFalse(TrainCatalogSearch.matches(byId.getValue("s_bahn_br423"), "Berlin Stromschiene"))
         assertTrue(TrainCatalogSearch.matches(byId.getValue("desiro_ml_460"), "Trans Regio"))
+        assertTrue(TrainCatalogSearch.matches(byId.getValue("ic2_twindexx"), "weiss"))
+        assertTrue(TrainCatalogSearch.matches(byId.getValue("ic2_twindexx"), "WEISS"))
+        assertTrue(TrainCatalogSearch.matches(byId.getValue("ic2_twindexx"), "weiß"))
+        assertEquals("grossraumwagen weiss", TrainCatalogSearch.fold("Großraumwagen WEIẞ"))
         assertTrue(TrainCatalogSearch.matches(byId.getValue("ice_3neo"), "   "))
     }
 

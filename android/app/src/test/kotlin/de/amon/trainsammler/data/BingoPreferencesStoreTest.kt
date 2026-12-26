@@ -1,7 +1,9 @@
 package de.amon.trainsammler.data
 
+import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import de.amon.trainsammler.data.preferences.DataStoreBingoPreferencesStore
 import de.amon.trainsammler.data.preferences.InMemoryBingoPreferencesStore
@@ -36,12 +38,12 @@ class BingoPreferencesStoreTest {
         val store = DataStoreBingoPreferencesStore(dataStore)
 
         try {
-            assertEquals(5, store.getSelectedGridSize())
+            assertEquals(3, store.getSelectedGridSize())
             assertEquals(BingoDifficultyMode.REALISTIC, store.getDifficultyMode())
             assertEquals(emptyList<List<String>>(), store.getRecentBoards())
 
             store.observeSelectedGridSize().test {
-                assertEquals(5, awaitItem())
+                assertEquals(3, awaitItem())
                 store.setSelectedGridSize(4)
                 assertEquals(4, awaitItem())
                 cancelAndIgnoreRemainingEvents()
@@ -76,6 +78,7 @@ class BingoPreferencesStoreTest {
     @Test
     fun inMemoryPreferences_supportsReactiveUpdatesAndValidation() = runTest {
         val store = InMemoryBingoPreferencesStore()
+        assertEquals(3, store.getSelectedGridSize())
 
         store.observeDifficultyMode().test {
             assertEquals(BingoDifficultyMode.REALISTIC, awaitItem())
@@ -84,8 +87,8 @@ class BingoPreferencesStoreTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        store.setSelectedGridSize(3)
-        assertEquals(3, store.getSelectedGridSize())
+        store.setSelectedGridSize(5)
+        assertEquals(5, store.getSelectedGridSize())
 
         store.setRecentBoards(listOf(listOf("a", "", "b")))
         assertEquals(listOf(listOf("a", "b")), store.getRecentBoards())
@@ -97,5 +100,16 @@ class BingoPreferencesStoreTest {
             rejected = true
         }
         assertTrue(rejected)
+    }
+
+    @Test
+    fun create_reusesSingletonDataStorePerCanonicalFileWithoutDuplicateInstanceCrash() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val storeA = DataStoreBingoPreferencesStore.create(context, name = "singleton_bingo_prefs")
+        val storeB = DataStoreBingoPreferencesStore.create(context, name = "singleton_bingo_prefs")
+
+        assertEquals(3, storeA.getSelectedGridSize())
+        storeA.setSelectedGridSize(5)
+        assertEquals(5, storeB.getSelectedGridSize())
     }
 }

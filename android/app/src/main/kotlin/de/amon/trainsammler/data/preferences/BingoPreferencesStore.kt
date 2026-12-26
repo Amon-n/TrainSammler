@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import de.amon.trainsammler.domain.bingo.BingoDifficultyMode
 import de.amon.trainsammler.domain.bingo.BingoPreferencesContract
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,28 +88,30 @@ class DataStoreBingoPreferencesStore(
 
     companion object {
         const val DEFAULT_STORE_NAME = "bingo_preferences"
-        const val DEFAULT_GRID_SIZE = 5
+        const val DEFAULT_GRID_SIZE = 3
         val VALID_GRID_SIZES = setOf(3, 4, 5)
 
         val KEY_SELECTED_GRID_SIZE = intPreferencesKey("bingo_selected_grid_size")
         val KEY_DIFFICULTY_MODE = stringPreferencesKey("bingo_difficulty_mode")
         val KEY_RECENT_BOARDS_JSON = stringPreferencesKey("bingo_recent_boards_json")
 
+        private val dataStoresByCanonicalPath = ConcurrentHashMap<String, DataStore<Preferences>>()
+
         fun create(
             context: Context,
             name: String = DEFAULT_STORE_NAME,
         ): DataStoreBingoPreferencesStore {
             val appContext = context.applicationContext
-            val dataStore = PreferenceDataStoreFactory.create(
-                produceFile = { appContext.preferencesDataStoreFile(name) },
-            )
-            return DataStoreBingoPreferencesStore(dataStore)
+            return createForFile(appContext.preferencesDataStoreFile(name))
         }
 
         fun createForFile(file: File): DataStoreBingoPreferencesStore {
-            val dataStore = PreferenceDataStoreFactory.create(
-                produceFile = { file },
-            )
+            val canonicalPath = file.canonicalPath
+            val dataStore = dataStoresByCanonicalPath.computeIfAbsent(canonicalPath) {
+                PreferenceDataStoreFactory.create(
+                    produceFile = { File(canonicalPath) },
+                )
+            }
             return DataStoreBingoPreferencesStore(dataStore)
         }
     }

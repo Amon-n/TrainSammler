@@ -29,7 +29,10 @@ object TrainCatalogSearch {
      */
     fun fold(text: String): String {
         val decomposed = Normalizer.normalize(text, Normalizer.Form.NFD)
-        return COMBINING_MARKS_REGEX.replace(decomposed, "").lowercase(Locale.GERMAN)
+        return COMBINING_MARKS_REGEX
+            .replace(decomposed, "")
+            .lowercase(Locale.GERMAN)
+            .replace("ß", "ss")
     }
 
     /**

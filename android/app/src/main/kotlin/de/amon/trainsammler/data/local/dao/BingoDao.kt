@@ -78,7 +78,7 @@ interface BingoDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertCells(cells: List<BingoCellEntity>)
 
-    @Query("DELETE FROM bingo_cells WHERE LOWER(game_id) = LOWER(:gameId)")
+    @Query("DELETE FROM bingo_cells WHERE game_id = :gameId")
     suspend fun deleteCellsForGame(gameId: String): Int
 
     @Query("DELETE FROM bingo_games WHERE is_archived = 0")

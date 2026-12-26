@@ -11,6 +11,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 sealed interface PhotoReadResult {
@@ -35,6 +36,11 @@ data class StagedPhoto(
     val stagingId: String,
 )
 
+data class PreparedPhoto(
+    val fileName: String,
+    val file: File,
+)
+
 data class OrphanCleanupResult(
     val deletedOrphanPhotos: List<String>,
     val deletedTempFiles: List<String>,
@@ -52,13 +58,17 @@ class PhotoBackupBatch internal constructor(
 )
 
 /**
- * Datei-Speicher für persönliche Sichtungsfotos unter `filesDir/spotting_photos/<uuid>.jpg`.
+ * Datei-Speicher für persönliche Sichtungsfotos unter `filesDir/spotting_photos/`.
  *
  * Sicherheits- und Konsistenzgarantien:
  * - Strikte Dateinamen-Sanitisierung gegen Path Traversal (`/`, `\`, `..`, Null-Bytes, Leerstring).
+ * - Strikte JPEG-Header-Prüfung (`FF D8 FF`) bereits vor dem Schreiben.
  * - Atomares Schreiben über `<fileName>.tmp.<nonce>` + `fd.sync()` + atomares Umbenennen.
- * - Staging-Workflow (`stagePhoto` -> DB `withTransaction` -> `commitStagedPhoto` / `discardStagedPhoto`).
- * - `reconcileOrphans` bereinigt verwaiste `.jpg`- und veraltete `.tmp.*`-Dateien, ohne laufende Staging-Dateien anzufassen.
+ * - Reservierungsgeschütztes Vorab-Schreiben eindeutiger Dateinamen (`preparePhotoForTransaction`)
+ *   vor der Room-Transaktion verhindert dauerhaft ungültige DB-Referenzen bei Absturz, I/O-Fehler
+ *   oder Coroutine-Cancellation.
+ * - `reconcileOrphans` bereinigt verwaiste `.jpg`- und veraltete `.tmp.*`-Dateien, ohne laufende
+ *   Staging- oder reservierte Transaktionsdateien anzufassen.
  * - Batch-Staging-Hooks (`stageBatch`, `commitBatch`, `rollbackBatch`) für WP7-Backup-Importe.
  */
 class PhotoFileStore(
@@ -68,6 +78,7 @@ class PhotoFileStore(
     val photosDir: File = File(baseFilesDir, PHOTOS_DIR_NAME)
 
     private val activeStagedTempNames = ConcurrentHashMap.newKeySet<String>()
+    private val activeReservedFileNames = ConcurrentHashMap.newKeySet<String>()
 
     constructor(
         context: Context,
@@ -106,11 +117,21 @@ class PhotoFileStore(
     }
 
     /**
-     * Erzeugt einen kanonischen Dateinamen `<lowercase-uuid>.jpg`.
+     * Erzeugt einen kanonischen Dateinamen `<lowercase-uuid>.jpg` (z. B. für Backup-Importe).
      */
     fun photoFileNameForSpotting(spottingId: String): String {
         val parsed = UUID.fromString(spottingId.trim())
         return validateFileName("${parsed.toString().lowercase()}.jpg")
+    }
+
+    /**
+     * Erzeugt einen eindeutigen, unveränderlichen Dateinamen `<lowercase-uuid>_<revision>.jpg`
+     * für neue oder ersetzte Fotos, sodass bestehende Dateien niemals in-place überschrieben werden.
+     */
+    fun allocateUniquePhotoFileName(spottingId: String): String {
+        val parsed = UUID.fromString(spottingId.trim()).toString().lowercase()
+        val revision = UUID.randomUUID().toString().replace("-", "").take(12).lowercase()
+        return validateFileName("${parsed}_$revision.jpg")
     }
 
     fun photoFile(fileName: String): File {
@@ -124,12 +145,62 @@ class PhotoFileStore(
     }
 
     /**
+     * Schreibt ein Foto unter aktivem Reservierungsschutz (`activeReservedFileNames`) vollständig
+     * inklusive `fd.sync()` und atomarem Rename an seinen eindeutigen Zielpfad, BEVOR die
+     * Datenbanktransaktion startet.
+     *
+     * Nach erfolgreichem DB-Commit muss [releasePreparedPhotoReservation] aufgerufen werden;
+     * bei DB-Rollback oder Cancellation entfernt [rollbackPreparedPhoto] die Datei rückstandsfrei.
+     */
+    suspend fun preparePhotoForTransaction(fileName: String, bytes: ByteArray): PreparedPhoto {
+        val safeName = validateFileName(fileName)
+        validateJpegPayload(bytes)
+        require(activeReservedFileNames.add(safeName)) {
+            "Foto-Dateiname ist bereits durch eine laufende Transaktion reserviert: '$safeName'"
+        }
+        return try {
+            val target = writePhotoAtomic(safeName, bytes)
+            PreparedPhoto(fileName = safeName, file = target)
+        } catch (t: Throwable) {
+            withContext(NonCancellable + ioDispatcher) {
+                try {
+                    File(photosDir, safeName).delete()
+                } finally {
+                    activeReservedFileNames.remove(safeName)
+                }
+            }
+            throw t
+        }
+    }
+
+    /**
+     * Gibt die Transaktionsreservierung nach erfolgreichem DB-Commit synchron (ohne Suspension-Point) frei.
+     */
+    fun releasePreparedPhotoReservation(prepared: PreparedPhoto) {
+        activeReservedFileNames.remove(prepared.fileName)
+    }
+
+    /**
+     * Entfernt ein vorab geschriebenes, aber nicht in der DB committetes Foto cancellationssicher.
+     */
+    suspend fun rollbackPreparedPhoto(prepared: PreparedPhoto) = withContext(NonCancellable + ioDispatcher) {
+        try {
+            val safeName = validateFileName(prepared.fileName)
+            val target = File(photosDir, safeName)
+            if (target.exists()) {
+                target.delete()
+            }
+        } finally {
+            activeReservedFileNames.remove(prepared.fileName)
+        }
+    }
+
+    /**
      * Schreibt ein Foto zunächst in eine eindeutige Temp-Datei (`fd.sync()` inklusive).
-     * Erst nach erfolgreichem DB-Commit sollte [commitStagedPhoto] aufgerufen werden.
      */
     suspend fun stagePhoto(fileName: String, bytes: ByteArray): StagedPhoto = withContext(ioDispatcher) {
         val safeName = validateFileName(fileName)
-        require(bytes.isNotEmpty()) { "Foto-Bytes dürfen nicht leer sein." }
+        validateJpegPayload(bytes)
         val dir = ensureDir()
         val stagingId = UUID.randomUUID().toString().lowercase()
         val tempFileName = "$safeName$TEMP_MARKER$stagingId"
@@ -154,9 +225,9 @@ class PhotoFileStore(
     }
 
     /**
-     * Überführt eine vorbereitete Temp-Datei atomar an ihren finalen Zielpfad.
+     * Überführt eine vorbereitete Temp-Datei cancellationssicher und atomar an ihren finalen Zielpfad.
      */
-    suspend fun commitStagedPhoto(staged: StagedPhoto): File = withContext(ioDispatcher) {
+    suspend fun commitStagedPhoto(staged: StagedPhoto): File = withContext(NonCancellable + ioDispatcher) {
         val safeName = validateFileName(staged.fileName)
         val dir = ensureDir()
         val target = File(dir, safeName)
@@ -180,9 +251,9 @@ class PhotoFileStore(
     }
 
     /**
-     * Verwirft eine vorbereitete Temp-Datei rückstandsfrei (idempotent).
+     * Verwirft eine vorbereitete Temp-Datei rückstandsfrei und cancellationssicher (idempotent).
      */
-    suspend fun discardStagedPhoto(staged: StagedPhoto) = withContext(ioDispatcher) {
+    suspend fun discardStagedPhoto(staged: StagedPhoto) = withContext(NonCancellable + ioDispatcher) {
         try {
             if (staged.tempFile.exists()) {
                 staged.tempFile.delete()
@@ -233,9 +304,9 @@ class PhotoFileStore(
     }
 
     /**
-     * Löscht eine Fotodatei (erst NACH erfolgreichem DB-Commit aufrufen!).
+     * Löscht eine Fotodatei cancellationssicher (erst NACH erfolgreichem DB-Commit aufrufen!).
      */
-    suspend fun deletePhoto(fileName: String): Boolean = withContext(ioDispatcher) {
+    suspend fun deletePhoto(fileName: String): Boolean = withContext(NonCancellable + ioDispatcher) {
         val safeName = validateFileName(fileName)
         val target = File(photosDir, safeName)
         if (!target.exists()) return@withContext false
@@ -244,7 +315,7 @@ class PhotoFileStore(
 
     /**
      * Bereinigt verwaiste `.jpg`-Dateien (nicht in [referencedFileNames]) sowie alte `.tmp.*`-Dateien.
-     * Aktive in-flight Staging-Dateien werden niemals gelöscht.
+     * Aktive in-flight Staging-Dateien und reservierte Transaktionsdateien werden niemals gelöscht.
      */
     suspend fun reconcileOrphans(
         referencedFileNames: Set<String>,
@@ -279,7 +350,7 @@ class PhotoFileStore(
                     }
                 }
                 name.endsWith(".jpg") -> {
-                    if (name !in validRefs && file.delete()) {
+                    if (name !in validRefs && name !in activeReservedFileNames && file.delete()) {
                         deletedOrphans.add(name)
                     }
                 }
@@ -323,7 +394,7 @@ class PhotoFileStore(
      * WP7-Hook: Überführt einen gestagten Batch vollständig. Bei Teilfehlern werden bereits
      * ersetzte Originaldateien wiederhergestellt und neu erstellte Dateien entfernt.
      */
-    suspend fun commitBatch(batch: PhotoBackupBatch) = withContext(ioDispatcher) {
+    suspend fun commitBatch(batch: PhotoBackupBatch) = withContext(NonCancellable + ioDispatcher) {
         val dir = ensureDir()
         try {
             if (batch.stagedPhotos.isEmpty()) return@withContext
@@ -353,7 +424,7 @@ class PhotoFileStore(
      * WP7-Hook: Verwirft einen vorbereiteten oder fehlgeschlagenen Batch und stellt gesicherte
      * Originaldateien wieder her.
      */
-    suspend fun rollbackBatch(batch: PhotoBackupBatch) = withContext(ioDispatcher) {
+    suspend fun rollbackBatch(batch: PhotoBackupBatch) = withContext(NonCancellable + ioDispatcher) {
         rollbackBatchInternal(batch)
     }
 
@@ -411,16 +482,21 @@ class PhotoFileStore(
         }
     }
 
-    private fun hasValidJpegHeader(bytes: ByteArray): Boolean =
-        bytes.size >= 3 &&
-            (bytes[0].toInt() and 0xFF) == 0xFF &&
-            (bytes[1].toInt() and 0xFF) == 0xD8 &&
-            (bytes[2].toInt() and 0xFF) == 0xFF
+    private fun validateJpegPayload(bytes: ByteArray) {
+        require(bytes.isNotEmpty()) { "Foto-Bytes dürfen nicht leer sein." }
+        require(hasValidJpegHeader(bytes)) { "Ungültiger JPEG-Header (FF D8 FF erwartet)." }
+    }
 
     companion object {
         const val PHOTOS_DIR_NAME = "spotting_photos"
         const val TEMP_MARKER = ".tmp."
         private const val BATCH_BACKUP_PREFIX = ".batch_backup_"
         private val SAFE_FILENAME_REGEX = Regex("^[A-Za-z0-9._-]+\\.jpg$")
+
+        fun hasValidJpegHeader(bytes: ByteArray): Boolean =
+            bytes.size >= 3 &&
+                (bytes[0].toInt() and 0xFF) == 0xFF &&
+                (bytes[1].toInt() and 0xFF) == 0xD8 &&
+                (bytes[2].toInt() and 0xFF) == 0xFF
     }
 }

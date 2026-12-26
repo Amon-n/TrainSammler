@@ -16,8 +16,16 @@ interface SpottingDao {
     @Query("SELECT * FROM spottings ORDER BY spotted_at_epoch_ms ASC, LOWER(id) ASC")
     suspend fun getAllSpottings(): List<SpottingEntity>
 
+    @Query("SELECT * FROM spottings WHERE id = :id LIMIT 1")
+    suspend fun getSpottingByExactId(id: String): SpottingEntity?
+
     @Query("SELECT * FROM spottings WHERE LOWER(id) = LOWER(:id) LIMIT 1")
-    suspend fun getSpottingById(id: String): SpottingEntity?
+    suspend fun getSpottingByIdCaseInsensitive(id: String): SpottingEntity?
+
+    suspend fun getSpottingById(id: String): SpottingEntity? =
+        getSpottingByExactId(id)
+            ?: getSpottingByExactId(id.lowercase())
+            ?: getSpottingByIdCaseInsensitive(id)
 
     @Query(
         """
@@ -37,8 +45,22 @@ interface SpottingDao {
     @Update
     suspend fun update(spotting: SpottingEntity): Int
 
+    @Query("DELETE FROM spottings WHERE id = :id")
+    suspend fun deleteByExactId(id: String): Int
+
     @Query("DELETE FROM spottings WHERE LOWER(id) = LOWER(:id)")
-    suspend fun deleteById(id: String): Int
+    suspend fun deleteByIdCaseInsensitive(id: String): Int
+
+    suspend fun deleteById(id: String): Int {
+        val exact = deleteByExactId(id)
+        if (exact > 0) return exact
+        val lower = id.lowercase()
+        if (lower != id) {
+            val lowerDeleted = deleteByExactId(lower)
+            if (lowerDeleted > 0) return lowerDeleted
+        }
+        return deleteByIdCaseInsensitive(id)
+    }
 
     @Query("SELECT photo_file_name FROM spottings WHERE photo_file_name IS NOT NULL")
     suspend fun getAllReferencedPhotoFileNames(): List<String>
