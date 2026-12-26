@@ -1,7 +1,7 @@
 # Android (`android/`)
 
 > **Status: WP5 — Data & Domain Core umgesetzt (Branch `feature/android-domain`; WP4 Foundation gemerged via PR #3 `6aba376`).**
-> Room-Datenbank v1, `PhotoFileStore`, DataStore, `CatalogDataSeeder`, Repositories, XP-/Stats-/Such-/Backup-Domänenlogik, DB-Bingo-Engine, `AppContainer`-Verdrahtung und 106/106 bestandene JVM-/Robolectric-/Golden-/Bingo-Tests. Fach-UI folgt in WP6 bis WP9.
+> Room-Datenbank v1, `PhotoFileStore`, DataStore, `CatalogDataSeeder`, Repositories, XP-/Stats-/Such-/Backup-Domänenlogik, DB-Bingo-Engine, `AppContainer`-Verdrahtung und 108/108 bestandene JVM-/Robolectric-/Golden-/Bingo-Tests. Fach-UI folgt in WP6 bis WP9.
 
 ---
 
@@ -138,7 +138,7 @@ android/
         │   │   └── features/         # spotting, catalog, bingo, logbook, statistics, settings
         │   └── res/                  # Adaptive Icon, Themes (Light/Dark), Strings, Backup-Regeln
         ├── androidTest/              # Instrumentierte Room-Tests (kompiliert, lokal nicht ausgeführt)
-        └── test/                     # 106 Tests: WP4, data (Robolectric), domain, bingo, golden (G01–G12), integration
+        └── test/                     # 108 Tests: WP4, data (Robolectric), domain, bingo, golden (G01–G12), integration
 ```
 
 ---
@@ -200,7 +200,7 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ## 9. Verifikation & bekannte Einschränkungen (WP5)
 
-- **Bestätigt (lokal, OpenJDK 17):** **106/106 Tests grün** (`WP4`: 18, `data`: 24, `domain`: 29, `bingo`: 22, `golden`: 12, `integration`: 1), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 0 Nicht-Versions-Warnungen** (26 Dependency-/AGP-Update-Hinweise), `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (`app-debug.apk`: 46.402.893 Bytes, `app-release-unsigned.apk`: 34.246.333 Bytes, jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
+- **Bestätigt (lokal, OpenJDK 17):** **108/108 Tests grün** (`WP4`: 18, `data`: 26, `domain`: 29, `bingo`: 22, `golden`: 12, `integration`: 1), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 0 Nicht-Versions-Warnungen** (26 Dependency-/AGP-Update-Hinweise), `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (`app-debug.apk`: 46.402.893 Bytes, `app-release-unsigned.apk`: 34.246.333 Bytes, jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
 - **Noch nicht UI-seitig umgesetzt:** Fach-UI für Schnell-Sichtung, Kamera/Photo Picker, Standort, Logbuch, Stats, DB-Bingo-UI (WP6/WP7), SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
 - **Lokal nicht ausgeführt:** Instrumentierungslauf von `TrainSammlerDatabaseInstrumentedTest.kt` (kein Gerät/Emulator), interaktive Geräteprüfung und echte GitHub-Actions-Läufe.
 

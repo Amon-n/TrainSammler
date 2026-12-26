@@ -1,6 +1,6 @@
 # Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
 
-> **Status:** **WP4 Foundation auf `main` gemerged (PR #3, `6aba376`). WP5 Data & Domain Core auf Branch `feature/android-domain` umgesetzt** (Room `2.7.2`, KSP `2.2.21-2.0.5`, DataStore Preferences `1.1.7`, Robolectric `4.16.1`, Turbine `1.2.1`, `PhotoFileStore`, Seeder, XP, Stats, Token-AND-Suche, DB-Bingo-Engine, Backup-Kompatibilitäts-Fundament, `AppContainer`-Verdrahtung, 106/106 Tests grün). Fach-UI (WP6–WP9) noch nicht implementiert.
+> **Status:** **WP4 Foundation auf `main` gemerged (PR #3, `6aba376`). WP5 Data & Domain Core auf Branch `feature/android-domain` umgesetzt** (Room `2.7.2`, KSP `2.2.21-2.0.5`, DataStore Preferences `1.1.7`, Robolectric `4.16.1`, Turbine `1.2.1`, `PhotoFileStore`, Seeder, XP, Stats, Token-AND-Suche, DB-Bingo-Engine, Backup-Kompatibilitäts-Fundament, `AppContainer`-Verdrahtung, 108/108 Tests grün). Fach-UI (WP6–WP9) noch nicht implementiert.
 
 ---
 

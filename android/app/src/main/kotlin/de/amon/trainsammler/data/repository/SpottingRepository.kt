@@ -28,7 +28,11 @@ import de.amon.trainsammler.domain.spotting.TzNormalizer
 import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
 import de.amon.trainsammler.domain.spotting.UuidNormalizer
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -79,43 +83,36 @@ class SpottingRepository(
                 photoFileStore.preparePhotoForTransaction(fileName, bytes)
             }
 
-            try {
-                val result = database.withTransaction {
-                    val train = trainDao.getTrainById(request.trainCatalogId)
-                        ?: throw SpottingError.TrainNotFound(request.trainCatalogId)
-                    if (train.isLegacyEntry) {
-                        throw SpottingError.CannotAssignLegacyEntry
-                    }
-
-                    val existingForTrain = spottingDao.getSpottingsForTrain(train.catalogId)
-                        .map { it.toDomainRecord() }
-                    val reward = SpottingXpCalculator.calculateRewardForCandidate(
-                        rarity = RarityTier.fromJsonValue(train.rarity),
-                        tzNumber = cleanedTz,
-                        existingSpottingsForTrain = existingForTrain,
-                        rules = rules,
-                    )
-
-                    val entity = SpottingEntity(
-                        id = canonicalId,
-                        trainCatalogId = train.catalogId,
-                        spottedAtEpochMs = request.spottedAtEpochMs,
-                        tzNumber = cleanedTz,
-                        latitude = sanitizedLat,
-                        longitude = sanitizedLon,
-                        stationOrLocationName = cleanedStation,
-                        notes = cleanedNotes,
-                        photoFileName = preparedPhoto?.fileName,
-                        isPendingIdentification = false,
-                    )
-                    spottingDao.insert(entity)
-                    SavedSpottingResult(entity.toDomainRecord(), reward)
+            executeCommitSafePhotoTransaction(preparedPhoto) {
+                val train = trainDao.getTrainById(request.trainCatalogId)
+                    ?: throw SpottingError.TrainNotFound(request.trainCatalogId)
+                if (train.isLegacyEntry) {
+                    throw SpottingError.CannotAssignLegacyEntry
                 }
-                preparedPhoto?.let { photoFileStore.releasePreparedPhotoReservation(it) }
-                result
-            } catch (t: Throwable) {
-                preparedPhoto?.let { photoFileStore.rollbackPreparedPhoto(it) }
-                throw t
+
+                val existingForTrain = spottingDao.getSpottingsForTrain(train.catalogId)
+                    .map { it.toDomainRecord() }
+                val reward = SpottingXpCalculator.calculateRewardForCandidate(
+                    rarity = RarityTier.fromJsonValue(train.rarity),
+                    tzNumber = cleanedTz,
+                    existingSpottingsForTrain = existingForTrain,
+                    rules = rules,
+                )
+
+                val entity = SpottingEntity(
+                    id = canonicalId,
+                    trainCatalogId = train.catalogId,
+                    spottedAtEpochMs = request.spottedAtEpochMs,
+                    tzNumber = cleanedTz,
+                    latitude = sanitizedLat,
+                    longitude = sanitizedLon,
+                    stationOrLocationName = cleanedStation,
+                    notes = cleanedNotes,
+                    photoFileName = preparedPhoto?.fileName,
+                    isPendingIdentification = false,
+                )
+                spottingDao.insert(entity)
+                SavedSpottingResult(entity.toDomainRecord(), reward)
             }
         }
     }
@@ -147,15 +144,9 @@ class SpottingRepository(
                 isPendingIdentification = true,
             )
 
-            try {
-                database.withTransaction {
-                    spottingDao.insert(entity)
-                }
-                preparedPhoto?.let { photoFileStore.releasePreparedPhotoReservation(it) }
+            executeCommitSafePhotoTransaction(preparedPhoto) {
+                spottingDao.insert(entity)
                 entity.toDomainRecord()
-            } catch (t: Throwable) {
-                preparedPhoto?.let { photoFileStore.rollbackPreparedPhoto(it) }
-                throw t
             }
         }
     }
@@ -242,74 +233,67 @@ class SpottingRepository(
                 PhotoUpdate.Keep, PhotoUpdate.Remove -> null
             }
 
-            val (updatedRecord, fileToDeleteAfterCommit) = try {
-                val txOutcome = database.withTransaction {
-                    val existing = spottingDao.getSpottingById(canonicalSpotId)
-                        ?: throw SpottingError.SpottingNotFound(request.spottingId)
-                    val previousTrain = existing.trainCatalogId?.let { trainDao.getTrainById(it) }
+            val (updatedRecord, fileToDeleteAfterCommit) = executeCommitSafePhotoTransaction(preparedReplacement) {
+                val existing = spottingDao.getSpottingById(canonicalSpotId)
+                    ?: throw SpottingError.SpottingNotFound(request.spottingId)
+                val previousTrain = existing.trainCatalogId?.let { trainDao.getTrainById(it) }
 
-                    val newTrain = request.trainCatalogId?.let { targetId ->
-                        val resolved = trainDao.getTrainById(targetId)
-                            ?: throw SpottingError.TrainNotFound(targetId)
-                        if (resolved.isLegacyEntry && previousTrain?.catalogId != resolved.catalogId) {
-                            throw SpottingError.CannotAssignLegacyEntry
-                        }
-                        resolved
+                val newTrain = request.trainCatalogId?.let { targetId ->
+                    val resolved = trainDao.getTrainById(targetId)
+                        ?: throw SpottingError.TrainNotFound(targetId)
+                    if (resolved.isLegacyEntry && previousTrain?.catalogId != resolved.catalogId) {
+                        throw SpottingError.CannotAssignLegacyEntry
                     }
-
-                    val oldPhotoFileName = existing.photoFileName
-                    val (newPhotoFileName, obsoleteFile) = when (request.photoUpdate) {
-                        PhotoUpdate.Keep -> oldPhotoFileName to null
-                        PhotoUpdate.Remove -> null to oldPhotoFileName
-                        is PhotoUpdate.Replace -> {
-                            val targetName = preparedReplacement!!.fileName
-                            val oldIfDifferent = oldPhotoFileName?.takeIf { it != targetName }
-                            targetName to oldIfDifferent
-                        }
-                    }
-
-                    val trainChanged = previousTrain?.catalogId != newTrain?.catalogId
-                    if (previousTrain != null &&
-                        previousTrain.customCoverSpottingId?.equals(existing.id, ignoreCase = true) == true &&
-                        (trainChanged || newPhotoFileName == null)
-                    ) {
-                        trainDao.clearCustomCoverIfMatches(
-                            previousTrain.catalogId,
-                            previousTrain.customCoverSpottingId,
-                        )
-                    }
-
-                    val newPendingFlag = when {
-                        newTrain != null -> false
-                        previousTrain != null -> true
-                        else -> existing.isPendingIdentification // v2.0-Waise bleibt false!
-                    }
-
-                    val updatedEntity = existing.copy(
-                        trainCatalogId = newTrain?.catalogId,
-                        stationOrLocationName = TzNormalizer.normalizeOptionalText(request.stationOrLocationName),
-                        tzNumber = TzNormalizer.normalizeOptionalText(request.tzNumber),
-                        notes = TzNormalizer.normalizeOptionalText(request.notes),
-                        spottedAtEpochMs = request.spottedAtEpochMs,
-                        photoFileName = newPhotoFileName,
-                        isPendingIdentification = newPendingFlag,
-                    )
-                    spottingDao.update(updatedEntity)
-
-                    if (previousTrain != null && trainChanged && previousTrain.isLegacyEntry) {
-                        trainDao.deleteLegacyIfUnreferenced(previousTrain.catalogId)
-                    }
-
-                    updatedEntity.toDomainRecord() to obsoleteFile
+                    resolved
                 }
-                preparedReplacement?.let { photoFileStore.releasePreparedPhotoReservation(it) }
-                txOutcome
-            } catch (t: Throwable) {
-                preparedReplacement?.let { photoFileStore.rollbackPreparedPhoto(it) }
-                throw t
+
+                val oldPhotoFileName = existing.photoFileName
+                val (newPhotoFileName, obsoleteFile) = when (request.photoUpdate) {
+                    PhotoUpdate.Keep -> oldPhotoFileName to null
+                    PhotoUpdate.Remove -> null to oldPhotoFileName
+                    is PhotoUpdate.Replace -> {
+                        val targetName = preparedReplacement!!.fileName
+                        val oldIfDifferent = oldPhotoFileName?.takeIf { it != targetName }
+                        targetName to oldIfDifferent
+                    }
+                }
+
+                val trainChanged = previousTrain?.catalogId != newTrain?.catalogId
+                if (previousTrain != null &&
+                    previousTrain.customCoverSpottingId?.equals(existing.id, ignoreCase = true) == true &&
+                    (trainChanged || newPhotoFileName == null)
+                ) {
+                    trainDao.clearCustomCoverIfMatches(
+                        previousTrain.catalogId,
+                        previousTrain.customCoverSpottingId,
+                    )
+                }
+
+                val newPendingFlag = when {
+                    newTrain != null -> false
+                    previousTrain != null -> true
+                    else -> existing.isPendingIdentification // v2.0-Waise bleibt false!
+                }
+
+                val updatedEntity = existing.copy(
+                    trainCatalogId = newTrain?.catalogId,
+                    stationOrLocationName = TzNormalizer.normalizeOptionalText(request.stationOrLocationName),
+                    tzNumber = TzNormalizer.normalizeOptionalText(request.tzNumber),
+                    notes = TzNormalizer.normalizeOptionalText(request.notes),
+                    spottedAtEpochMs = request.spottedAtEpochMs,
+                    photoFileName = newPhotoFileName,
+                    isPendingIdentification = newPendingFlag,
+                )
+                spottingDao.update(updatedEntity)
+
+                if (previousTrain != null && trainChanged && previousTrain.isLegacyEntry) {
+                    trainDao.deleteLegacyIfUnreferenced(previousTrain.catalogId)
+                }
+
+                updatedEntity.toDomainRecord() to obsoleteFile
             }
 
-            // Erst NACH erfolgreichem DB-Commit nicht mehr referenzierte Altdatei cancellationssicher löschen.
+            // Erst NACH zweifelsfrei erfolgreichem DB-Commit nicht mehr referenzierte Altdatei löschen.
             fileToDeleteAfterCommit?.let { obsolete ->
                 withContext(NonCancellable) {
                     photoFileStore.deletePhoto(obsolete)
@@ -386,6 +370,58 @@ class SpottingRepository(
                 minTempAgeMs = minTempAgeMs,
             )
         }
+
+    /**
+     * Führt eine Room-Transaktion mit optional vorbereitetem Foto commitsicher aus:
+     *
+     * - Vor Eintritt in die Transaktion wird kooperativ auf Coroutine-Cancellation geprüft;
+     *   ist der Job bereits abgebrochen, hat SQLite die Datei nie gesehen und [preparedPhoto]
+     *   wird sofort über [PhotoFileStore.rollbackPreparedPhoto] bereinigt.
+     * - Die lokale SQLite-Transaktion läuft unter [NonCancellable], damit Rooms
+     *   `transactionExecutor` niemals asynchron über das Mutex-Ende hinaus weiterläuft und
+     *   kein `CancellationException`-Abbruch beim Dispatcher-Rückwechsel nach bereits erfolgtem
+     *   SQLite-`COMMIT` ausgelöst wird.
+     * - `enteredCommitPhase` wird erst unmittelbar nach erfolgreichem Abschluss aller
+     *   Fachprüfungen und DAO-Operationen gesetzt (direkt vor `setTransactionSuccessful()` /
+     *   `endTransaction()`). Nur bei Fehlern *vor* diesem Punkt (`!enteredCommitPhase.get()`)
+     *   ist garantiert, dass SQLite nicht committet hat, sodass [preparedPhoto] sofort gelöscht
+     *   werden darf. Tritt ein Fehler nach Eintritt in die Commit-Phase auf (Commit erfolgt oder
+     *   Commit-Status unbekannt), wird [preparedPhoto] niemals gelöscht, sondern nur die
+     *   In-Memory-Reservierung freigegeben.
+     */
+    private suspend fun <T> executeCommitSafePhotoTransaction(
+        preparedPhoto: PreparedPhoto?,
+        block: suspend () -> T,
+    ): T {
+        try {
+            currentCoroutineContext().ensureActive()
+        } catch (c: CancellationException) {
+            preparedPhoto?.let { photoFileStore.rollbackPreparedPhoto(it) }
+            throw c
+        }
+
+        val enteredCommitPhase = AtomicBoolean(false)
+        return withContext(NonCancellable) {
+            val outcome = try {
+                database.withTransaction {
+                    val value = block()
+                    enteredCommitPhase.set(true)
+                    value
+                }
+            } catch (t: Throwable) {
+                if (preparedPhoto != null) {
+                    if (!enteredCommitPhase.get()) {
+                        photoFileStore.rollbackPreparedPhoto(preparedPhoto)
+                    } else {
+                        photoFileStore.releasePreparedPhotoReservation(preparedPhoto)
+                    }
+                }
+                throw t
+            }
+            preparedPhoto?.let { photoFileStore.releasePreparedPhotoReservation(it) }
+            outcome
+        }
+    }
 
     private fun sanitizeCoordinates(latitude: Double?, longitude: Double?): Pair<Double?, Double?> {
         if (latitude == null || longitude == null) return null to null

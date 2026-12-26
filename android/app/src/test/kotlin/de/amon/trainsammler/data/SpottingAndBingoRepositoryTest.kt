@@ -1,7 +1,12 @@
 package de.amon.trainsammler.data
 
 import android.content.Context
+import androidx.room.Room
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.SupportSQLiteStatement
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import de.amon.trainsammler.data.local.TrainSammlerDatabase
@@ -25,13 +30,23 @@ import de.amon.trainsammler.domain.spotting.SpottingError
 import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -560,6 +575,344 @@ class SpottingAndBingoRepositoryTest {
             )
             assertNull(pending.latitude)
             assertNull(pending.longitude)
+        }
+    }
+
+    @Test
+    fun photoIntegrity_postCommitCancellationOnDispatcherSwitch_neverDeletesCommittedPhoto() {
+        runBlocking {
+            spottingRepo.ensureSeeded()
+            val baselineForReplace = spottingRepo.saveSpotting(
+                CreateSpottingRequest(
+                    trainCatalogId = "ice_3neo",
+                    spottedAtEpochMs = 1_700_000_000_000L,
+                    notes = "baseline-before-replace",
+                    photoBytes = jpegV1,
+                ),
+            ).spotting
+
+            val singleThreadExecutor = Executors.newSingleThreadExecutor()
+            val baseDispatcher = singleThreadExecutor.asCoroutineDispatcher()
+            try {
+                fun hasCommittedMarker(marker: String): Boolean =
+                    database.openHelper.readableDatabase
+                        .query("SELECT COUNT(*) FROM spottings WHERE notes = ?", arrayOf<Any>(marker))
+                        .use { cursor -> cursor.moveToFirst() && cursor.getInt(0) > 0 }
+
+                // 1. saveSpotting: cancel caller Job at the exact dispatcher switch AFTER SQLite COMMIT
+                run {
+                    val marker = "det-post-commit-save"
+                    val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
+                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch {
+                        spottingRepo.saveSpotting(
+                            CreateSpottingRequest(
+                                trainCatalogId = "ice_4",
+                                spottedAtEpochMs = 1_700_000_010_000L,
+                                notes = marker,
+                                photoBytes = jpegV1,
+                            ),
+                        )
+                    }
+                    dispatcher.jobToCancelOnPostCommitResume = job
+                    job.join()
+
+                    assertTrue("Post-commit cancellation hook must fire for saveSpotting", dispatcher.triggered.get())
+                    val row = database.spottingDao().getAllSpottings().single { it.notes == marker }
+                    assertNotNull(row.photoFileName)
+                    assertEquals(PhotoReadResult.Found(jpegV1), photoFileStore.readPhoto(row.photoFileName!!))
+                }
+
+                // 2. saveUnidentifiedSpotting: cancel caller Job at the exact dispatcher switch AFTER SQLite COMMIT
+                run {
+                    val marker = "det-post-commit-unidentified"
+                    val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
+                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch {
+                        spottingRepo.saveUnidentifiedSpotting(
+                            CreateUnidentifiedSpottingRequest(
+                                spottedAtEpochMs = 1_700_000_020_000L,
+                                notes = marker,
+                                photoBytes = jpegV2,
+                            ),
+                        )
+                    }
+                    dispatcher.jobToCancelOnPostCommitResume = job
+                    job.join()
+
+                    assertTrue(
+                        "Post-commit cancellation hook must fire for saveUnidentifiedSpotting",
+                        dispatcher.triggered.get(),
+                    )
+                    val row = database.spottingDao().getAllSpottings().single { it.notes == marker }
+                    assertNotNull(row.photoFileName)
+                    assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(row.photoFileName!!))
+                }
+
+                // 3. updateSpotting(PhotoUpdate.Replace): cancel caller Job at dispatcher switch AFTER SQLite COMMIT
+                run {
+                    val marker = "det-post-commit-replace"
+                    val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
+                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch {
+                        spottingRepo.updateSpotting(
+                            UpdateSpottingRequest(
+                                spottingId = baselineForReplace.id,
+                                trainCatalogId = "ice_3neo",
+                                notes = marker,
+                                spottedAtEpochMs = 1_700_000_030_000L,
+                                photoUpdate = PhotoUpdate.Replace(jpegV2),
+                            ),
+                        )
+                    }
+                    dispatcher.jobToCancelOnPostCommitResume = job
+                    job.join()
+
+                    assertTrue(
+                        "Post-commit cancellation hook must fire for updateSpotting",
+                        dispatcher.triggered.get(),
+                    )
+                    val row = database.spottingDao().getSpottingById(baselineForReplace.id)!!
+                    assertEquals(marker, row.notes)
+                    assertNotNull(row.photoFileName)
+                    assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(row.photoFileName!!))
+                    assertEquals(PhotoReadResult.Missing, photoFileStore.readPhoto(baselineForReplace.photoFileName!!))
+                }
+
+                // 4. Pre-commit cancellation (before entering DB transaction): leaves 0 new DB rows and 0 orphan files
+                run {
+                    val countBefore = database.spottingDao().getAllSpottings().size
+                    val filesBefore = photoFileStore.photosDir.listFiles().orEmpty().map { it.name }.toSet()
+                    val preCancelledJob = SupervisorJob().apply { cancel(CancellationException("Pre-cancelled")) }
+                    var threwCancellation = false
+                    try {
+                        withContext(baseDispatcher + preCancelledJob) {
+                            spottingRepo.saveSpotting(
+                                CreateSpottingRequest(
+                                    trainCatalogId = "ice_1",
+                                    spottedAtEpochMs = 1_700_000_040_000L,
+                                    notes = "must-not-commit",
+                                    photoBytes = jpegV1,
+                                ),
+                            )
+                        }
+                    } catch (_: CancellationException) {
+                        threwCancellation = true
+                    }
+                    assertTrue(threwCancellation)
+                    assertEquals(countBefore, database.spottingDao().getAllSpottings().size)
+                    assertEquals(filesBefore, photoFileStore.photosDir.listFiles().orEmpty().map { it.name }.toSet())
+                }
+            } finally {
+                baseDispatcher.close()
+                singleThreadExecutor.shutdownNow()
+            }
+        }
+    }
+
+    @Test
+    fun photoIntegrity_postCommitAndAmbiguousEndTransactionExceptions_neverLoseReferencedPhotos() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val dbFile = tempFolder.newFile("post-commit-fault.db")
+        val failAfterNextSpottingCommit = AtomicBoolean(false)
+        val failAtSetTransactionSuccessful = AtomicBoolean(false)
+
+        val faultFactory = SupportSQLiteOpenHelper.Factory { config ->
+            val delegateHelper = FrameworkSQLiteOpenHelperFactory().create(config)
+            object : SupportSQLiteOpenHelper by delegateHelper {
+                private val spottingWriteInActiveTx = AtomicBoolean(false)
+                private val txDepth = AtomicInteger(0)
+                private val wrappedWritableDb: SupportSQLiteDatabase by lazy {
+                    val realDb = delegateHelper.writableDatabase
+                    object : SupportSQLiteDatabase by realDb {
+                        override fun beginTransaction() {
+                            realDb.beginTransaction()
+                            txDepth.incrementAndGet()
+                        }
+
+                        override fun beginTransactionNonExclusive() {
+                            realDb.beginTransactionNonExclusive()
+                            txDepth.incrementAndGet()
+                        }
+
+                        override fun beginTransactionReadOnly() {
+                            realDb.beginTransactionReadOnly()
+                            txDepth.incrementAndGet()
+                        }
+
+                        override fun compileStatement(sql: String): SupportSQLiteStatement {
+                            if (sql.contains("`spottings`") &&
+                                (sql.startsWith("INSERT") || sql.startsWith("UPDATE"))
+                            ) {
+                                spottingWriteInActiveTx.set(true)
+                            }
+                            return realDb.compileStatement(sql)
+                        }
+
+                        override fun setTransactionSuccessful() {
+                            if (txDepth.get() == 1 &&
+                                spottingWriteInActiveTx.get() &&
+                                failAtSetTransactionSuccessful.compareAndSet(true, false)
+                            ) {
+                                // Outer transaction's setTransactionSuccessful(): `enteredCommitPhase` is already true,
+                                // and throwing here causes Room's outer finally { endTransaction() } to cleanly ROLL BACK!
+                                throw IllegalStateException("Simulated ambiguous commit-phase failure with rollback")
+                            }
+                            realDb.setTransactionSuccessful()
+                        }
+
+                        override fun endTransaction() {
+                            val hadSpottingWrite = spottingWriteInActiveTx.get()
+                            realDb.endTransaction()
+                            val remainingDepth = txDepth.decrementAndGet().coerceAtLeast(0)
+                            txDepth.set(remainingDepth)
+                            if (remainingDepth == 0) {
+                                spottingWriteInActiveTx.set(false)
+                                if (hadSpottingWrite && failAfterNextSpottingCommit.compareAndSet(true, false)) {
+                                    // Durable SQLite COMMIT already succeeded, then an exception escapes endTransaction!
+                                    throw IllegalStateException("Simulated post-commit exception after SQLite COMMIT")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                override val writableDatabase: SupportSQLiteDatabase
+                    get() = wrappedWritableDb
+            }
+        }
+
+        val faultDb = Room.databaseBuilder(context, TrainSammlerDatabase::class.java, dbFile.absolutePath)
+            .openHelperFactory(faultFactory)
+            .build()
+        val faultSeeder = CatalogDataSeeder(faultDb)
+        val faultStore = PhotoFileStore(tempFolder.newFolder("fault_photos"))
+        val faultRepo = SpottingRepository(
+            database = faultDb,
+            seeder = faultSeeder,
+            photoFileStore = faultStore,
+            trainCatalogProvider = { catalog },
+            gamificationRulesProvider = { rules },
+        )
+
+        try {
+            faultRepo.ensureSeeded()
+
+            // 1. saveSpotting throws AFTER SQLite COMMIT -> committed photo MUST remain readable on disk!
+            failAfterNextSpottingCommit.set(true)
+            var saveThrew = false
+            try {
+                faultRepo.saveSpotting(
+                    CreateSpottingRequest(
+                        trainCatalogId = "ice_3neo",
+                        spottedAtEpochMs = 1_700_000_100_000L,
+                        notes = "fault-save",
+                        photoBytes = jpegV1,
+                    ),
+                )
+            } catch (_: IllegalStateException) {
+                saveThrew = true
+            }
+            assertTrue(saveThrew)
+            val savedRow = faultDb.spottingDao().getAllSpottings().single { it.notes == "fault-save" }
+            assertNotNull(savedRow.photoFileName)
+            assertEquals(PhotoReadResult.Found(jpegV1), faultStore.readPhoto(savedRow.photoFileName!!))
+
+            // 2. saveUnidentifiedSpotting throws AFTER SQLite COMMIT -> committed photo MUST remain readable!
+            failAfterNextSpottingCommit.set(true)
+            var unidThrew = false
+            try {
+                faultRepo.saveUnidentifiedSpotting(
+                    CreateUnidentifiedSpottingRequest(
+                        spottedAtEpochMs = 1_700_000_200_000L,
+                        notes = "fault-unidentified",
+                        photoBytes = jpegV2,
+                    ),
+                )
+            } catch (_: IllegalStateException) {
+                unidThrew = true
+            }
+            assertTrue(unidThrew)
+            val unidRow = faultDb.spottingDao().getAllSpottings().single { it.notes == "fault-unidentified" }
+            assertNotNull(unidRow.photoFileName)
+            assertEquals(PhotoReadResult.Found(jpegV2), faultStore.readPhoto(unidRow.photoFileName!!))
+
+            // 3. updateSpotting(Replace) throws AFTER SQLite COMMIT -> newly committed photo MUST remain readable!
+            failAfterNextSpottingCommit.set(true)
+            var updateThrew = false
+            try {
+                faultRepo.updateSpotting(
+                    UpdateSpottingRequest(
+                        spottingId = savedRow.id,
+                        trainCatalogId = "ice_3neo",
+                        notes = "fault-replaced",
+                        spottedAtEpochMs = 1_700_000_300_000L,
+                        photoUpdate = PhotoUpdate.Replace(jpegV2),
+                    ),
+                )
+            } catch (_: IllegalStateException) {
+                updateThrew = true
+            }
+            assertTrue(updateThrew)
+            val replacedRow = faultDb.spottingDao().getSpottingById(savedRow.id)!!
+            assertEquals("fault-replaced", replacedRow.notes)
+            assertNotNull(replacedRow.photoFileName)
+            assertEquals(PhotoReadResult.Found(jpegV2), faultStore.readPhoto(replacedRow.photoFileName!!))
+            // Old replaced photo was also NOT prematurely deleted when commit outcome was ambiguous,
+            // and is cleanly collected by subsequent orphan reconciliation!
+            assertEquals(PhotoReadResult.Found(jpegV1), faultStore.readPhoto(savedRow.photoFileName!!))
+
+            val cleanupAfterPostCommitFault = faultRepo.reconcileOrphanPhotos()
+            assertEquals(listOf(savedRow.photoFileName!!), cleanupAfterPostCommitFault.deletedOrphanPhotos)
+            assertEquals(PhotoReadResult.Found(jpegV2), faultStore.readPhoto(replacedRow.photoFileName!!))
+            assertEquals(PhotoReadResult.Found(jpegV2), faultStore.readPhoto(unidRow.photoFileName!!))
+
+            // 4. Ambiguous commit-phase failure where SQLite actually ROLLED BACK (`enteredCommitPhase == true`,
+            //    `setTransactionSuccessful()` throws -> Room rolls back):
+            //    The still-referenced previous photo (`replacedRow.photoFileName`) MUST remain intact on disk,
+            //    and the unreferenced candidate replacement file is cleaned up on next reconcileOrphanPhotos()!
+            val activePhotoBeforeRollbackFault = replacedRow.photoFileName!!
+            failAtSetTransactionSuccessful.set(true)
+            var ambiguousRollbackThrew = false
+            try {
+                faultRepo.updateSpotting(
+                    UpdateSpottingRequest(
+                        spottingId = savedRow.id,
+                        trainCatalogId = "ice_3neo",
+                        notes = "must-roll-back",
+                        spottedAtEpochMs = 1_700_000_400_000L,
+                        photoUpdate = PhotoUpdate.Replace(jpegV1),
+                    ),
+                )
+            } catch (_: IllegalStateException) {
+                ambiguousRollbackThrew = true
+            }
+            assertTrue(ambiguousRollbackThrew)
+            val afterRollbackRow = faultDb.spottingDao().getSpottingById(savedRow.id)!!
+            assertEquals("fault-replaced", afterRollbackRow.notes)
+            assertEquals(activePhotoBeforeRollbackFault, afterRollbackRow.photoFileName)
+            assertEquals(PhotoReadResult.Found(jpegV2), faultStore.readPhoto(activePhotoBeforeRollbackFault))
+
+            val cleanupAfterRollbackFault = faultRepo.reconcileOrphanPhotos()
+            assertEquals(1, cleanupAfterRollbackFault.deletedOrphanPhotos.size)
+            assertFalse(activePhotoBeforeRollbackFault in cleanupAfterRollbackFault.deletedOrphanPhotos)
+            assertEquals(PhotoReadResult.Found(jpegV2), faultStore.readPhoto(activePhotoBeforeRollbackFault))
+        } finally {
+            faultDb.close()
+        }
+    }
+
+    private class PostCommitCancellingDispatcher(
+        private val delegate: CoroutineDispatcher,
+        private val hasDbCommitted: () -> Boolean,
+    ) : CoroutineDispatcher() {
+        @Volatile
+        var jobToCancelOnPostCommitResume: Job? = null
+        val triggered = AtomicBoolean(false)
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            val target = jobToCancelOnPostCommitResume
+            if (target != null && hasDbCommitted() && triggered.compareAndSet(false, true)) {
+                target.cancel(CancellationException("Deterministic post-commit cancellation before caller resumes"))
+            }
+            delegate.dispatch(context, block)
         }
     }
 
