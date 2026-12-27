@@ -6,7 +6,7 @@ Diese Datei ist die verbindliche Arbeitsanleitung für alle Entwickler und KI-Ag
 
 - **Projekt:** TrainSammler — native, offline-fähige Trainspotting- und Sammler-App für den Bahnverkehr im deutschsprachigen Raum inklusive **DB-Bingo** für ICE- und IC-Fahrten.
 - **iOS (`ios/`):** **Implementiert (Version 2.1)** — Swift 5, SwiftUI (`@Observable`), SwiftData, iOS 17+, Bundle-ID `de.amon.trainSammler`, Xcode & Fastlane.
-- **Android (`android/`):** **WP4 gemerged (`6aba376`); WP5 (Data & Domain Core) umgesetzt auf `feature/android-domain`** (Startversion `2.1.0`) — Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room (`2.7.2` + KSP, `exportSchema = true`), DataStore Preferences (`1.1.7`), `PhotoFileStore`, Domain-Logik (XP, Stats, Suche, DB-Bingo, Backup-Mapper), manuelle DI (`AppContainer`), `minSdk 26`, `targetSdk 36`, Application-ID `de.amon.trainsammler` (Debug: `de.amon.trainsammler.debug`). Fach-UI folgt ab WP6.
+- **Android (`android/`):** **WP4 gemerged (`6aba376`), WP5 (Data & Domain Core) gemerged via PR #4 (`d82dea9`); WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) umgesetzt auf `feature/android-core-ui`** (Startversion `2.1.0`) — Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room (`2.7.2` + KSP, `exportSchema = true`), DataStore Preferences (`1.1.7`, getrennt für `bingo_preferences` und `train_dex_preferences`), `PhotoFileStore`, Domain-Logik, DB-Bingo-Engine, Train-Dex (A+B-Ansichten) & Zugdetailansicht, manuelle DI (`AppContainer`), `minSdk 26`, `targetSdk 36`, Application-ID `de.amon.trainsammler` (Debug: `de.amon.trainsammler.debug`). Schnell-Sichtung (WP6b), Logbuch/Stats/Settings (WP6c) und Bingo-UI/Backup (WP7) folgen.
 - **Gemeinsame Datenbasis (`shared/`):** **Phase B umgesetzt und auf `main` gemerged (`b70f76a`)** — Single Source of Truth für Katalog, Fotos, Bingo-Ereignisse, Regeln, Design-Tokens, Schemas und Golden Test Fixtures.
 
 ## 2. Repository-Struktur
@@ -14,7 +14,7 @@ Diese Datei ist die verbindliche Arbeitsanleitung für alle Entwickler und KI-Ag
 ```text
 .github/workflows/   # Pfadgefilterte CI-Prüfungen (ci-shared.yml, ci-ios.yml, ci-android.yml) & explizite Release-Workflows
 ios/                 # Bestehende native iOS-App (inkl. fastlane/, Gemfile, Tests, SharedSyncManifest.json, ios/AGENTS.md)
-android/             # Native Android-App (WP4 gemerged, WP5 Data & Domain Core auf feature/android-domain, inkl. android/AGENTS.md)
+android/             # Native Android-App (WP4/WP5 gemerged, WP6a auf feature/android-core-ui, inkl. android/AGENTS.md)
 shared/              # Single Source of Truth (Katalog, Fotos, Bingo, Regeln, Tokens, Schemas, Fixtures, shared/AGENTS.md)
 scripts/shared/      # Validierungs-, Sync- & Test-Skripte (validate_shared.py, sync_assets.py, test_shared_tooling.py)
 scripts/ios/         # Aktive iOS-Skripte (generate_project.py, bingo-check/, fetch_v2_1_images.py)
