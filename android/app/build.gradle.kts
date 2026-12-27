@@ -248,6 +248,9 @@ tasks.withType<Test>().configureEach {
             sharedRepoDir = providers.provider { sharedRootDir },
         ),
     )
+    providers.systemProperty("trainsammler.exportScreenshotsDir").orNull?.let { dir ->
+        systemProperty("trainsammler.exportScreenshotsDir", dir)
+    }
 }
 
 dependencies {
@@ -278,6 +281,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -285,6 +289,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core.ktx)
     testImplementation(libs.turbine)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     androidTestImplementation(libs.androidx.test.core.ktx)
     androidTestImplementation(libs.androidx.test.ext.junit)

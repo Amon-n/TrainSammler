@@ -3,6 +3,8 @@ package de.amon.trainsammler.app
 import android.content.Context
 import de.amon.trainsammler.data.local.TrainSammlerDatabase
 import de.amon.trainsammler.data.preferences.DataStoreBingoPreferencesStore
+import de.amon.trainsammler.data.preferences.DataStoreTrainDexPreferencesStore
+import de.amon.trainsammler.data.preferences.TrainDexPreferencesContract
 import de.amon.trainsammler.data.repository.BingoRepository
 import de.amon.trainsammler.data.repository.SharedCatalogRepository
 import de.amon.trainsammler.data.repository.SpottingRepository
@@ -20,18 +22,25 @@ import de.amon.trainsammler.domain.bingo.BingoPreferencesContract
 import de.amon.trainsammler.domain.bingo.BingoRepositoryContract
 import de.amon.trainsammler.domain.model.SharedResourceSummary
 import de.amon.trainsammler.domain.spotting.SpottingRepositoryContract
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
  * Einfache manuelle Dependency Injection ohne Hilt/Dagger.
- * Stellt seit WP5 auch Room-Datenbank, `PhotoFileStore`, Seeder, Repositories,
- * DataStore-Einstellungen und die Factory für `BingoGameEngine` bereit.
+ * Stellt seit WP5 Room-Datenbank, `PhotoFileStore`, Seeder, Repositories,
+ * DataStore-Einstellungen und die Factory für `BingoGameEngine` bereit;
+ * seit WP6a zusätzlich `trainDexPreferencesStore`, `applicationScope` und `startupInitializer`.
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+
+    val applicationScope: CoroutineScope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
 
     val assetSource: SharedAssetSource = AndroidAssetSource(appContext.assets)
     val resourceLoader: SharedResourceLoader = SharedResourceLoader(assetSource)
@@ -85,6 +94,14 @@ class AppContainer(context: Context) {
 
     val bingoRepository: BingoRepositoryContract by lazy {
         BingoRepository(database)
+    }
+
+    val trainDexPreferencesStore: TrainDexPreferencesContract by lazy {
+        DataStoreTrainDexPreferencesStore.create(appContext)
+    }
+
+    val startupInitializer: AppStartupInitializer by lazy {
+        AppStartupInitializer(spottingRepository = spottingRepository)
     }
 
     suspend fun createBingoGameEngine(): BingoGameEngine = withContext(Dispatchers.IO) {

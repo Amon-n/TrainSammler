@@ -22,6 +22,9 @@ data class TrainPhoto(
     val label: String,
     val photographer: String,
     val license: String,
+    val characteristicDescription: String = "",
+    val licenseUrl: String = "",
+    val commonsUrl: String = "",
 )
 
 data class SpotterFeature(
@@ -65,6 +68,7 @@ data class CatalogTrain(
     val searchKeywords: List<String> = emptyList(),
     val galleryAssetNames: List<String> = emptyList(),
     val spotterFeatures: List<SpotterFeature> = emptyList(),
+    val galleryPhotos: List<TrainPhoto> = emptyList(),
 )
 
 data class SharedResourceSummary(

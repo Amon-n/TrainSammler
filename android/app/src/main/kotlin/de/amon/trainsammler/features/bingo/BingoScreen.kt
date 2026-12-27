@@ -13,6 +13,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import de.amon.trainsammler.R
 import de.amon.trainsammler.designsystem.components.FoundationStatusCard
 import de.amon.trainsammler.designsystem.theme.TrainSammlerTheme
 import de.amon.trainsammler.domain.model.SharedResourceSummary
@@ -31,7 +33,7 @@ fun BingoScreen(
         containerColor = colors.canvas,
         topBar = {
             TopAppBar(
-                title = { Text(text = "DB-Bingo") },
+                title = { Text(text = stringResource(R.string.nav_bingo)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.canvas,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
@@ -48,9 +50,9 @@ fun BingoScreen(
         ) {
             item {
                 FoundationStatusCard(
-                    badge = "WP4 · Grundgerüst",
+                    badge = "WP7 · In Vorbereitung",
                     title = "DB-Bingo für ICE- & IC-Fahrten folgt in WP7",
-                    description = "Die gemeinsamen Bingo-Ereignisse aus shared/bingo/incidents.json sind bereits gebündelt und validiert. Brettgenerator (3×3, 4×4, 5×5), Alltagsnah/Chaos-Mix, Feldtausch, Archiv und Share-Cards folgen in WP7.",
+                    description = "Bingo-Engine, Persistenz und 6×1.000-Invariantentests sind seit WP5 vorhanden. Spielfeld-UI (3×3, 4×4, 5×5), Alltagsnah/Chaos-Mix, Feldtausch, Archiv und Share-Cards folgen in WP7.",
                     metrics = listOf(
                         "Ereignisse geladen" to (summary?.bingoIncidentCount?.toString() ?: "—"),
                         "Geltungsbereich" to "ICE / IC",

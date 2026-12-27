@@ -1,38 +1,44 @@
 package de.amon.trainsammler.designsystem.components
 
+import android.content.res.Configuration
 import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.amon.trainsammler.designsystem.theme.TrainSammlerTheme
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val PROGRESS_MILESTONES = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
 
 /**
- * Streckenförmige Fortschrittsanzeige (Parität zu iOS `RailwayProgressTrackView`).
- * Zeigt 5 Haltepunkte bei 0 %, 25 %, 50 %, 75 % und 100 % sowie optional Prozent-Labels.
+ * Schwellen- und Doppelschienen-Fortschrittsanzeige (Parität zum freigegebenen TrainDex-Mockup).
+ * Zeigt zwei parallele Schienen mit vertikalen Schwellen in Signalrot auf dem bereits
+ * befahrenen Abschnitt und gedämpftem Neutralgrau auf dem verbleibenden Abschnitt sowie
+ * klare Haltepunkt-Knoten mit weißem Zentrum bei 0 %, aktueller Position und 100 %.
  */
 @Composable
 fun RailwayProgressTrack(
@@ -68,101 +74,151 @@ fun RailwayProgressTrack(
     }
 
     val percentageInt = (clamped * 100f).roundToInt()
-    val reachedStops = PROGRESS_MILESTONES.count { clamped + 0.0001f >= it }
-    val canvasBg = TrainSammlerTheme.colors.canvas
-    val markerRingColor = TrainSammlerTheme.colors.surface
-    val unreachedStrokeColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val colors = TrainSammlerTheme.colors
+    val isDark = colors.canvas.luminance() < 0.5f
+    val remainingTrackColor = remember(trackColor, colors.progressTrack, isDark) {
+        if (trackColor == colors.progressTrack) {
+            if (isDark) Color(0xFF4C4D59) else Color(0xFFC4C6D0)
+        } else {
+            trackColor
+        }
+    }
+    val nodeCenterColor = Color.White
+    val unreachedCenterColor = if (isDark) colors.surface else Color.White
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
-                contentDescription = "$accessibilityLabel: $percentageInt Prozent, $reachedStops von 5 Haltepunkten erreicht"
+                contentDescription = "$accessibilityLabel: $percentageInt Prozent"
             },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(19.dp),
+                .height(22.dp),
         ) {
-            val edgeInset = 7.5.dp.toPx()
-            val trackHeight = 4.dp.toPx()
-            val stopRadius = 4.5.dp.toPx()
-            val currentRadius = 6.5.dp.toPx()
+            val edgeInset = 8.dp.toPx()
             val usableWidth = (size.width - edgeInset * 2f).coerceAtLeast(0f)
-            val centerY = size.height / 2f
-            val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+            if (usableWidth <= 0f) return@Canvas
 
-            // Durchgehende Schiene (Basis)
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset(edgeInset, centerY - trackHeight / 2f),
-                size = Size(usableWidth, trackHeight),
-                cornerRadius = corner,
+            val centerY = size.height / 2f
+            val railOffset = 2.6.dp.toPx()
+            val railStroke = 1.9.dp.toPx()
+            val sleeperHalfHeight = 5.4.dp.toPx()
+            val sleeperStroke = 1.7.dp.toPx()
+            val sleeperSpacing = 6.2.dp.toPx()
+
+            val currentX = edgeInset + usableWidth * animatedProgress
+            val endX = edgeInset + usableWidth
+
+            // 1. Vertikale Bahnschwellen (unterhalb der Schienen)
+            var sleeperX = edgeInset
+            while (sleeperX <= endX + 0.5f) {
+                val isCompleted = animatedProgress > 0f && sleeperX <= currentX + 0.5f
+                drawLine(
+                    color = if (isCompleted) tint else remainingTrackColor.copy(alpha = 0.85f),
+                    start = Offset(sleeperX, centerY - sleeperHalfHeight),
+                    end = Offset(sleeperX, centerY + sleeperHalfHeight),
+                    strokeWidth = sleeperStroke,
+                    cap = StrokeCap.Round,
+                )
+                sleeperX += sleeperSpacing
+            }
+
+            // 2. Verbleibende Doppelschienen (Neutralgrau)
+            drawLine(
+                color = remainingTrackColor,
+                start = Offset(edgeInset, centerY - railOffset),
+                end = Offset(endX, centerY - railOffset),
+                strokeWidth = railStroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = remainingTrackColor,
+                start = Offset(edgeInset, centerY + railOffset),
+                end = Offset(endX, centerY + railOffset),
+                strokeWidth = railStroke,
+                cap = StrokeCap.Round,
             )
 
-            // Befahrener Abschnitt
+            // 3. Befahrene Doppelschienen (Signalrot)
             if (animatedProgress > 0f) {
-                val activeWidth = (usableWidth * animatedProgress).coerceAtLeast(trackHeight)
-                drawRoundRect(
+                drawLine(
                     color = tint,
-                    topLeft = Offset(edgeInset, centerY - trackHeight / 2f),
-                    size = Size(activeWidth, trackHeight),
-                    cornerRadius = corner,
+                    start = Offset(edgeInset, centerY - railOffset),
+                    end = Offset(currentX, centerY - railOffset),
+                    strokeWidth = railStroke,
+                    cap = StrokeCap.Round,
                 )
-            }
-
-            val isNearStop = PROGRESS_MILESTONES.any { abs(animatedProgress - it) < 0.018f }
-
-            // 5 Haltepunkte
-            PROGRESS_MILESTONES.forEach { stop ->
-                val stopX = edgeInset + usableWidth * stop
-                val isReached = animatedProgress + 0.0001f >= stop
-                val isCurrentStop = abs(animatedProgress - stop) < 0.018f
-                val radius = if (isCurrentStop) currentRadius else stopRadius
-
-                if (isCurrentStop && animatedProgress > 0f) {
-                    drawCircle(
-                        color = tint.copy(alpha = 0.24f),
-                        radius = radius + 3.dp.toPx(),
-                        center = Offset(stopX, centerY),
-                    )
-                }
-
-                drawCircle(
-                    color = if (isReached) tint else canvasBg,
-                    radius = radius,
-                    center = Offset(stopX, centerY),
-                )
-                drawCircle(
-                    color = if (isReached) markerRingColor else unreachedStrokeColor,
-                    radius = radius,
-                    center = Offset(stopX, centerY),
-                    style = Stroke(width = if (isCurrentStop) 2.dp.toPx() else 1.5.dp.toPx()),
-                )
-            }
-
-            // Aktueller Punkt zwischen zwei Haltepunkten
-            if (!isNearStop) {
-                val currentX = edgeInset + usableWidth * animatedProgress
-                drawCircle(
-                    color = tint.copy(alpha = 0.24f),
-                    radius = currentRadius + 3.dp.toPx(),
-                    center = Offset(currentX, centerY),
-                )
-                drawCircle(
+                drawLine(
                     color = tint,
-                    radius = currentRadius,
-                    center = Offset(currentX, centerY),
-                )
-                drawCircle(
-                    color = markerRingColor,
-                    radius = currentRadius,
-                    center = Offset(currentX, centerY),
-                    style = Stroke(width = 2.dp.toPx()),
+                    start = Offset(edgeInset, centerY + railOffset),
+                    end = Offset(currentX, centerY + railOffset),
+                    strokeWidth = railStroke,
+                    cap = StrokeCap.Round,
                 )
             }
+
+            // 4. Haltepunkt-Knoten bei 0 % (Start) und 100 % (Ziel)
+            val endNodeRadius = 4.6.dp.toPx()
+            val endNodeStroke = 2.dp.toPx()
+            val isEndReached = animatedProgress >= 0.999f
+
+            // Start-Knoten (0 %)
+            drawCircle(
+                color = nodeCenterColor,
+                radius = endNodeRadius,
+                center = Offset(edgeInset, centerY),
+            )
+            drawCircle(
+                color = tint,
+                radius = endNodeRadius,
+                center = Offset(edgeInset, centerY),
+                style = Stroke(width = endNodeStroke),
+            )
+
+            // End-Knoten (100 %)
+            drawCircle(
+                color = if (isEndReached) nodeCenterColor else unreachedCenterColor,
+                radius = endNodeRadius,
+                center = Offset(endX, centerY),
+            )
+            drawCircle(
+                color = if (isEndReached) tint else remainingTrackColor,
+                radius = endNodeRadius,
+                center = Offset(endX, centerY),
+                style = Stroke(width = endNodeStroke),
+            )
+
+            // 5. Aktueller Fortschrittsknoten
+            val isBetweenEnds = animatedProgress in 0.015f..0.985f
+            val activeX = when {
+                isBetweenEnds -> currentX
+                animatedProgress >= 0.985f -> endX
+                else -> edgeInset
+            }
+            val activeOuterRadius = if (isBetweenEnds) 6.2.dp.toPx() else 5.8.dp.toPx()
+            val activeInnerRadius = 2.4.dp.toPx()
+
+            if (animatedProgress > 0f) {
+                drawCircle(
+                    color = tint.copy(alpha = if (isDark) 0.28f else 0.18f),
+                    radius = activeOuterRadius + 3.dp.toPx(),
+                    center = Offset(activeX, centerY),
+                )
+            }
+            drawCircle(
+                color = tint,
+                radius = activeOuterRadius,
+                center = Offset(activeX, centerY),
+            )
+            drawCircle(
+                color = nodeCenterColor,
+                radius = activeInnerRadius,
+                center = Offset(activeX, centerY),
+            )
         }
 
         if (showMilestoneLabels) {
@@ -182,6 +238,32 @@ fun RailwayProgressTrack(
                     }
                 }
             }
+        }
+    }
+}
+
+@Preview(name = "RailwayProgressTrack Light", showBackground = true)
+@Preview(
+    name = "RailwayProgressTrack Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun RailwayProgressTrackPreview() {
+    val isDark = (LocalConfiguration.current.uiMode and
+        Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    TrainSammlerTheme(darkTheme = isDark) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TrainSammlerTheme.colors.canvas)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            RailwayProgressTrack(progress = 0f, showMilestoneLabels = true)
+            RailwayProgressTrack(progress = 0.28f)
+            RailwayProgressTrack(progress = 0.62f, showMilestoneLabels = true)
+            RailwayProgressTrack(progress = 1f)
         }
     }
 }

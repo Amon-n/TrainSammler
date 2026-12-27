@@ -37,7 +37,7 @@ fun StatisticsScreen(
         containerColor = colors.canvas,
         topBar = {
             TopAppBar(
-                title = { Text(text = "Statistiken") },
+                title = { Text(text = stringResource(R.string.nav_statistics)) },
                 actions = {
                     IconButton(onClick = onOpenSettings) {
                         Icon(
@@ -63,9 +63,9 @@ fun StatisticsScreen(
         ) {
             item {
                 FoundationStatusCard(
-                    badge = "WP4 · Grundgerüst",
-                    title = "XP, Ränge & Achievements folgen in WP5/WP6",
-                    description = "Die gemeinsamen Gamification-Regeln aus shared/rules/gamification.json sind bereits eingebunden und validiert. Berechnung, Kategorie-Fortschritt und Achievements folgen in WP5/WP6.",
+                    badge = "WP6c · In Vorbereitung",
+                    title = "Statistiken, Ränge & Achievements folgen in WP6c",
+                    description = "XP-Berechnung (`SpottingXpCalculator`) und Statistik-Domäne (`StatsCalculator`) sind seit WP5 vorhanden. Die Übersicht für XP, Ränge, Kategorie-Fortschritt und Achievements folgt in WP6c.",
                     metrics = listOf(
                         "Ränge (shared/)" to (summary?.rankCount?.toString() ?: "—"),
                         "Achievements (shared/)" to (summary?.achievementCount?.toString() ?: "—"),

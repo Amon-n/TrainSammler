@@ -1,27 +1,48 @@
 package de.amon.trainsammler.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination
@@ -31,10 +52,14 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import de.amon.trainsammler.R
+import de.amon.trainsammler.designsystem.icons.TrainSammlerIcons
 import de.amon.trainsammler.designsystem.theme.TrainSammlerTheme
 import de.amon.trainsammler.domain.model.SharedResourceSummary
 import de.amon.trainsammler.navigation.SettingsRoute
+import de.amon.trainsammler.navigation.SpottingRoute
 import de.amon.trainsammler.navigation.TopLevelDestination
+import de.amon.trainsammler.navigation.TrainDetailRoute
 import de.amon.trainsammler.navigation.TrainSammlerNavHost
 
 private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
@@ -47,9 +72,20 @@ private fun NavHostController.navigateToTopLevel(destination: TopLevelDestinatio
     }
 }
 
+private fun NavHostController.navigateToSpotting() {
+    navigate(SpottingRoute) {
+        launchSingleTop = true
+    }
+}
+
 private fun NavDestination?.isDestinationSelected(destination: TopLevelDestination): Boolean {
     if (this == null) return false
     return hierarchy.any { it.hasRoute(destination.routeClass) }
+}
+
+private fun NavDestination?.shouldHideNavigationChrome(): Boolean {
+    if (this == null) return false
+    return hasRoute<SettingsRoute>() || hasRoute<TrainDetailRoute>()
 }
 
 @Composable
@@ -59,7 +95,7 @@ fun TrainSammlerApp(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val isSettingsRoute = currentDestination?.hasRoute<SettingsRoute>() == true
+    val hideChrome = currentDestination.shouldHideNavigationChrome()
     val colors = TrainSammlerTheme.colors
 
     val summary by produceState<SharedResourceSummary?>(initialValue = null, appContainer) {
@@ -70,10 +106,16 @@ fun TrainSammlerApp(
         val useNavigationRail = maxWidth >= 600.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
-            if (useNavigationRail && !isSettingsRoute) {
+            if (useNavigationRail && !hideChrome) {
                 NavigationRail(
                     modifier = Modifier.fillMaxHeight(),
                     containerColor = colors.surface,
+                    header = {
+                        SpottingFabButton(
+                            onClick = { navController.navigateToSpotting() },
+                            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                        )
+                    },
                 ) {
                     TopLevelDestination.entries.forEach { destination ->
                         val selected = currentDestination.isDestinationSelected(destination)
@@ -111,41 +153,12 @@ fun TrainSammlerApp(
                 containerColor = colors.canvas,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
-                    if (!useNavigationRail && !isSettingsRoute) {
-                        NavigationBar(
-                            containerColor = colors.surface,
-                            tonalElevation = 0.dp,
-                        ) {
-                            TopLevelDestination.entries.forEach { destination ->
-                                val selected = currentDestination.isDestinationSelected(destination)
-                                val label = stringResource(destination.labelRes)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navController.navigateToTopLevel(destination) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = destination.icon,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                    alwaysShowLabel = true,
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = colors.brandText,
-                                        selectedTextColor = colors.brandText,
-                                        indicatorColor = colors.brandFill.copy(alpha = 0.14f),
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    ),
-                                )
-                            }
-                        }
+                    if (!useNavigationRail && !hideChrome) {
+                        TrainSammlerBottomBar(
+                            currentDestination = currentDestination,
+                            onSelectDestination = { navController.navigateToTopLevel(it) },
+                            onSpotClick = { navController.navigateToSpotting() },
+                        )
                     }
                 },
             ) { innerPadding ->
@@ -159,6 +172,165 @@ fun TrainSammlerApp(
                         .consumeWindowInsets(innerPadding),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TrainSammlerBottomBar(
+    currentDestination: NavDestination?,
+    onSelectDestination: (TopLevelDestination) -> Unit,
+    onSpotClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TrainSammlerTheme.colors
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = colors.surface,
+        tonalElevation = 0.dp,
+    ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = colors.borderSubtle,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                BottomBarItem(
+                    destination = TopLevelDestination.CATALOG,
+                    selected = currentDestination.isDestinationSelected(TopLevelDestination.CATALOG),
+                    onClick = { onSelectDestination(TopLevelDestination.CATALOG) },
+                    modifier = Modifier.weight(1f),
+                )
+                BottomBarItem(
+                    destination = TopLevelDestination.LOGBOOK,
+                    selected = currentDestination.isDestinationSelected(TopLevelDestination.LOGBOOK),
+                    onClick = { onSelectDestination(TopLevelDestination.LOGBOOK) },
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SpottingFabButton(onClick = onSpotClick)
+                }
+                BottomBarItem(
+                    destination = TopLevelDestination.BINGO,
+                    selected = currentDestination.isDestinationSelected(TopLevelDestination.BINGO),
+                    onClick = { onSelectDestination(TopLevelDestination.BINGO) },
+                    modifier = Modifier.weight(1f),
+                )
+                BottomBarItem(
+                    destination = TopLevelDestination.STATISTICS,
+                    selected = currentDestination.isDestinationSelected(TopLevelDestination.STATISTICS),
+                    onClick = { onSelectDestination(TopLevelDestination.STATISTICS) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBarItem(
+    destination: TopLevelDestination,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TrainSammlerTheme.colors
+    val label = stringResource(destination.labelRes)
+    val contentColor = if (selected) {
+        colors.brandText
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Column(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .semantics {
+                this.selected = selected
+                this.role = Role.Tab
+            }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(48.dp)
+                .height(30.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(
+                    if (selected) colors.brandFill.copy(alpha = 0.14f) else Color.Transparent,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = destination.icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SpottingFabButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TrainSammlerTheme.colors
+    val shape = RoundedCornerShape(18.dp)
+    val spottingLabel = stringResource(R.string.nav_spotting)
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .size(56.dp)
+            .semantics {
+                contentDescription = spottingLabel
+                role = Role.Button
+            },
+        shape = shape,
+        color = colors.brandFill,
+        contentColor = Color.White,
+        shadowElevation = 4.dp,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = TrainSammlerIcons.Plus,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
+            )
         }
     }
 }

@@ -2,12 +2,32 @@
 <resources>
     <string name="app_name">TrainSammler</string>
 
-    <string name="nav_spotting">Spotten</string>
+    <string name="nav_spotting">Sichtung erfassen</string>
     <string name="nav_catalog">Train-Dex</string>
     <string name="nav_bingo">DB-Bingo</string>
     <string name="nav_logbook">Logbuch</string>
-    <string name="nav_statistics">Statistiken</string>
+    <string name="nav_statistics">Statistik</string>
     <string name="nav_settings">Einstellungen</string>
+
     <string name="cd_back">Zurück</string>
     <string name="cd_open_settings">Einstellungen öffnen</string>
+    <string name="cd_search">Suchen</string>
+    <string name="cd_sort">Sortieren</string>
+    <string name="cd_clear">Eingabe löschen</string>
+    <string name="cd_close">Schließen</string>
+    <string name="cd_grid_view">Rasteransicht</string>
+    <string name="cd_list_view">Listenansicht</string>
+    <string name="cd_open_in_new">Im Browser öffnen</string>
+
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="action_reset_filters">Filter zurücksetzen</string>
+
+    <string name="status_discovered">Entdeckt</string>
+    <string name="status_missing">Fehlt</string>
+    <string name="status_loading">Wird geladen …</string>
+
+    <string name="rarity_common">Häufig</string>
+    <string name="rarity_uncommon">Besonders</string>
+    <string name="rarity_rare">Selten</string>
+    <string name="rarity_legendary">Legendär</string>
 </resources>
