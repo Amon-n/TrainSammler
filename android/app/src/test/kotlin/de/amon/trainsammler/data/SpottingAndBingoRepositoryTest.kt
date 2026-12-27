@@ -37,6 +37,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -603,7 +604,7 @@ class SpottingAndBingoRepositoryTest {
                 run {
                     val marker = "det-post-commit-save"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch {
+                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
                         spottingRepo.saveSpotting(
                             CreateSpottingRequest(
                                 trainCatalogId = "ice_4",
@@ -614,6 +615,7 @@ class SpottingAndBingoRepositoryTest {
                         )
                     }
                     dispatcher.jobToCancelOnPostCommitResume = job
+                    job.start()
                     job.join()
 
                     assertTrue("Post-commit cancellation hook must fire for saveSpotting", dispatcher.triggered.get())
@@ -626,7 +628,7 @@ class SpottingAndBingoRepositoryTest {
                 run {
                     val marker = "det-post-commit-unidentified"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch {
+                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
                         spottingRepo.saveUnidentifiedSpotting(
                             CreateUnidentifiedSpottingRequest(
                                 spottedAtEpochMs = 1_700_000_020_000L,
@@ -636,6 +638,7 @@ class SpottingAndBingoRepositoryTest {
                         )
                     }
                     dispatcher.jobToCancelOnPostCommitResume = job
+                    job.start()
                     job.join()
 
                     assertTrue(
@@ -651,7 +654,7 @@ class SpottingAndBingoRepositoryTest {
                 run {
                     val marker = "det-post-commit-replace"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch {
+                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
                         spottingRepo.updateSpotting(
                             UpdateSpottingRequest(
                                 spottingId = baselineForReplace.id,
@@ -663,6 +666,7 @@ class SpottingAndBingoRepositoryTest {
                         )
                     }
                     dispatcher.jobToCancelOnPostCommitResume = job
+                    job.start()
                     job.join()
 
                     assertTrue(
