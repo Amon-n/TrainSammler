@@ -57,12 +57,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -311,11 +313,31 @@ private fun CatalogReadyContent(
     val spacing = TrainSammlerTheme.spacing
     val fontScale = LocalDensity.current.fontScale
 
-    // Beide Scroll-Zustände bleiben erhalten, damit Raster <-> Liste denselben Anker-Zug behält.
+    // Beide Scroll-Zustände bleiben erhalten, damit Raster <-> Liste denselben Anker-Zug behält
+    // und die Rücknavigation aus den Zugdetails die Scrollposition wiederherstellt.
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
     var pendingAnchorCatalogId by remember { mutableStateOf<String?>(null) }
     var previousViewMode by remember { mutableStateOf(state.viewMode) }
+
+    val filterSignature = remember(
+        state.selectedCategory,
+        state.onlyUnspotted,
+        state.searchQuery,
+        state.sortOption,
+    ) {
+        "${state.selectedCategory?.jsonValue.orEmpty()}|${state.onlyUnspotted}|" +
+            "${state.searchQuery.trim()}|${state.sortOption.name}"
+    }
+    var previousFilterSignature by rememberSaveable { mutableStateOf(filterSignature) }
+
+    LaunchedEffect(filterSignature) {
+        if (previousFilterSignature != filterSignature) {
+            previousFilterSignature = filterSignature
+            gridState.scrollToItem(0)
+            listState.scrollToItem(0)
+        }
+    }
 
     val handleViewModeChange: (TrainDexViewMode) -> Unit = { targetMode ->
         if (targetMode != state.viewMode) {
@@ -691,69 +713,122 @@ private fun CategoryFilterRow(
 ) {
     val colors = TrainSammlerTheme.colors
     val spacing = TrainSammlerTheme.spacing
+    val selectedIndex = if (selectedCategory == null) {
+        0
+    } else {
+        TrainCategory.entries.indexOf(selectedCategory) + 1
+    }
+    val initialFirstVisibleIndex = if (selectedIndex >= TrainCategory.entries.size) {
+        (selectedIndex - 2).coerceAtLeast(0)
+    } else {
+        0
+    }
+    val rowState = rememberLazyListState(initialFirstVisibleItemIndex = initialFirstVisibleIndex)
 
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-    ) {
-        item(key = "all") {
-            val isSelected = selectedCategory == null
-            FilterChip(
-                selected = isSelected,
-                onClick = { onCategorySelected(null) },
-                label = {
-                    Text(
-                        text = "Alle",
-                        maxLines = 1,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    )
-                },
-                shape = CircleShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = colors.brandFill,
-                    selectedLabelColor = Color.White,
-                    containerColor = colors.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
+    LaunchedEffect(selectedIndex) {
+        val layoutInfo = rowState.layoutInfo
+        val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
+        val isFullyVisible = itemInfo != null &&
+            itemInfo.offset >= layoutInfo.viewportStartOffset &&
+            (itemInfo.offset + itemInfo.size) <= layoutInfo.viewportEndOffset
+        if (!isFullyVisible) {
+            rowState.animateScrollToItem(index = selectedIndex)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        LazyRow(
+            state = rowState,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item(key = "all") {
+                val isSelected = selectedCategory == null
+                FilterChip(
                     selected = isSelected,
-                    borderColor = colors.borderSubtle,
-                    selectedBorderColor = colors.brandFill,
-                    borderWidth = 1.dp,
-                ),
+                    onClick = { onCategorySelected(null) },
+                    label = {
+                        Text(
+                            text = "Alle",
+                            maxLines = 1,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colors.brandFill,
+                        selectedLabelColor = Color.White,
+                        containerColor = colors.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = colors.borderSubtle,
+                        selectedBorderColor = colors.brandFill,
+                        borderWidth = 1.dp,
+                    ),
+                )
+            }
+            listItems(
+                items = TrainCategory.entries,
+                key = { it.jsonValue },
+            ) { category ->
+                val isSelected = selectedCategory == category
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onCategorySelected(if (isSelected) null else category) },
+                    label = {
+                        Text(
+                            text = category.chipLabel,
+                            maxLines = 1,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colors.brandFill,
+                        selectedLabelColor = Color.White,
+                        containerColor = colors.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = colors.borderSubtle,
+                        selectedBorderColor = colors.brandFill,
+                        borderWidth = 1.dp,
+                    ),
+                )
+            }
+        }
+
+        if (rowState.canScrollBackward) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(22.dp)
+                    .height(48.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(colors.canvas, Color.Transparent),
+                        ),
+                    ),
             )
         }
-        listItems(
-            items = TrainCategory.entries,
-            key = { it.jsonValue },
-        ) { category ->
-            val isSelected = selectedCategory == category
-            FilterChip(
-                selected = isSelected,
-                onClick = { onCategorySelected(if (isSelected) null else category) },
-                label = {
-                    Text(
-                        text = category.chipLabel,
-                        maxLines = 1,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    )
-                },
-                shape = CircleShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = colors.brandFill,
-                    selectedLabelColor = Color.White,
-                    containerColor = colors.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = colors.borderSubtle,
-                    selectedBorderColor = colors.brandFill,
-                    borderWidth = 1.dp,
-                ),
+
+        if (rowState.canScrollForward) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(24.dp)
+                    .height(48.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, colors.canvas),
+                        ),
+                    ),
             )
         }
     }

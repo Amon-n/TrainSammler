@@ -26,8 +26,8 @@ import de.amon.trainsammler.domain.model.SharedResourceSummary
 @Composable
 fun SpottingScreen(
     summary: SharedResourceSummary?,
-    onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onNavigateBack: (() -> Unit)? = null,
 ) {
     val colors = TrainSammlerTheme.colors
     val spacing = TrainSammlerTheme.spacing

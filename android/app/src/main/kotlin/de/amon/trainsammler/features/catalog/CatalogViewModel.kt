@@ -220,7 +220,7 @@ class CatalogViewModel(
             val activeTrains = snapshot.trains.filter { it.catalogId != legacyId }
             val stateByCatalogId = trainStates.associateBy { it.catalogId }
             val spottingsByCatalogId = spottings
-                .filter { it.trainCatalogId != null && it.trainCatalogId != legacyId }
+                .filter { !it.isUnidentified && it.trainCatalogId != null && it.trainCatalogId != legacyId }
                 .groupBy { it.trainCatalogId!! }
 
             val itemByCatalogId = activeTrains.associate { train ->

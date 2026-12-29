@@ -1,7 +1,7 @@
 # Android (`android/`)
 
 > **Status: WP6a — Designsystem, Navigation, Train-Dex & Zugdetailansicht umgesetzt (Branch `feature/android-core-ui`; WP4 gemerged via PR #3 `6aba376`, WP5 gemerged via PR #4 `d82dea9`).**
-> Kombiniertes Train-Dex-Layout (A: Sammelraster als Standard + B: Fahrkartenliste, persistent in `train_dex_preferences`), Zugdetailansicht mit Galerie & Bildnachweis-Sheet, 4-Tab-Navigation mit zentralem Signalrot-`+`-Button (`NavigationRail` ab 600 dp), asynchroner App-Start-Init (`ensureSeeded` → `reconcileOrphanPhotos`), WP5-Race-Condition-Testkorrektur (30/30) sowie 136/136 ausgeführte Tests + 8/8 opt-in Screenshot-Exporte. WP6b/WP6c folgen.
+> Kombiniertes Train-Dex-Layout (A: Sammelraster als Standard + B: Fahrkartenliste, persistent in `train_dex_preferences`), Zugdetailansicht mit Galerie, Titelbild-Umschaltung & Bildnachweis-Sheet, 4-Tab-Navigation mit zentralem Signalrot-`+`-Button (`NavigationRail` ab 600 dp), asynchroner App-Start-Init (`ensureSeeded` → `reconcileOrphanPhotos`), WP5-Race-Condition-Testkorrektur (30/30) sowie 139/139 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte (inkl. vollständiger App-Shell in Light & Dark). WP6b (Sichtungserfassung & Logbuch) und WP6c (Statistiken & Einstellungen) folgen.
 
 ---
 
@@ -141,7 +141,7 @@ android/
         │   │   │   └── features/         # catalog (+ TrainCoverResolver), detail (Galerie/Sheet/Lightbox), temp: spotting, logbook, bingo, statistics
         │   └── res/                      # Adaptive Icon, Themes (Light/Dark), Strings, Backup-Regeln
         ├── androidTest/                  # Instrumentierte Room-Tests (kompiliert, lokal nicht ausgeführt)
-        └── test/                         # 144 Tests (136 standardmäßig ausgeführt + 8 opt-in ScreenshotExportTest)
+        └── test/                         # 152 Tests (139 standardmäßig ausgeführt + 13 opt-in ScreenshotExportTest)
 ```
 
 ---
@@ -197,8 +197,8 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 ### UI-Komponenten & Einstiegspunkte für WP6b / WP6c
 - **Designsystem (`designsystem/components/`):** `RailwayProgressTrack` (Doppelschiene + Schwellen + Knoten), `TrainPhotoImage` (`customCoverFile`-Fallback, `BiasAlignment`, Graustufen, `maxSizePx`), `RarityBadge`, `DiscoveryStatusBadge`, `TrainGridCard`, `TrainTicketListCard` (inkl. `HorizontalRailwayTicketShape`), `StateViews` (Loading/Empty/Error). Icons in `TrainSammlerIcons.kt`.
 - **Train-Dex & Detail (`features/catalog/`, `features/detail/`):** `CatalogScreen`/`CatalogScreenContent`, `CatalogViewModel`, `TrainCoverResolver` (3-Byte-JPEG-Header-Prüfung ohne Bitmap-Caching), `TrainDetailScreen`/`TrainDetailScreenContent`, `TrainDetailViewModel`, `PhotoAttributionSheet` (`http`/`https`-geprüftes `Intent.ACTION_VIEW` ohne `INTERNET`-Berechtigung), `PhotoLightboxDialog`.
-- **Hook für WP6b (Schnell-Sichtung):** `TrainDetailScreen` bietet `onSpotTrain(catalogId: String)` und navigiert auf `SpottingRoute` (temporärer Entwicklungsscreen über den zentralen Signalrot-`+`-Button in `TrainSammlerApp` bzw. `TrainSammlerNavHost`). WP6b bindet dort Kamera, Photo Picker, Standort, Tz-Eingabe und `spottingRepository.saveSpotting(...)` / `saveUnidentifiedSpotting(...)` an.
-- **Einstieg für WP6c (Logbuch, Statistiken & Settings):** `LogbookScreen`, `StatisticsScreen` und `SettingsRoute` sind in `TrainSammlerNavHost` bzw. `TopLevelDestination` verdrahtet und nutzen `spottingRepository`, `StatsCalculator`, `SpottingXpCalculator` und `catalogRepository`.
+- **Hook für WP6b (Sichtungserfassung & Logbuch):** `TrainDetailScreen` bietet `onSpotTrain(catalogId: String)` und navigiert auf `SpottingRoute` (temporärer Entwicklungsscreen über den zentralen Signalrot-`+`-Button in `TrainSammlerApp` bzw. `TrainSammlerNavHost`); `LogbookScreen` ist als Tab in `TopLevelDestination` verdrahtet. WP6b bindet dort Kamera, Photo Picker, Standort, Tz-Eingabe, unbestimmte Sichtungen (0 XP), chronologische Logbuch-Liste, Nachbestimmung und `BR 423 / 430`-Altbestandsklärung an `spottingRepository` an.
+- **Einstieg für WP6c (Statistiken & Einstellungen):** `StatisticsScreen` und `SettingsRoute` sind in `TrainSammlerNavHost` bzw. `TopLevelDestination` verdrahtet und nutzen `spottingRepository`, `StatsCalculator`, `SpottingXpCalculator` und `catalogRepository`.
 
 ### Zentrale Domänen- & Datenschichten
 - **`SpottingRepositoryContract` (`domain/spotting/`):** `observeAllSpottings()`, `observeTrainStates()`, `ensureSeeded()`, `saveSpotting(CreateSpottingRequest)`, `saveUnidentifiedSpotting(CreateUnidentifiedSpottingRequest)`, `identifySpotting(IdentifySpottingRequest)`, `updateSpotting(UpdateSpottingRequest)`, `deleteSpotting(spottingId)`, `setCustomCover(trainCatalogId, spottingId)`, `clearCustomCover(trainCatalogId)`, `reconcileOrphanPhotos(minTempAgeMs)`. Fehler als sealed `SpottingError`.
@@ -213,16 +213,16 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ## 9. Verifikation & bekannte Einschränkungen (WP6a)
 
-- **Bestätigt (lokal, OpenJDK 17):** **144 Tests gesamt (136 ausgeführt, 8 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 8/8 ausgeführt** (Robolectric Native Graphics, echte PNG-Exports von Raster/Liste Light & Dark, Detail, Bildnachweis, Leerzustand & großer Schrift), **WP5-Race-Condition-Stresstest 30/30 bestanden** (`--rerun-tasks`), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 37 Warnungen** (`GradleDependency`: 16, `NewerVersionAvailable`: 8, `UnusedResources`: 7, `AndroidGradlePluginVersion`: 2, `ModifierParameter`: 2, `UseKtx`: 2), `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (`app-debug.apk`: 46.753.667 Bytes, `app-release-unsigned.apk`: 34.719.181 Bytes, jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
-- **Noch nicht umgesetzt:** Schnell-Sichtung mit Kamera/Photo Picker/Standort (WP6b), Logbuch-Liste/Stats/Settings (WP6c), DB-Bingo-UI/Share-Cards/SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
+- **Bestätigt (lokal, OpenJDK 17):** **152 Tests gesamt (139 ausgeführt, 13 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 13/13 ausgeführt** (Robolectric Native Graphics, echte PNG-Exports inkl. vollständiger `TrainSammlerApp`-Navigation mit Bottom-Bar & zentralem `+` in Light & Dark, Raster/Liste, Detail Light & Dark, Bildnachweis, Kategorie-Leerzustand & großer Schrift), **WP5-Race-Condition-Stresstest 30/30 bestanden** (`--rerun-tasks`), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 26 reine Dependency-/AGP-Versionshinweise (0 Projektcode-Warnungen)**, `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
+- **Noch nicht umgesetzt:** Sichtungserfassung & Logbuch (WP6b), Statistiken & Einstellungen (WP6c), DB-Bingo-UI/Share-Cards/SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
 - **Lokal nicht ausgeführt / Grenzen:** Instrumentierungslauf von `TrainSammlerDatabaseInstrumentedTest.kt` (kein Gerät/Emulator), interaktive Geräteprüfung (inkl. TalkBack, echte Gesten, Scroll-Performance auf Zielhardware) und echte GitHub-Actions-Läufe für `feature/android-core-ui`.
 
 ---
 
 ## 10. Nächste Arbeitspakete
 
-- **WP6b:** Schnell-Sichtung (Kamera, Photo Picker, Standort, manuelle Ortsangabe, Tz-Eingabe, „später bestimmen“).
-- **WP6c:** Logbuch-Liste (inkl. Nachbestimmung & BR 423/430-Altbestand), Statistiken, Achievements & Einstellungen.
+- **WP6b:** Sichtungserfassung (Kamera, Photo Picker, Standort, manuelle Ortsangabe, Tz-Eingabe, „später bestimmen“) & Logbuch (chronologische Liste, Nachbestimmung, `BR 423 / 430`-Altbestand).
+- **WP6c:** Statistiken (XP, Ränge, Kategorie-Fortschritt, 14 Achievements) & Einstellungen.
 - **WP7:** DB-Bingo-UI, Share-Cards & SAF-Backup v2/v1.
 - **WP8:** Karte (MapLibre + OpenFreeMap nach Datenschutzprüfung), Offline & Barrierefreiheit.
 - **WP9:** Google Play Internal Testing, Signing, `release-android.yml` & Geräteabnahme.

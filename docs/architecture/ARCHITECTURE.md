@@ -3,9 +3,9 @@
 Dieses Dokument beschreibt den **aktuellen Ist-Stand (iOS 2.1)** sowie die **beschlossene Zielarchitektur** für das gemeinsame Monorepo mit nativer iOS- und geplanter nativer Android-App.
 
 > **Status-Kennzeichnung:**
-> - **Implementiert:** Bestehende iOS-App (Version 2.1) unter `ios/`, Phase-A-Monorepo-Struktur (`e866c55`) sowie Phase B (`shared/`, `scripts/shared/`, `ci-shared.yml`, iOS-Anbindung, gemerged auf `main` in `b70f76a`). Android-Grundgerüst (**WP4**) umgesetzt auf Branch `feature/android-foundation` (noch nicht auf `main` gemerged).
+> - **Implementiert:** Bestehende iOS-App (Version 2.1) unter `ios/`, Phase-A-Monorepo-Struktur (`e866c55`), Phase B (`shared/`, `scripts/shared/`, `ci-shared.yml`, iOS-Anbindung, gemerged auf `main` in `b70f76a`), Android-Grundgerüst **WP4** (`6aba376`) und Android Data & Domain Core **WP5** (`d82dea9`) auf `main` sowie **WP6a** (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf Branch `feature/android-core-ui`.
 > - **Beschlossene Zielarchitektur:** Verbindliche Entscheidungen für die kommenden Phasen.
-> - **Geplant:** Noch nicht umgesetzte Android-Arbeitspakete (WP5–WP9).
+> - **Geplant:** Noch nicht umgesetzte Android-Arbeitspakete (WP6b–WP9).
 > - **Offen:** Vor Implementierung bzw. Release noch abschließend zu klären.
 
 ---
@@ -77,7 +77,7 @@ trainsammler/
 - **CI (pfadgefiltert mit zuverlässigem Gate):**
   - `.github/workflows/ci-shared.yml` (auf `feature/shared-catalog`) läuft bei PRs/Pushes auf `main` und `workflow_dispatch`, prüft betroffene Pfade (`shared/`, `scripts/shared/`, `ios/Assets.xcassets/`, `ios/SharedSyncManifest.json`, `ATTRIBUTION.md`, `ci-shared.yml`), führt `validate_shared.py`, `sync_assets.py --check` und `test_shared_tooling.py --require-shared` auf Ubuntu (Python 3.12) aus und schließt immer über den Gate-Job **`Shared CI Gate`** ab.
   - `.github/workflows/ci-ios.yml` läuft bei PRs/Pushes auf `main`, prüft geänderte Pfade in einem leichten Ubuntu-Job (`changes`), führt `ios-build-and-test` nur bei relevanten Änderungen aus (`ios/**`, `scripts/ios/**`, `scripts/shared/**`, `shared/**`, `ATTRIBUTION.md`, eigene Workflow-Dateien sowie `ci-shared.yml` / `release-ios.yml`), prüft darin zuerst `validate_shared.py` und `sync_assets.py --check` vor dem Xcode-Build und schließt immer über den Gate-Job **`iOS CI Gate`** ab (kein Branch-Protection-Deadlock bei Doku-/Android-PRs).
-  - `.github/workflows/ci-android.yml` (auf `feature/android-foundation`) läuft bei PRs/Pushes auf `main` und `workflow_dispatch`, prüft betroffene Pfade (`android/**`, `shared/**`, `scripts/shared/**`, `scripts/android/**`, Android-Workflows — reine iOS-Änderungen überspringen den Build), führt `validate_shared.py`, `sync_assets.py --check`, Gradle Wrapper Validation, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug :app:assembleRelease` sowie APK-Inhalts-/Versions-/Berechtigungsprüfungen auf Ubuntu (JDK 17) aus und schließt über den Gate-Job **`Android CI Gate`** ab.
+  - `.github/workflows/ci-android.yml` läuft bei PRs/Pushes auf `main` und `workflow_dispatch`, prüft betroffene Pfade (`android/**`, `shared/**`, `scripts/shared/**`, `scripts/android/**`, Android-Workflows — reine iOS-Änderungen überspringen den Build), führt `validate_shared.py`, `sync_assets.py --check`, Gradle Wrapper Validation, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug :app:assembleRelease` sowie APK-Inhalts-/Versions-/Berechtigungsprüfungen auf Ubuntu (JDK 17) aus und schließt über den Gate-Job **`Android CI Gate`** ab.
 - **Releases (explizit & getrennt):**
   - `.github/workflows/release-ios.yml`: nur bei Tags `ios-v*` oder `workflow_dispatch` → Fastlane TestFlight-Upload.
   - Später `.github/workflows/release-android.yml`: nur bei Tags `android-v*` oder `workflow_dispatch` → signiertes AAB nach Google Play Internal Testing.
@@ -91,9 +91,11 @@ trainsammler/
 | WP1 | Phase A: Umzug nach `ios/`, Skripte, `ci-ios.yml` & `release-ios.yml` | Umgesetzt (`main`, PR #1 `e866c55`) |
 | WP2 | Phase B: Extraktion `shared/` (`trains`, `photos`, `incidents`, `gamification`, `tokens`, 107 Bilder) + Validierungs-/Sync-Skripte | Umgesetzt (`main`, `b70f76a`) |
 | WP3 | Golden Test Fixtures (`shared/fixtures/`) + iOS-Anbindung an `shared/` + `ci-shared.yml` | Umgesetzt (`main`, `b70f76a`) |
-| WP4 | Android-Grundgerüst (`android/`, Gradle, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml`) | Umgesetzt auf `feature/android-foundation` (noch nicht auf `main` gemerged) |
-| WP5 | Android Data & Domain (Room, Dateispeicher, Seeder, XP, Stats, Suche, Bingo + Golden-Tests) | Geplant |
-| WP6 | Android Core-UI (Train-Dex, Detail, Schnell-Sichtung, Logbuch-Liste, Stats, Settings) | Geplant |
+| WP4 | Android-Grundgerüst (`android/`, Gradle, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml`) | Umgesetzt (`main`, PR #3 `6aba376`) |
+| WP5 | Android Data & Domain (Room, Dateispeicher, Seeder, XP, Stats, Suche, Bingo + Golden-Tests) | Umgesetzt (`main`, PR #4 `d82dea9`) |
+| WP6a | Android Designsystem, Navigation, Train-Dex (A+B) & Zugdetailansicht | Umgesetzt auf `feature/android-core-ui` |
+| WP6b | Android Sichtungserfassung & Logbuch (inkl. Nachbestimmung & BR 423/430-Altbestand) | Geplant |
+| WP6c | Android Statistiken (XP, Ränge, Achievements) & Einstellungen | Geplant |
 | WP7 | Android DB-Bingo, Share-Cards & Backup v2/v1-Import/-Export | Geplant |
 | WP8 | Android Karte (MapLibre + OpenFreeMap nach Datenschutzprüfung), Offline & Barrierefreiheit | Geplant |
 | WP9 | Google Play Internal Testing, Signing, `release-android.yml`, Geräteabnahme | Geplant |

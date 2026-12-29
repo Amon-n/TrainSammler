@@ -19,11 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import de.amon.trainsammler.R
 import de.amon.trainsammler.designsystem.icons.TrainSammlerIcons
 import de.amon.trainsammler.designsystem.theme.TrainSammlerTheme
 import de.amon.trainsammler.domain.model.RarityTier
@@ -36,6 +38,12 @@ fun RarityBadge(
 ) {
     val colors = TrainSammlerTheme.colors
     val isDark = colors.canvas.luminance() < 0.5f
+    val rarityLabel = when (rarity) {
+        RarityTier.COMMON -> stringResource(R.string.rarity_common)
+        RarityTier.UNCOMMON -> stringResource(R.string.rarity_uncommon)
+        RarityTier.RARE -> stringResource(R.string.rarity_rare)
+        RarityTier.LEGENDARY -> stringResource(R.string.rarity_legendary)
+    }
 
     val tint = if (onPhoto) {
         when (rarity) {
@@ -44,7 +52,11 @@ fun RarityBadge(
         }
     } else {
         when (rarity) {
-            RarityTier.COMMON -> MaterialTheme.colorScheme.onSurfaceVariant
+            RarityTier.COMMON -> if (isDark) {
+                Color(0xFFDADAE5)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
             RarityTier.UNCOMMON -> colors.uncommon
             RarityTier.RARE -> colors.rare
             RarityTier.LEGENDARY -> colors.gold
@@ -55,14 +67,16 @@ fun RarityBadge(
         Color.Black.copy(alpha = 0.72f)
     } else {
         when (rarity) {
-            RarityTier.COMMON -> MaterialTheme.colorScheme.onSurface.copy(
-                alpha = if (isDark) 0.08f else 0.05f,
-            )
+            RarityTier.COMMON -> if (isDark) {
+                colors.surfaceElevated
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+            }
             RarityTier.UNCOMMON, RarityTier.RARE -> tint.copy(
-                alpha = if (isDark) 0.16f else 0.11f,
+                alpha = if (isDark) 0.18f else 0.11f,
             )
             RarityTier.LEGENDARY -> colors.gold.copy(
-                alpha = if (isDark) 0.20f else 0.13f,
+                alpha = if (isDark) 0.22f else 0.13f,
             )
         }
     }
@@ -74,12 +88,12 @@ fun RarityBadge(
         }
     } else {
         when (rarity) {
-            RarityTier.COMMON -> colors.borderSubtle
+            RarityTier.COMMON -> if (isDark) colors.borderStrong else colors.borderSubtle
             RarityTier.UNCOMMON, RarityTier.RARE -> tint.copy(
-                alpha = if (isDark) 0.34f else 0.28f,
+                alpha = if (isDark) 0.38f else 0.28f,
             )
             RarityTier.LEGENDARY -> colors.gold.copy(
-                alpha = if (isDark) 0.55f else 0.42f,
+                alpha = if (isDark) 0.58f else 0.42f,
             )
         }
     }
@@ -93,7 +107,7 @@ fun RarityBadge(
 
     Surface(
         modifier = modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Seltenheit: ${rarity.displayName}"
+            contentDescription = "Seltenheit: $rarityLabel"
         },
         shape = CircleShape,
         color = background,
@@ -113,7 +127,7 @@ fun RarityBadge(
                 )
             }
             Text(
-                text = rarity.displayName,
+                text = rarityLabel,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = tint,
                 maxLines = 1,

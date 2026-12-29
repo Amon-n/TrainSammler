@@ -1,6 +1,6 @@
 # Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
 
-> **Status:** **WP4 Foundation (`6aba376`, PR #3) & WP5 Data & Domain Core (`d82dea9`, PR #4) auf `main` gemerged. WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf Branch `feature/android-core-ui` umgesetzt** (kombiniertes Raster/Fahrkartenlisten-Layout mit `train_dex_preferences`, `AppStartupInitializer`, Zugdetailansicht mit Galerie/Bildnachweis-Sheet, WP5-Testfix 30/30, 136/136 ausgeführte Tests + 8/8 opt-in Screenshot-Exporte). WP6b–WP9 folgen.
+> **Status:** **WP4 Foundation (`6aba376`, PR #3) & WP5 Data & Domain Core (`d82dea9`, PR #4) auf `main` gemerged. WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf Branch `feature/android-core-ui` umgesetzt** (kombiniertes Raster/Fahrkartenlisten-Layout mit `train_dex_preferences`, `AppStartupInitializer`, Zugdetailansicht mit Galerie, Titelbild-Toggle & Bildnachweis-Sheet, WP5-Testfix 30/30, 139/139 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte). WP6b–WP9 folgen.
 
 ---
 
@@ -66,8 +66,8 @@
 | WP4 | Android-Foundation | Gradle KDSL, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml` | WP1 (+ WP2) — **gemerged (`6aba376`, PR #3)** |
 | WP5 | Data & Domain Core | Room `2.7.2`/KSP `2.2.21-2.0.5`, DataStore `1.1.7`, `PhotoFileStore`, Seeder, XP, Stats, Suche, Bingo, G01–G12 (G12-Fundament) | WP3, WP4 — **gemerged (`d82dea9`, PR #4)** |
 | WP6a | Designsystem, Navigation, Train-Dex & Detail | Theme/Ticket-Komponenten, 4-Tab + `+`-Navigation, A+B Train-Dex, Zugdetail mit Galerie & Bildnachweis, `AppStartupInitializer` | WP5 — **umgesetzt auf `feature/android-core-ui`** |
-| WP6b | Schnell-Sichtung | Kamera, Photo Picker, Standort, manuelle Ortsangabe, Tz, „später bestimmen“ | WP6a |
-| WP6c | Logbuch, Stats & Settings | Logbuch-Liste, Nachbestimmung, BR 423/430-Altbestand, Stats/Achievements, Einstellungen | WP6a, WP6b |
+| WP6b | Sichtungserfassung & Logbuch | Kamera, Photo Picker, Standort, manuelle Ortsangabe, Tz, „später bestimmen“, Logbuch-Liste, Nachbestimmung & BR 423/430-Altbestand | WP6a |
+| WP6c | Statistiken & Einstellungen | XP, Ränge, Kategorie-Fortschritt, 14 Achievements & App-Einstellungen | WP6a, WP6b |
 | WP7 | DB-Bingo, Share-Cards & Backup | 3×3/4×4/5×5, Feldtausch, Archiv, PNG-Share-Cards, SAF-Backup v2/v1 | WP5 |
 | WP8 | Karte, Offline & Accessibility | MapLibre + OpenFreeMap (nach Datenschutzprüfung), TalkBack, Font Scale | WP6 |
 | WP9 | Play Internal Testing | Keystore/Secrets, `release-android.yml`, Data Safety, `PRIVACY.md`, Geräteabnahme | WP7, WP8 |

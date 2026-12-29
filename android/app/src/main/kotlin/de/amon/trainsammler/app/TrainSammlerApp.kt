@@ -62,7 +62,12 @@ import de.amon.trainsammler.navigation.TopLevelDestination
 import de.amon.trainsammler.navigation.TrainDetailRoute
 import de.amon.trainsammler.navigation.TrainSammlerNavHost
 
-private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
+internal fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
+    // Liegt die zentrale SpottingRoute über einem Tab, vor dem Tab-Wechsel abbauen,
+    // damit saveState/restoreState SpottingRoute nicht dauerhaft auf diesem Tab einfriert.
+    if (currentBackStackEntry?.destination?.hasRoute<SpottingRoute>() == true) {
+        popBackStack<SpottingRoute>(inclusive = true)
+    }
     navigate(destination.route) {
         popUpTo(graph.findStartDestination().id) {
             saveState = true
@@ -72,7 +77,7 @@ private fun NavHostController.navigateToTopLevel(destination: TopLevelDestinatio
     }
 }
 
-private fun NavHostController.navigateToSpotting() {
+internal fun NavHostController.navigateToSpotting() {
     navigate(SpottingRoute) {
         launchSingleTop = true
     }

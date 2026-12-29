@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -150,10 +151,10 @@ private fun VerticalTicketPerforationDivider(
 
 /**
  * Horizontale Sammelkarte im Fahrkartenstil (Variant B — Fahrkartenliste).
- * Linkes Foto (`108dp × 98dp`, `11dp` Eckenradius), vertikale Perforation mit oberen
- * und unteren halbkreisförmigen Aussparungen, rechter Bereich mit Titel, Monospace-Baureihe
- * sowie [RarityBadge] und [DiscoveryStatusBadge]. Legendäre entdeckte Baureihen erhalten
- * einen dezenten metallischen Goldrahmen.
+ * Kompaktes Querformat-Foto (`96dp × 70dp`, `10dp` Eckenradius), vertikale Perforation mit oberen
+ * und unteren halbkreisförmigen Aussparungen, rechter Bereich mit Titel, Monospace-Baureihe,
+ * kompakter Kategorie-/Vmax-Zeile sowie [RarityBadge] und [DiscoveryStatusBadge]. Legendäre
+ * entdeckte Baureihen erhalten einen dezenten metallischen Goldrahmen.
  */
 @Composable
 fun TrainTicketListCard(
@@ -166,7 +167,8 @@ fun TrainTicketListCard(
 ) {
     val colors = TrainSammlerTheme.colors
     val radii = TrainSammlerTheme.radii
-    val notchRadius = 6.dp
+    val fontScale = LocalDensity.current.fontScale
+    val notchRadius = 5.5.dp
     val isLegendarySpotted = train.rarity == RarityTier.LEGENDARY && isSpotted
 
     var measuredLeftWidth by remember { mutableFloatStateOf(0f) }
@@ -174,7 +176,7 @@ fun TrainTicketListCard(
         HorizontalRailwayTicketShape(
             cornerRadius = radii.card,
             notchRadius = notchRadius,
-            notchXRatio = 0.34f,
+            notchXRatio = 0.31f,
             notchXPx = measuredLeftWidth.takeIf { it > 0f },
         )
     }
@@ -192,11 +194,18 @@ fun TrainTicketListCard(
         else -> "Fehlt"
     }
 
+    val metaSuffix = remember(train.category, train.maxSpeedKmH) {
+        buildList {
+            add(train.category.shortLabel)
+            train.maxSpeedKmH?.let { add("$it km/h") }
+        }.joinToString(" · ")
+    }
+
     Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 98.dp)
+            .heightIn(min = 82.dp)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = "${train.displayTitle}, ${train.seriesCode}, " +
@@ -218,35 +227,34 @@ fun TrainTicketListCard(
             Box(
                 modifier = Modifier
                     .onSizeChanged { measuredLeftWidth = it.width.toFloat() }
-                    .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 10.dp),
+                    .padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 TrainPhotoImage(
                     photo = train.primaryPhoto,
                     contentDescription = null,
                     modifier = Modifier
-                        .size(width = 108.dp, height = 98.dp)
-                        .clip(RoundedCornerShape(11.dp)),
+                        .size(width = 96.dp, height = 70.dp)
+                        .clip(RoundedCornerShape(10.dp)),
                     isMonochrome = !isSpotted,
                     customCoverFile = customCoverFile,
-                    maxSizePx = 420,
+                    maxSizePx = 380,
                 )
             }
 
             VerticalTicketPerforationDivider(
                 color = colors.borderStrong,
-                verticalInset = notchRadius + 4.dp,
+                verticalInset = notchRadius + 3.dp,
             )
 
-            // Rechte Text- und Badge-Sektion
+            // Rechte Text- und Badge-Sektion (kompakt ohne ungenutzten Leerraum)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-                    .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                    .padding(start = 11.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         text = train.displayTitle,
                         style = MaterialTheme.typography.titleMedium.copy(
@@ -255,19 +263,31 @@ fun TrainTicketListCard(
                             fontWeight = FontWeight.Bold,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = if (fontScale >= 1.3f) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = train.seriesCode,
-                        style = TrainSammlerTheme.typography.seriesCode,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = train.seriesCode,
+                            style = TrainSammlerTheme.typography.seriesCode,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (fontScale < 1.5f && metaSuffix.isNotEmpty()) {
+                            Text(
+                                text = "· $metaSuffix",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -1,5 +1,8 @@
 package de.amon.trainsammler.features.catalog
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -231,5 +234,58 @@ class TrainDexComposeUiTest {
             .performClick()
 
         assertTrue(resetCalled)
+    }
+
+    @Test
+    fun specialCategorySelectedOnNarrowViewport_autoScrollsChipIntoViewAndShowsCategoryProgress() {
+        val specialTrain = sampleTrain(
+            catalogId = "ice_regenbogen",
+            seriesCode = "BR 403 (Tz 304)",
+            displayTitle = "Regenbogen-ICE",
+            rarity = RarityTier.LEGENDARY,
+            category = TrainCategory.SPECIAL,
+        )
+        val state = CatalogUiState.Ready(
+            allTrains = listOf(specialTrain),
+            summary = SharedResourceSummary("2.1", 50, 107, 240, 5, 14),
+            progress = CollectionProgress(
+                spottedCount = 1,
+                totalCount = 6,
+                percentage = 16.67,
+                percentageInt = 17,
+                remainingCount = 5,
+                isComplete = false,
+            ),
+            visibleItems = emptyList(),
+            selectedCategory = TrainCategory.SPECIAL,
+            onlyUnspotted = true,
+            isSearchExpanded = false,
+            searchQuery = "TGV",
+            sortOption = TrainSortOption.SERIES,
+            viewMode = TrainDexViewMode.GRID,
+        )
+
+        composeRule.setContent {
+            TrainSammlerTheme(darkTheme = false) {
+                Box(modifier = Modifier.width(360.dp)) {
+                    CatalogScreenContent(
+                        state = state,
+                        onTrainClick = {},
+                        onCategorySelected = {},
+                        onToggleOnlyUnspotted = {},
+                        onSearchExpandedChange = {},
+                        onSearchQueryChange = {},
+                        onSortOptionSelected = {},
+                        onViewModeSelected = {},
+                        onResetFilters = {},
+                        onRetry = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Spezial").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Spezial: 1 von 6 entdeckt").assertIsDisplayed()
     }
 }

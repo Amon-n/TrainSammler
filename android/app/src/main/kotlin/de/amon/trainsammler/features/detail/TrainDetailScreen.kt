@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +58,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +72,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import de.amon.trainsammler.R
 import de.amon.trainsammler.designsystem.components.DiscoveryStatusBadge
 import de.amon.trainsammler.designsystem.components.RarityBadge
@@ -81,6 +88,7 @@ import de.amon.trainsammler.domain.model.RarityTier
 import de.amon.trainsammler.domain.model.SpotterFeature
 import de.amon.trainsammler.domain.model.TrainCategory
 import de.amon.trainsammler.domain.model.TrainPhoto
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -99,8 +107,9 @@ fun TrainDetailScreen(
         state = uiState,
         onNavigateBack = onNavigateBack,
         onSpotTrain = onSpotTrain,
-        onRetry = viewModel::retry,
         modifier = modifier,
+        onToggleCustomCover = viewModel::toggleCustomCover,
+        onRetry = viewModel::retry,
     )
 }
 
@@ -110,8 +119,9 @@ fun TrainDetailScreenContent(
     state: TrainDetailUiState,
     onNavigateBack: () -> Unit,
     onSpotTrain: (String) -> Unit,
-    onRetry: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onToggleCustomCover: (String) -> Unit = {},
+    onRetry: () -> Unit = {},
 ) {
     val colors = TrainSammlerTheme.colors
     val spacing = TrainSammlerTheme.spacing
@@ -187,7 +197,7 @@ fun TrainDetailScreenContent(
                         top = spacing.xxs,
                         bottom = spacing.xl,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
                     if (state.galleryItems.isNotEmpty()) {
                         item(key = "hero_gallery") {
@@ -196,6 +206,7 @@ fun TrainDetailScreenContent(
                                 galleryItems = state.galleryItems,
                                 onOpenLightbox = { lightboxItem = it },
                                 onOpenAttribution = { attributionPhoto = it },
+                                onToggleCustomCover = onToggleCustomCover,
                             )
                         }
                     }
@@ -212,8 +223,6 @@ fun TrainDetailScreenContent(
                     item(key = "quick_facts") {
                         QuickFactsGridSection(
                             train = state.train,
-                            isSpotted = state.isSpotted,
-                            spotCount = state.spotCount,
                             modifier = Modifier.padding(horizontal = spacing.md),
                         )
                     }
@@ -289,11 +298,26 @@ fun TrainDetailScreenContent(
 }
 
 @Composable
+private fun rememberBoundedFileRequest(
+    file: File,
+    maxSizePx: Int,
+): ImageRequest {
+    val context = LocalContext.current
+    return remember(context, file.absolutePath, maxSizePx) {
+        ImageRequest.Builder(context)
+            .data(file)
+            .size(maxSizePx)
+            .build()
+    }
+}
+
+@Composable
 private fun HeroGallerySection(
     train: CatalogTrain,
     galleryItems: List<DetailGalleryItem>,
     onOpenLightbox: (DetailGalleryItem) -> Unit,
     onOpenAttribution: (TrainPhoto) -> Unit,
+    onToggleCustomCover: (String) -> Unit,
 ) {
     val colors = TrainSammlerTheme.colors
     val spacing = TrainSammlerTheme.spacing
@@ -309,7 +333,7 @@ private fun HeroGallerySection(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val heroShape = RoundedCornerShape(radii.hero)
         val borderModifier = if (isLegendary) {
             Modifier.border(width = 1.8.dp, brush = colors.legendaryBorderBrush, shape = heroShape)
@@ -321,7 +345,7 @@ private fun HeroGallerySection(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = spacing.md)
-                .height(245.dp)
+                .height(224.dp)
                 .clip(heroShape)
                 .then(borderModifier),
         ) {
@@ -368,10 +392,11 @@ private fun HeroGallerySection(
 
         val activeItem = galleryItems.getOrNull(pagerState.currentPage)
         if (activeItem != null) {
-            ActivePhotoCaptionCard(
+            ActivePhotoCaptionBar(
                 item = activeItem,
                 onOpenLightbox = { onOpenLightbox(activeItem) },
                 onOpenAttribution = onOpenAttribution,
+                onToggleCustomCover = onToggleCustomCover,
                 modifier = Modifier.padding(horizontal = spacing.md),
             )
         }
@@ -420,7 +445,7 @@ private fun HeroGalleryPage(
                     }
                 } else {
                     AsyncImage(
-                        model = item.file,
+                        model = rememberBoundedFileRequest(file = item.file, maxSizePx = 1400),
                         contentDescription = item.station ?: "Dein Sichtungsfoto",
                         contentScale = ContentScale.Crop,
                         onError = { userPhotoFailed = true },
@@ -590,7 +615,7 @@ private fun GalleryThumbnailItem(
                 is DetailGalleryItem.UserPhoto -> {
                     if (!userPhotoFailed) {
                         AsyncImage(
-                            model = item.file,
+                            model = rememberBoundedFileRequest(file = item.file, maxSizePx = 220),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             onError = { userPhotoFailed = true },
@@ -628,141 +653,147 @@ private fun GalleryThumbnailItem(
     }
 }
 
+/**
+ * Schlanke, unaufdringliche Bildunterschrift und Lizenz-/Titelbildleiste direkt unter der Galerie,
+ * damit keine wuchtige Rahmenkarte mit dem Zugnamen konkurriert.
+ */
 @Composable
-private fun ActivePhotoCaptionCard(
+private fun ActivePhotoCaptionBar(
     item: DetailGalleryItem,
     onOpenLightbox: () -> Unit,
     onOpenAttribution: (TrainPhoto) -> Unit,
+    onToggleCustomCover: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = TrainSammlerTheme.colors
     val spacing = TrainSammlerTheme.spacing
-    val radii = TrainSammlerTheme.radii
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(radii.tile),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.borderSubtle),
-    ) {
-        when (item) {
-            is DetailGalleryItem.UserPhoto -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = spacing.sm, top = spacing.xs, bottom = spacing.xs, end = spacing.xxs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+    when (item) {
+        is DetailGalleryItem.UserPhoto -> {
+            Row(
+                modifier = modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                Icon(
+                    imageVector = if (item.isCustomCover) TrainSammlerIcons.Star else TrainSammlerIcons.PhotoLibrary,
+                    contentDescription = null,
+                    tint = colors.gold,
+                    modifier = Modifier.size(16.dp),
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(colors.gold.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (item.isCustomCover) TrainSammlerIcons.Star else TrainSammlerIcons.PhotoLibrary,
-                            contentDescription = null,
-                            tint = colors.gold,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    Text(
+                        text = item.station ?: "Deine Zugsichtung",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = formatSpottingDateTime(item.spottedAtEpochMs),
+                        style = TrainSammlerTheme.typography.technicalCaption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { onToggleCustomCover(item.spottingId) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (item.isCustomCover) {
+                            colors.gold.copy(alpha = 0.16f)
+                        } else {
+                            colors.brandFill.copy(alpha = 0.10f)
+                        },
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (item.isCustomCover) {
+                                colors.gold.copy(alpha = 0.42f)
+                            } else {
+                                colors.brandFill.copy(alpha = 0.28f)
+                            },
+                        ),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = item.station ?: "Deine Zugsichtung",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (item.isCustomCover) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = colors.gold.copy(alpha = 0.16f),
-                                ) {
-                                    Text(
-                                        text = "Titelbild",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.gold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                    )
-                                }
-                            }
-                        }
                         Text(
-                            text = formatSpottingDateTime(item.spottedAtEpochMs),
-                            style = TrainSammlerTheme.typography.technicalCaption,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onOpenLightbox,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = TrainSammlerIcons.OpenInNew,
-                            contentDescription = "Foto im Vollbild ansehen",
-                            tint = colors.brandText,
-                            modifier = Modifier.size(20.dp),
+                            text = if (item.isCustomCover) "Titelbild entfernen" else "Als Titelbild",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (item.isCustomCover) colors.gold else colors.brandText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         )
                     }
                 }
-            }
 
-            is DetailGalleryItem.CatalogPhoto -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = spacing.sm, top = spacing.xs, bottom = spacing.xs, end = spacing.xxs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                IconButton(
+                    onClick = onOpenLightbox,
+                    modifier = Modifier.size(48.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (item.photo.characteristicDescription.isNotBlank()) {
-                            Text(
-                                text = item.photo.characteristicDescription,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        Text(
-                            text = "${item.photo.photographer} · ${item.photo.license}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Icon(
+                        imageVector = TrainSammlerIcons.OpenInNew,
+                        contentDescription = "Foto im Vollbild ansehen",
+                        tint = colors.brandText,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+        }
 
-                    IconButton(
-                        onClick = { onOpenAttribution(item.photo) },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = TrainSammlerIcons.Info,
-                            contentDescription = "Bildnachweis und Lizenzdetails anzeigen",
-                            tint = colors.brandText,
-                            modifier = Modifier.size(22.dp),
+        is DetailGalleryItem.CatalogPhoto -> {
+            Row(
+                modifier = modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (item.photo.characteristicDescription.isNotBlank()) {
+                        Text(
+                            text = item.photo.characteristicDescription,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Text(
+                        text = "${item.photo.photographer} · ${item.photo.license}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                IconButton(
+                    onClick = { onOpenAttribution(item.photo) },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = TrainSammlerIcons.Info,
+                        contentDescription = "Bildnachweis und Lizenzdetails anzeigen",
+                        tint = colors.brandText,
+                        modifier = Modifier.size(21.dp),
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TitleHeaderSection(
     train: CatalogTrain,
@@ -774,22 +805,24 @@ private fun TitleHeaderSection(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = train.displayTitle,
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Text(
-            text = train.seriesCode,
-            style = TrainSammlerTheme.typography.seriesCodeLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = train.seriesCode,
+                style = TrainSammlerTheme.typography.seriesCodeLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             RarityBadge(rarity = train.rarity)
             DiscoveryStatusBadge(
                 isSpotted = isSpotted,
@@ -811,14 +844,11 @@ private data class FactEntry(
 @Composable
 private fun QuickFactsGridSection(
     train: CatalogTrain,
-    isSpotted: Boolean,
-    spotCount: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = TrainSammlerTheme.colors
-    val spacing = TrainSammlerTheme.spacing
+    val radii = TrainSammlerTheme.radii
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
 
     val facts = buildList {
         train.maxSpeedKmH?.let { speed ->
@@ -874,40 +904,46 @@ private fun QuickFactsGridSection(
                 ),
             )
         }
-        add(
-            FactEntry(
-                icon = if (isSpotted) TrainSammlerIcons.Check else TrainSammlerIcons.CircleDot,
-                title = "Status",
-                value = if (isSpotted) "${spotCount}× erfasst" else "Offen",
-                iconColor = if (isSpotted) colors.success else onSurfaceVariant,
-                valueColor = if (isSpotted) colors.success else onSurfaceVariant,
-            ),
-        )
     }
 
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = when {
             fontScale >= 1.5f -> 1
-            maxWidth >= 520.dp -> 3
+            maxWidth >= 560.dp -> 3
             else -> 2
         }
         val rows = facts.chunked(columns)
 
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            rows.forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                ) {
-                    rowItems.forEach { fact ->
-                        FactTile(
-                            entry = fact,
-                            modifier = Modifier.weight(1f),
-                        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(radii.card),
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.borderSubtle),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                rows.forEachIndexed { rowIndex, rowItems ->
+                    if (rowIndex > 0) {
+                        HorizontalDivider(color = colors.borderSubtle)
                     }
-                    repeat(columns - rowItems.size) {
-                        Spacer(modifier = Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        rowItems.forEachIndexed { colIndex, fact ->
+                            if (colIndex > 0) {
+                                VerticalDivider(
+                                    color = colors.borderSubtle,
+                                    modifier = Modifier.fillMaxHeight(),
+                                )
+                            }
+                            FactCell(
+                                entry = fact,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -916,53 +952,45 @@ private fun QuickFactsGridSection(
 }
 
 @Composable
-private fun FactTile(
+private fun FactCell(
     entry: FactEntry,
     modifier: Modifier = Modifier,
 ) {
-    val colors = TrainSammlerTheme.colors
-    val radii = TrainSammlerTheme.radii
-
-    Surface(
-        modifier = modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(radii.tile),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.borderSubtle),
+    Column(
+        modifier = modifier
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(
-                    imageVector = entry.icon,
-                    contentDescription = null,
-                    tint = entry.iconColor,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Icon(
+                imageVector = entry.icon,
+                contentDescription = null,
+                tint = entry.iconColor,
+                modifier = Modifier.size(14.dp),
+            )
             Text(
-                text = entry.value,
-                style = if (entry.isMonospaced) {
-                    TrainSammlerTheme.typography.technicalValue
-                } else {
-                    MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                },
-                color = entry.valueColor,
-                maxLines = 2,
+                text = entry.title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Text(
+            text = entry.value,
+            style = if (entry.isMonospaced) {
+                TrainSammlerTheme.typography.technicalValue
+            } else {
+                MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+            },
+            color = entry.valueColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1134,7 +1162,7 @@ private fun DeploymentSection(
         Text(
             text = "Hinweis: Typische Einsatzinformationen – keine garantierte aktuelle Fahrzeugdisposition.",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -1272,7 +1300,7 @@ private fun SpottingHistoryCard(
             if (spotting.photoFile != null && !photoFailed) {
                 Box(modifier = Modifier.size(48.dp)) {
                     AsyncImage(
-                        model = spotting.photoFile,
+                        model = rememberBoundedFileRequest(file = spotting.photoFile, maxSizePx = 160),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         onError = { photoFailed = true },

@@ -105,6 +105,23 @@ class TrainDetailViewModel(
         reloadTrigger.value += 1
     }
 
+    fun toggleCustomCover(spottingId: String) {
+        val targetTrainId = catalogId.trim()
+        if (targetTrainId.isEmpty()) return
+        val currentCoverId = (_uiState.value as? TrainDetailUiState.Ready)?.customCoverSpottingId
+        val isCurrentCover = UuidNormalizer.normalizeOrNull(currentCoverId) != null &&
+            UuidNormalizer.normalizeOrNull(currentCoverId) == UuidNormalizer.normalizeOrNull(spottingId)
+        viewModelScope.launch(ioDispatcher) {
+            runCatching {
+                if (isCurrentCover) {
+                    spottingRepository.clearCustomCover(targetTrainId)
+                } else {
+                    spottingRepository.setCustomCover(targetTrainId, spottingId)
+                }
+            }
+        }
+    }
+
     private fun observeDetail() {
         viewModelScope.launch {
             reloadTrigger
@@ -199,11 +216,11 @@ class TrainDetailViewModel(
         persistedState: PersistedTrainState?,
     ): TrainDetailUiState.Ready {
         val spottingsForTrain = allSpottings
-            .filter { it.trainCatalogId == train.catalogId }
+            .filter { !it.isUnidentified && it.trainCatalogId == train.catalogId }
             .sortedWith(SPOTTING_NEWEST_FIRST_COMPARATOR)
 
         val pointsById = SpottingXpCalculator.calculateSpottingPointsMap(
-            spottings = allSpottings,
+            spottings = spottingsForTrain,
             rarityByCatalogId = rarityByCatalogId,
             rules = rules,
         )

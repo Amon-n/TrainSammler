@@ -127,10 +127,17 @@ class TrainDetailComposeUiTest {
             .performClick()
         assertTrue(backClicked)
 
-        // Hero + Counter + Caption + Header
+        // Hero + Counter + Caption + Header + konsolidiertes Datenblatt ohne redundante Status-Kachel
         composeRule.onNodeWithText("ICE 3neo").assertIsDisplayed()
         composeRule.onNodeWithText("1/2").assertIsDisplayed()
         composeRule.onNodeWithText("Max Mustermann · CC BY-SA 4.0").assertIsDisplayed()
+        composeRule.onNodeWithText("300 km/h", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Siemens Mobility", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodesWithText("Status", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isEmpty(),
+        )
 
         // Attributierungs-Sheet öffnen
         composeRule.onNodeWithContentDescription("Bildnachweis und Lizenzdetails anzeigen")

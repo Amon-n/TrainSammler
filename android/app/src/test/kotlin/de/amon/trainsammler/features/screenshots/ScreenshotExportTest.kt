@@ -1,5 +1,6 @@
 package de.amon.trainsammler.features.screenshots
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -7,8 +8,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import de.amon.trainsammler.FileSystemSharedAssetSource
+import de.amon.trainsammler.app.AppContainer
+import de.amon.trainsammler.app.TrainSammlerApp
 import de.amon.trainsammler.data.preferences.TrainDexViewMode
 import de.amon.trainsammler.data.repository.SharedCatalogRepository
 import de.amon.trainsammler.data.shared.DesignTokensDto
@@ -18,6 +23,7 @@ import de.amon.trainsammler.domain.model.CatalogTrain
 import de.amon.trainsammler.domain.model.RarityTier
 import de.amon.trainsammler.domain.model.TrainCategory
 import de.amon.trainsammler.domain.search.TrainSortOption
+import de.amon.trainsammler.domain.spotting.CreateSpottingRequest
 import de.amon.trainsammler.domain.stats.CollectionProgressCalculator
 import de.amon.trainsammler.features.catalog.CatalogScreenContent
 import de.amon.trainsammler.features.catalog.CatalogUiState
@@ -32,6 +38,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -62,8 +69,10 @@ class ScreenshotExportTest {
     private lateinit var outputDir: File
     private lateinit var designTokens: DesignTokensDto
     private lateinit var trains: List<CatalogTrain>
+    private lateinit var spottedIds: Set<String>
     private lateinit var catalogStateGrid: CatalogUiState.Ready
     private lateinit var detailState: TrainDetailUiState.Ready
+    private var appContainer: AppContainer? = null
 
     @Before
     fun setUp() {
@@ -81,7 +90,7 @@ class ScreenshotExportTest {
         val snapshot = runBlocking { repo.loadCatalogSnapshot() }
         trains = snapshot.trains.filter { it.catalogId != snapshot.legacy423430CatalogId }
 
-        val spottedIds = trains
+        spottedIds = trains
             .filter {
                 it.catalogId in setOf("ice_3neo", "ice_1", "ice_4", "ice_t", "s_bahn_br423") ||
                     it.rarity == RarityTier.LEGENDARY
@@ -134,6 +143,25 @@ class ScreenshotExportTest {
             ),
             customCoverSpottingId = null,
         )
+    }
+
+    @After
+    fun tearDown() {
+        val container = appContainer ?: return
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        runCatching {
+            runBlocking {
+                container.trainDexPreferencesStore.setViewMode(TrainDexViewMode.GRID)
+            }
+        }
+        if (container.database.isOpen) {
+            container.database.close()
+        }
+        if (container.photoFileStore.photosDir.exists()) {
+            container.photoFileStore.photosDir.deleteRecursively()
+        }
+        ctx.deleteDatabase("trainsammler.db")
+        appContainer = null
     }
 
     private fun saveViewBitmap(fileName: String, view: View) {
@@ -210,6 +238,11 @@ class ScreenshotExportTest {
     fun exportEmptyState() = captureCatalog(
         "empty_state.png",
         catalogStateGrid.copy(
+            progress = CollectionProgressCalculator.calculate(
+                activeTrains = trains,
+                spottedCatalogIds = spottedIds,
+                category = TrainCategory.SPECIAL,
+            ),
             visibleItems = emptyList(),
             selectedCategory = TrainCategory.SPECIAL,
             onlyUnspotted = true,
@@ -244,6 +277,23 @@ class ScreenshotExportTest {
     }
 
     @Test
+    fun exportDetailDark() {
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = true, designTokens = designTokens) {
+                TrainDetailScreenContent(
+                    state = detailState,
+                    onNavigateBack = {},
+                    onSpotTrain = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        saveViewBitmap("detail_dark.png", requireNotNull(hostView))
+    }
+
+    @Test
     fun exportGalleryAttribution() {
         var hostView: View? = null
         val catalogPhoto = (detailState.galleryItems.first() as DetailGalleryItem.CatalogPhoto).photo
@@ -259,4 +309,78 @@ class ScreenshotExportTest {
         composeRule.waitForIdle()
         saveViewBitmap("gallery_attribution.png", requireNotNull(hostView))
     }
+
+    private fun captureFullAppShell(
+        fileName: String,
+        viewMode: TrainDexViewMode,
+        darkTheme: Boolean,
+    ) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("trainsammler.db")
+        val container = AppContainer(context)
+        appContainer = container
+
+        runBlocking {
+            container.spottingRepository.ensureSeeded()
+            container.trainDexPreferencesStore.setViewMode(viewMode)
+            var offset = 0L
+            for (catalogId in spottedIds) {
+                container.spottingRepository.saveSpotting(
+                    CreateSpottingRequest(
+                        trainCatalogId = catalogId,
+                        spottedAtEpochMs = 1_735_000_000_000L + offset,
+                        stationOrLocationName = "Frankfurt (Main) Hbf",
+                    ),
+                )
+                offset += 1_000L
+            }
+        }
+
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = darkTheme, designTokens = designTokens) {
+                TrainSammlerApp(appContainer = container)
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule
+                .onAllNodesWithText("50 Züge")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.waitForIdle()
+        Thread.sleep(150L)
+        composeRule.waitForIdle()
+        saveViewBitmap(fileName, requireNotNull(hostView))
+    }
+
+    @Test
+    fun exportFullAppGridLight() = captureFullAppShell(
+        fileName = "app_full_grid_light.png",
+        viewMode = TrainDexViewMode.GRID,
+        darkTheme = false,
+    )
+
+    @Test
+    fun exportFullAppGridDark() = captureFullAppShell(
+        fileName = "app_full_grid_dark.png",
+        viewMode = TrainDexViewMode.GRID,
+        darkTheme = true,
+    )
+
+    @Test
+    fun exportFullAppListLight() = captureFullAppShell(
+        fileName = "app_full_list_light.png",
+        viewMode = TrainDexViewMode.TICKET_LIST,
+        darkTheme = false,
+    )
+
+    @Test
+    fun exportFullAppListDark() = captureFullAppShell(
+        fileName = "app_full_list_dark.png",
+        viewMode = TrainDexViewMode.TICKET_LIST,
+        darkTheme = true,
+    )
 }

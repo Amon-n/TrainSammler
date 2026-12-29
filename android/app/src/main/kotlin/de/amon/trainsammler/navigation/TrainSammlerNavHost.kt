@@ -2,7 +2,9 @@ package de.amon.trainsammler.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -19,6 +21,15 @@ import de.amon.trainsammler.features.settings.SettingsScreen
 import de.amon.trainsammler.features.spotting.SpottingScreen
 import de.amon.trainsammler.features.statistics.StatisticsScreen
 
+private fun NavBackStackEntry.isLifecycleResumed(): Boolean =
+    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+
+private fun NavHostController.popBackStackIfResumed(entry: NavBackStackEntry) {
+    if (entry.isLifecycleResumed() && previousBackStackEntry != null) {
+        popBackStack()
+    }
+}
+
 @Composable
 fun TrainSammlerNavHost(
     navController: NavHostController,
@@ -31,7 +42,7 @@ fun TrainSammlerNavHost(
         startDestination = CatalogRoute,
         modifier = modifier,
     ) {
-        composable<CatalogRoute> {
+        composable<CatalogRoute> { backStackEntry ->
             val viewModel: CatalogViewModel = viewModel(
                 factory = CatalogViewModel.factory(
                     catalogRepository = appContainer.catalogRepository,
@@ -43,7 +54,9 @@ fun TrainSammlerNavHost(
             CatalogScreen(
                 viewModel = viewModel,
                 onTrainClick = { catalogId ->
-                    navController.navigate(TrainDetailRoute(catalogId))
+                    if (backStackEntry.isLifecycleResumed()) {
+                        navController.navigate(TrainDetailRoute(catalogId))
+                    }
                 },
             )
         }
@@ -61,10 +74,12 @@ fun TrainSammlerNavHost(
             )
             TrainDetailScreen(
                 viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackIfResumed(backStackEntry) },
                 onSpotTrain = {
-                    navController.navigate(SpottingRoute) {
-                        launchSingleTop = true
+                    if (backStackEntry.isLifecycleResumed()) {
+                        navController.navigate(SpottingRoute) {
+                            launchSingleTop = true
+                        }
                     }
                 },
             )
@@ -72,12 +87,12 @@ fun TrainSammlerNavHost(
         composable<LogbookRoute> {
             LogbookScreen()
         }
-        composable<SpottingRoute> {
+        composable<SpottingRoute> { backStackEntry ->
             val canNavigateBack = navController.previousBackStackEntry != null
             SpottingScreen(
                 summary = summary,
                 onNavigateBack = if (canNavigateBack) {
-                    { navController.popBackStack() }
+                    { navController.popBackStackIfResumed(backStackEntry) }
                 } else {
                     null
                 },
@@ -86,16 +101,22 @@ fun TrainSammlerNavHost(
         composable<BingoRoute> {
             BingoScreen(summary = summary)
         }
-        composable<StatisticsRoute> {
+        composable<StatisticsRoute> { backStackEntry ->
             StatisticsScreen(
                 summary = summary,
-                onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenSettings = {
+                    if (backStackEntry.isLifecycleResumed()) {
+                        navController.navigate(SettingsRoute) {
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
         }
-        composable<SettingsRoute> {
+        composable<SettingsRoute> { backStackEntry ->
             SettingsScreen(
                 summary = summary,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackIfResumed(backStackEntry) },
             )
         }
     }

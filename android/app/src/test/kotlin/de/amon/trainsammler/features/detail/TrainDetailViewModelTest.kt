@@ -71,11 +71,25 @@ class TrainDetailViewModelTest {
         override suspend fun deleteSpotting(spottingId: String) =
             error("Not used in TrainDetailViewModelTest")
 
-        override suspend fun setCustomCover(trainCatalogId: String, spottingId: String) =
-            error("Not used in TrainDetailViewModelTest")
+        override suspend fun setCustomCover(trainCatalogId: String, spottingId: String) {
+            trainStatesFlow.value = trainStatesFlow.value.map { state ->
+                if (state.catalogId == trainCatalogId) {
+                    state.copy(customCoverSpottingId = spottingId)
+                } else {
+                    state
+                }
+            }
+        }
 
-        override suspend fun clearCustomCover(trainCatalogId: String) =
-            error("Not used in TrainDetailViewModelTest")
+        override suspend fun clearCustomCover(trainCatalogId: String) {
+            trainStatesFlow.value = trainStatesFlow.value.map { state ->
+                if (state.catalogId == trainCatalogId) {
+                    state.copy(customCoverSpottingId = null)
+                } else {
+                    state
+                }
+            }
+        }
     }
 
     @Before
@@ -232,6 +246,20 @@ class TrainDetailViewModelTest {
         assertNotNull(ready.spottings.first { it.id == oldValidId }.photoFile)
         assertNull(ready.spottings.first { it.id == missingPhotoId }.photoFile)
         assertNull(ready.spottings.first { it.id == corruptPhotoId }.photoFile)
+
+        // Titelbild-Toggle: anderes gültiges Foto setzen -> dann aktuelles Titelbild wieder entfernen
+        viewModel.toggleCustomCover(newValidId)
+        advanceUntilIdle()
+        val switched = viewModel.uiState.value as TrainDetailUiState.Ready
+        assertEquals(newValidId, switched.customCoverSpottingId)
+        assertTrue(switched.spottings.first { it.id == newValidId }.isCustomCover)
+        assertFalse(switched.spottings.first { it.id == oldValidId }.isCustomCover)
+
+        viewModel.toggleCustomCover(newValidId)
+        advanceUntilIdle()
+        val cleared = viewModel.uiState.value as TrainDetailUiState.Ready
+        assertNull(cleared.customCoverSpottingId)
+        assertTrue(cleared.spottings.none { it.isCustomCover })
     }
 
     @Test

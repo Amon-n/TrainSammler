@@ -284,6 +284,37 @@ class CatalogViewModelTest {
     }
 
     @Test
+    fun specialCategoryEmptyState_reportsCategoryScopedProgressNotFullCatalog50() = runTest {
+        val fakeRepo = FakeCatalogSpottingRepository()
+        fakeRepo.spottingsFlow.value = listOf(
+            // 2 Fernverkehrs-Züge + 1 Spezialzug entdeckt
+            spotting("11111111-1111-4111-8111-111111111111", "ice_3neo"),
+            spotting("22222222-2222-4222-8222-222222222222", "ice_1"),
+            spotting("33333333-3333-4333-8333-333333333333", "ice_regenbogen"),
+        )
+        val viewModel = createViewModel(spottingRepository = fakeRepo)
+        advanceUntilIdle()
+
+        val allState = viewModel.uiState.value as CatalogUiState.Ready
+        val expectedSpecialTotal = allState.allTrains.count { it.category == TrainCategory.SPECIAL }
+        assertEquals(6, expectedSpecialTotal)
+        assertEquals(3, allState.progress.spottedCount)
+        assertEquals(50, allState.progress.totalCount)
+
+        // Spezial + Suche ohne Treffer + „Fehlt mir“ -> Leerzustand muss Kategorie-Fortschritt (1/6) zeigen
+        viewModel.selectCategory(TrainCategory.SPECIAL)
+        viewModel.toggleOnlyUnspotted()
+        viewModel.updateSearchQuery("TGV_KEIN_TREFFER")
+        advanceUntilIdle()
+
+        val specialEmpty = viewModel.uiState.value as CatalogUiState.Ready
+        assertTrue(specialEmpty.visibleItems.isEmpty())
+        assertEquals(TrainCategory.SPECIAL, specialEmpty.selectedCategory)
+        assertEquals(1, specialEmpty.progress.spottedCount)
+        assertEquals(expectedSpecialTotal, specialEmpty.progress.totalCount)
+    }
+
+    @Test
     fun selectViewMode_persistsPreferenceWithoutRequeryingSpottingRepository() = runTest {
         val fakeRepo = FakeCatalogSpottingRepository()
         val prefs = InMemoryTrainDexPreferencesStore()

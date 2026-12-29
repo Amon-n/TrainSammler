@@ -2,7 +2,7 @@ package de.amon.trainsammler.features.detail
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -259,12 +259,17 @@ private fun AttributionLinkRow(
 ) {
     val colors = TrainSammlerTheme.colors
     val spacing = TrainSammlerTheme.spacing
+    val openInBrowserLabel = stringResource(R.string.cd_open_in_new)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = openInBrowserLabel,
+                onClick = onClick,
+            )
             .padding(horizontal = spacing.sm, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -294,7 +299,7 @@ private fun isSafeExternalUrl(raw: String): Boolean {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return false
     return runCatching {
-        val scheme = Uri.parse(trimmed).scheme?.lowercase()
+        val scheme = trimmed.toUri().scheme?.lowercase()
         scheme == "https" || scheme == "http"
     }.getOrDefault(false)
 }
@@ -303,7 +308,7 @@ private fun openExternalUrl(context: Context, rawUrl: String) {
     val trimmed = rawUrl.trim()
     if (!isSafeExternalUrl(trimmed)) return
     runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmed))
+        val intent = Intent(Intent.ACTION_VIEW, trimmed.toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }

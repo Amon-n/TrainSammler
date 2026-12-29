@@ -48,9 +48,9 @@ fun LogbookScreen(
         ) {
             item {
                 FoundationStatusCard(
-                    badge = "WP6c · In Vorbereitung",
-                    title = "Logbuch folgt in WP6c",
-                    description = "Chronologische Sichtungsliste, Filter, Detailbearbeitung und nachträgliche Zuordnung offener Sichtungen folgen in WP6c. Die optionale Kartenansicht (MapLibre + OpenFreeMap vorbehaltlich Datenschutzprüfung) ist für WP8 geplant.",
+                    badge = "WP6b · In Vorbereitung",
+                    title = "Logbuch folgt in WP6b",
+                    description = "Chronologische Sichtungsliste, Filter, Detailbearbeitung, Altbestand-Klärung (BR 423 / 430) und nachträgliche Zuordnung offener Sichtungen folgen gemeinsam mit der Sichtungserfassung in WP6b. Die optionale Kartenansicht (MapLibre + OpenFreeMap vorbehaltlich Datenschutzprüfung) ist für WP8 geplant.",
                 )
             }
         }

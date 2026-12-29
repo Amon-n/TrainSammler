@@ -26,12 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import de.amon.trainsammler.R
 import de.amon.trainsammler.designsystem.components.TrainPhotoImage
 import de.amon.trainsammler.designsystem.icons.TrainSammlerIcons
@@ -85,8 +87,15 @@ fun PhotoLightboxDialog(
                                 )
                             }
                         } else {
+                            val context = LocalContext.current
+                            val request = remember(context, item.file) {
+                                ImageRequest.Builder(context)
+                                    .data(item.file)
+                                    .size(2048)
+                                    .build()
+                            }
                             AsyncImage(
-                                model = item.file,
+                                model = request,
                                 contentDescription = item.station ?: "Eigenes Sichtungsfoto",
                                 contentScale = ContentScale.Fit,
                                 onError = { userImageFailed = true },
@@ -100,6 +109,7 @@ fun PhotoLightboxDialog(
                             photo = item.photo,
                             contentDescription = item.photo.label,
                             contentScale = ContentScale.Fit,
+                            maxSizePx = 2048,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(Color.Black),
