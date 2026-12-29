@@ -30,9 +30,12 @@ import de.amon.trainsammler.domain.spotting.SpottingError
 import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -581,22 +584,65 @@ class SpottingAndBingoRepositoryTest {
 
     @Test
     fun photoIntegrity_postCommitCancellationOnDispatcherSwitch_neverDeletesCommittedPhoto() {
-        runBlocking {
-            spottingRepo.ensureSeeded()
-            val baselineForReplace = spottingRepo.saveSpotting(
-                CreateSpottingRequest(
-                    trainCatalogId = "ice_3neo",
-                    spottedAtEpochMs = 1_700_000_000_000L,
-                    notes = "baseline-before-replace",
-                    photoBytes = jpegV1,
-                ),
-            ).spotting
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val callerThread = AtomicReference<Thread?>()
+        val callerExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "post-commit-cancel-caller").also { callerThread.set(it) }
+        }
+        val queryExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "post-commit-cancel-query")
+        }
+        val transactionWorker = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "post-commit-cancel-tx")
+        }
+        val baseDispatcher = callerExecutor.asCoroutineDispatcher()
+        val awaitCallerSuspensionBarrier = AtomicBoolean(false)
 
-            val singleThreadExecutor = Executors.newSingleThreadExecutor()
-            val baseDispatcher = singleThreadExecutor.asCoroutineDispatcher()
-            try {
+        // Gekapselter TransactionExecutor mit deterministischer FIFO-Barriere:
+        // RoomDatabaseKt.startTransactionCoroutine ruft transactionExecutor.execute(txRunnable)
+        // auf dem Caller-Thread auf, BEVOR CancellableContinuationImpl.getResult() / trySuspend()
+        // erreicht wird. Das Einreihen eines No-Ops auf dem einthreadigen callerExecutor wartet
+        // exakt so lange, bis der laufende Coroutine-Schritt getResult() (SUSPENDED) verlassen
+        // hat und zur Event-Loop zurückgekehrt ist. Damit kann txRunnable den synchronen
+        // UNDECIDED->RESUMED Fast-Path niemals auslösen; der Post-Commit-Dispatcher-Switch feuert
+        // deterministisch ohne Sleeps. queryExecutor bleibt strikt getrennt, sodass
+        // InvalidationTracker.refreshVersionsAsync() den TransactionExecutor niemals re-entrant trifft.
+        val gatedTransactionExecutor = Executor { txRunnable ->
+            transactionWorker.execute {
+                if (awaitCallerSuspensionBarrier.get() && Thread.currentThread() !== callerThread.get()) {
+                    callerExecutor.submit {}.get(5, TimeUnit.SECONDS)
+                }
+                txRunnable.run()
+            }
+        }
+
+        val isolatedDb = Room.inMemoryDatabaseBuilder(context, TrainSammlerDatabase::class.java)
+            .setQueryExecutor(queryExecutor)
+            .setTransactionExecutor(gatedTransactionExecutor)
+            .build()
+        val isolatedStore = PhotoFileStore(tempFolder.newFolder())
+        val isolatedRepo = SpottingRepository(
+            database = isolatedDb,
+            seeder = CatalogDataSeeder(isolatedDb),
+            photoFileStore = isolatedStore,
+            trainCatalogProvider = { catalog },
+            gamificationRulesProvider = { rules },
+        )
+
+        try {
+            runBlocking {
+                isolatedRepo.ensureSeeded()
+                val baselineForReplace = isolatedRepo.saveSpotting(
+                    CreateSpottingRequest(
+                        trainCatalogId = "ice_3neo",
+                        spottedAtEpochMs = 1_700_000_000_000L,
+                        notes = "baseline-before-replace",
+                        photoBytes = jpegV1,
+                    ),
+                ).spotting
+
                 fun hasCommittedMarker(marker: String): Boolean =
-                    database.openHelper.readableDatabase
+                    isolatedDb.openHelper.readableDatabase
                         .query("SELECT COUNT(*) FROM spottings WHERE notes = ?", arrayOf<Any>(marker))
                         .use { cursor -> cursor.moveToFirst() && cursor.getInt(0) > 0 }
 
@@ -604,91 +650,112 @@ class SpottingAndBingoRepositoryTest {
                 run {
                     val marker = "det-post-commit-save"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
-                        spottingRepo.saveSpotting(
-                            CreateSpottingRequest(
-                                trainCatalogId = "ice_4",
-                                spottedAtEpochMs = 1_700_000_010_000L,
-                                notes = marker,
-                                photoBytes = jpegV1,
-                            ),
-                        )
+                    awaitCallerSuspensionBarrier.set(true)
+                    val job = try {
+                        val j = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
+                            isolatedRepo.saveSpotting(
+                                CreateSpottingRequest(
+                                    trainCatalogId = "ice_4",
+                                    spottedAtEpochMs = 1_700_000_010_000L,
+                                    notes = marker,
+                                    photoBytes = jpegV1,
+                                ),
+                            )
+                        }
+                        dispatcher.jobToCancelOnPostCommitResume = j
+                        j.start()
+                        j.join()
+                        j
+                    } finally {
+                        awaitCallerSuspensionBarrier.set(false)
                     }
-                    dispatcher.jobToCancelOnPostCommitResume = job
-                    job.start()
-                    job.join()
 
                     assertTrue("Post-commit cancellation hook must fire for saveSpotting", dispatcher.triggered.get())
-                    val row = database.spottingDao().getAllSpottings().single { it.notes == marker }
+                    assertTrue("Caller job must be cancelled for saveSpotting", job.isCancelled)
+                    val row = isolatedDb.spottingDao().getAllSpottings().single { it.notes == marker }
                     assertNotNull(row.photoFileName)
-                    assertEquals(PhotoReadResult.Found(jpegV1), photoFileStore.readPhoto(row.photoFileName!!))
+                    assertEquals(PhotoReadResult.Found(jpegV1), isolatedStore.readPhoto(row.photoFileName!!))
                 }
 
                 // 2. saveUnidentifiedSpotting: cancel caller Job at the exact dispatcher switch AFTER SQLite COMMIT
                 run {
                     val marker = "det-post-commit-unidentified"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
-                        spottingRepo.saveUnidentifiedSpotting(
-                            CreateUnidentifiedSpottingRequest(
-                                spottedAtEpochMs = 1_700_000_020_000L,
-                                notes = marker,
-                                photoBytes = jpegV2,
-                            ),
-                        )
+                    awaitCallerSuspensionBarrier.set(true)
+                    val job = try {
+                        val j = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
+                            isolatedRepo.saveUnidentifiedSpotting(
+                                CreateUnidentifiedSpottingRequest(
+                                    spottedAtEpochMs = 1_700_000_020_000L,
+                                    notes = marker,
+                                    photoBytes = jpegV2,
+                                ),
+                            )
+                        }
+                        dispatcher.jobToCancelOnPostCommitResume = j
+                        j.start()
+                        j.join()
+                        j
+                    } finally {
+                        awaitCallerSuspensionBarrier.set(false)
                     }
-                    dispatcher.jobToCancelOnPostCommitResume = job
-                    job.start()
-                    job.join()
 
                     assertTrue(
                         "Post-commit cancellation hook must fire for saveUnidentifiedSpotting",
                         dispatcher.triggered.get(),
                     )
-                    val row = database.spottingDao().getAllSpottings().single { it.notes == marker }
+                    assertTrue("Caller job must be cancelled for saveUnidentifiedSpotting", job.isCancelled)
+                    val row = isolatedDb.spottingDao().getAllSpottings().single { it.notes == marker }
                     assertNotNull(row.photoFileName)
-                    assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(row.photoFileName!!))
+                    assertEquals(PhotoReadResult.Found(jpegV2), isolatedStore.readPhoto(row.photoFileName!!))
                 }
 
                 // 3. updateSpotting(PhotoUpdate.Replace): cancel caller Job at dispatcher switch AFTER SQLite COMMIT
                 run {
                     val marker = "det-post-commit-replace"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    val job = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
-                        spottingRepo.updateSpotting(
-                            UpdateSpottingRequest(
-                                spottingId = baselineForReplace.id,
-                                trainCatalogId = "ice_3neo",
-                                notes = marker,
-                                spottedAtEpochMs = 1_700_000_030_000L,
-                                photoUpdate = PhotoUpdate.Replace(jpegV2),
-                            ),
-                        )
+                    awaitCallerSuspensionBarrier.set(true)
+                    val job = try {
+                        val j = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
+                            isolatedRepo.updateSpotting(
+                                UpdateSpottingRequest(
+                                    spottingId = baselineForReplace.id,
+                                    trainCatalogId = "ice_3neo",
+                                    notes = marker,
+                                    spottedAtEpochMs = 1_700_000_030_000L,
+                                    photoUpdate = PhotoUpdate.Replace(jpegV2),
+                                ),
+                            )
+                        }
+                        dispatcher.jobToCancelOnPostCommitResume = j
+                        j.start()
+                        j.join()
+                        j
+                    } finally {
+                        awaitCallerSuspensionBarrier.set(false)
                     }
-                    dispatcher.jobToCancelOnPostCommitResume = job
-                    job.start()
-                    job.join()
 
                     assertTrue(
                         "Post-commit cancellation hook must fire for updateSpotting",
                         dispatcher.triggered.get(),
                     )
-                    val row = database.spottingDao().getSpottingById(baselineForReplace.id)!!
+                    assertTrue("Caller job must be cancelled for updateSpotting", job.isCancelled)
+                    val row = isolatedDb.spottingDao().getSpottingById(baselineForReplace.id)!!
                     assertEquals(marker, row.notes)
                     assertNotNull(row.photoFileName)
-                    assertEquals(PhotoReadResult.Found(jpegV2), photoFileStore.readPhoto(row.photoFileName!!))
-                    assertEquals(PhotoReadResult.Missing, photoFileStore.readPhoto(baselineForReplace.photoFileName!!))
+                    assertEquals(PhotoReadResult.Found(jpegV2), isolatedStore.readPhoto(row.photoFileName!!))
+                    assertEquals(PhotoReadResult.Missing, isolatedStore.readPhoto(baselineForReplace.photoFileName!!))
                 }
 
                 // 4. Pre-commit cancellation (before entering DB transaction): leaves 0 new DB rows and 0 orphan files
                 run {
-                    val countBefore = database.spottingDao().getAllSpottings().size
-                    val filesBefore = photoFileStore.photosDir.listFiles().orEmpty().map { it.name }.toSet()
+                    val countBefore = isolatedDb.spottingDao().getAllSpottings().size
+                    val filesBefore = isolatedStore.photosDir.listFiles().orEmpty().map { it.name }.toSet()
                     val preCancelledJob = SupervisorJob().apply { cancel(CancellationException("Pre-cancelled")) }
                     var threwCancellation = false
                     try {
                         withContext(baseDispatcher + preCancelledJob) {
-                            spottingRepo.saveSpotting(
+                            isolatedRepo.saveSpotting(
                                 CreateSpottingRequest(
                                     trainCatalogId = "ice_1",
                                     spottedAtEpochMs = 1_700_000_040_000L,
@@ -701,13 +768,19 @@ class SpottingAndBingoRepositoryTest {
                         threwCancellation = true
                     }
                     assertTrue(threwCancellation)
-                    assertEquals(countBefore, database.spottingDao().getAllSpottings().size)
-                    assertEquals(filesBefore, photoFileStore.photosDir.listFiles().orEmpty().map { it.name }.toSet())
+                    assertEquals(countBefore, isolatedDb.spottingDao().getAllSpottings().size)
+                    assertEquals(filesBefore, isolatedStore.photosDir.listFiles().orEmpty().map { it.name }.toSet())
                 }
-            } finally {
-                baseDispatcher.close()
-                singleThreadExecutor.shutdownNow()
             }
+        } finally {
+            awaitCallerSuspensionBarrier.set(false)
+            isolatedDb.close()
+            transactionWorker.shutdown()
+            transactionWorker.awaitTermination(5, TimeUnit.SECONDS)
+            queryExecutor.shutdown()
+            queryExecutor.awaitTermination(5, TimeUnit.SECONDS)
+            baseDispatcher.close()
+            callerExecutor.shutdownNow()
         }
     }
 
