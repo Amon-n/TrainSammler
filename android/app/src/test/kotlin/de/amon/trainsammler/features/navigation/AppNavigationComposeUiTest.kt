@@ -1,5 +1,6 @@
 package de.amon.trainsammler.features.navigation
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi", application = Application::class)
 class AppNavigationComposeUiTest {
     @get:Rule
     val composeRule = createComposeRule()

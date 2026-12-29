@@ -1,5 +1,6 @@
 package de.amon.trainsammler.features.screenshots
 
+import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -60,7 +61,7 @@ import org.robolectric.annotation.GraphicsMode
  * `-Dtrainsammler.exportScreenshotsDir=/pfad/zum/ordner` nicht gesetzt ist.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi", application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScreenshotExportTest {
     @get:Rule

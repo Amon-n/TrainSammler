@@ -1,5 +1,6 @@
 package de.amon.trainsammler.integration
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.amon.trainsammler.app.AppContainer
@@ -32,7 +33,7 @@ import org.robolectric.annotation.Config
  * `CollectionProgressCalculator` und `TrainCatalogSearch`.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = Application::class)
 class AppContainerIntegrationTest {
     private var container: AppContainer? = null
 
