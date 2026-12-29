@@ -12,7 +12,7 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 > **Plattformstatus:**
 > - **iOS (`ios/`):** Aktiv implementiert (**Version 2.1**, iOS 17+).
 > - **Gemeinsame Datenbasis (`shared/`):** **Phase B auf `main` gemerged (`b70f76a`)** (Single Source of Truth für Katalog, Fotos, DB-Bingo, Regeln, Design-Tokens, Schemas & Golden Fixtures).
-> - **Android (`android/`):** **WP4 gemerged (`6aba376`), WP5 (Data & Domain Core) gemerged via PR #4 (`d82dea9`); WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf `feature/android-core-ui` umgesetzt** (Version `2.1.0`; 139/139 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte). WP6b (Sichtungserfassung & Logbuch) und WP6c (Statistiken & Einstellungen) folgen.
+> - **Android (`android/`):** **WP4 gemerged (`6aba376`), WP5 (Data & Domain Core) gemerged via PR #4 (`d82dea9`); WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf `feature/android-core-ui` umgesetzt** (Version `2.1.0`; 141/141 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte). WP6b (Sichtungserfassung & Logbuch) und WP6c (Statistiken & Einstellungen) folgen.
 
 ---
 

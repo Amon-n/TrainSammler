@@ -1,7 +1,7 @@
 # Android (`android/`)
 
 > **Status: WP6a — Designsystem, Navigation, Train-Dex & Zugdetailansicht umgesetzt (Branch `feature/android-core-ui`; WP4 gemerged via PR #3 `6aba376`, WP5 gemerged via PR #4 `d82dea9`).**
-> Kombiniertes Train-Dex-Layout (A: Sammelraster als Standard + B: Fahrkartenliste, persistent in `train_dex_preferences`), Zugdetailansicht mit Galerie, Titelbild-Umschaltung & Bildnachweis-Sheet, 4-Tab-Navigation mit zentralem Signalrot-`+`-Button (`NavigationRail` ab 600 dp), asynchroner App-Start-Init (`ensureSeeded` → `reconcileOrphanPhotos`), WP5-Race-Condition-Testkorrektur (30/30) sowie 139/139 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte (inkl. vollständiger App-Shell in Light & Dark). WP6b (Sichtungserfassung & Logbuch) und WP6c (Statistiken & Einstellungen) folgen.
+> Kombiniertes Train-Dex-Layout (A: Sammelraster als Standard + B: Fahrkartenliste, persistent in `train_dex_preferences`), Zugdetailansicht mit Galerie, Titelbild-Umschaltung & Bildnachweis-Sheet, 4-Tab-Navigation mit zentralem Signalrot-`+`-Button (`NavigationRail` ab 600 dp), asynchroner App-Start-Init (`ensureSeeded` → `reconcileOrphanPhotos`), WP5-Race-Condition-Testkorrektur sowie 141/141 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte (inkl. vollständiger App-Shell in Light & Dark). WP6b (Sichtungserfassung & Logbuch) und WP6c (Statistiken & Einstellungen) folgen.
 
 ---
 
@@ -141,7 +141,7 @@ android/
         │   │   │   └── features/         # catalog (+ TrainCoverResolver), detail (Galerie/Sheet/Lightbox), temp: spotting, logbook, bingo, statistics
         │   └── res/                      # Adaptive Icon, Themes (Light/Dark), Strings, Backup-Regeln
         ├── androidTest/                  # Instrumentierte Room-Tests (kompiliert, lokal nicht ausgeführt)
-        └── test/                         # 152 Tests (139 standardmäßig ausgeführt + 13 opt-in ScreenshotExportTest)
+        └── test/                         # 154 Tests (141 standardmäßig ausgeführt + 13 opt-in ScreenshotExportTest)
 ```
 
 ---
@@ -213,7 +213,7 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ## 9. Verifikation & bekannte Einschränkungen (WP6a)
 
-- **Bestätigt (lokal, OpenJDK 17):** **152 Tests gesamt (139 ausgeführt, 13 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 13/13 ausgeführt** (Robolectric Native Graphics, echte PNG-Exports inkl. vollständiger `TrainSammlerApp`-Navigation mit Bottom-Bar & zentralem `+` in Light & Dark, Raster/Liste, Detail Light & Dark, Bildnachweis, Kategorie-Leerzustand & großer Schrift), **WP5-Race-Condition-Stresstest 30/30 bestanden** (`--rerun-tasks`), `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 26 reine Dependency-/AGP-Versionshinweise (0 Projektcode-Warnungen)**, `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
+- **Bestätigt (lokal, OpenJDK 17):** **154 Tests gesamt (141 ausgeführt, 13 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 13/13 ausgeführt** (Robolectric Native Graphics, echte PNG-Exports inkl. vollständiger `TrainSammlerApp`-Navigation mit Bottom-Bar & zentralem `+` in Light & Dark, Raster/Liste, Detail Light & Dark, Bildnachweis, Kategorie-Leerzustand & großer Schrift), **WP5-Post-Commit-Cancellation-Test deterministisch mit FIFO-Barriere + Timeout-Härtung**, `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 26 reine Dependency-/AGP-Versionshinweise (0 Projektcode-Warnungen)**, `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
 - **Noch nicht umgesetzt:** Sichtungserfassung & Logbuch (WP6b), Statistiken & Einstellungen (WP6c), DB-Bingo-UI/Share-Cards/SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
 - **Lokal nicht ausgeführt / Grenzen:** Instrumentierungslauf von `TrainSammlerDatabaseInstrumentedTest.kt` (kein Gerät/Emulator), interaktive Geräteprüfung (inkl. TalkBack, echte Gesten, Scroll-Performance auf Zielhardware) und echte GitHub-Actions-Läufe für `feature/android-core-ui`.
 

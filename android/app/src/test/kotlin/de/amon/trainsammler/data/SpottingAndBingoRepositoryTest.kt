@@ -30,20 +30,24 @@ import de.amon.trainsammler.domain.spotting.SpottingError
 import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -53,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -61,6 +66,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -582,8 +588,77 @@ class SpottingAndBingoRepositoryTest {
         }
     }
 
-    @Test
+    @Test(timeout = 30_000L)
     fun photoIntegrity_postCommitCancellationOnDispatcherSwitch_neverDeletesCommittedPhoto() {
+        runPostCommitCancellationHarness(
+            barrierTimeoutMs = 5_000L,
+            joinTimeoutMs = 10_000L,
+            barrierNoOp = Runnable {},
+        )
+    }
+
+    @Test(timeout = 10_000L)
+    fun postCommitCancellationBarrier_timeoutOrStuckCallerNeverHangsAndFailsWithClearAssertion() {
+        // 1. Transiente Barriere-TimeoutException: txRunnable.run() darf NICHT übersprungen werden
+        //    (sonst hängt startTransactionCoroutine unter NonCancellable unbegrenzt), muss aber
+        //    trotzdem deterministisch mit aussagekräftigem AssertionError + TimeoutException-Cause fehlschlagen.
+        var transientFailure: AssertionError? = null
+        try {
+            runPostCommitCancellationHarness(
+                barrierTimeoutMs = 25L,
+                joinTimeoutMs = 3_000L,
+                barrierNoOp = Runnable { Thread.sleep(120L) },
+            )
+            fail("Erwarteter AssertionError bei Barriere-Timeout blieb aus")
+        } catch (expected: AssertionError) {
+            transientFailure = expected
+        }
+        assertNotNull(transientFailure)
+        assertTrue(
+            "Fehlermeldung muss auf die Transaktionsbarriere hinweisen: ${transientFailure?.message}",
+            transientFailure!!.message.orEmpty().contains("Transaktionsbarriere"),
+        )
+        assertTrue(
+            "Ursache muss TimeoutException sein, war: ${transientFailure.cause}",
+            transientFailure.cause is TimeoutException,
+        )
+
+        // 2. Dauerhaft blockierter Caller-Thread: selbst wenn callerExecutor komplett feststeckt,
+        //    bricht withTimeout(joinTimeoutMs) { j.join() } zeitlich begrenzt ab und räumt im
+        //    finally-Block alle drei Executors sauber auf.
+        val releaseWedgedCaller = CountDownLatch(1)
+        var wedgedFailure: AssertionError? = null
+        try {
+            runPostCommitCancellationHarness(
+                barrierTimeoutMs = 25L,
+                joinTimeoutMs = 150L,
+                barrierNoOp = Runnable {
+                    releaseWedgedCaller.await(5, TimeUnit.SECONDS)
+                },
+            )
+            fail("Erwarteter AssertionError bei blockiertem Caller-Thread blieb aus")
+        } catch (expected: AssertionError) {
+            wedgedFailure = expected
+        } finally {
+            releaseWedgedCaller.countDown()
+        }
+        assertNotNull(wedgedFailure)
+        assertTrue(
+            "Fehlermeldung muss Timeout/Transaktionsbarriere nennen: ${wedgedFailure?.message}",
+            wedgedFailure!!.message.orEmpty().contains("Transaktionsbarriere") ||
+                wedgedFailure.message.orEmpty().contains("Zeitüberschreitung"),
+        )
+        assertTrue(
+            "Ursache muss TimeoutException oder TimeoutCancellationException sein, war: ${wedgedFailure.cause}",
+            wedgedFailure.cause is TimeoutException || wedgedFailure.cause is TimeoutCancellationException,
+        )
+    }
+
+    private fun runPostCommitCancellationHarness(
+        barrierTimeoutMs: Long,
+        joinTimeoutMs: Long,
+        barrierNoOp: Runnable,
+    ) {
         val context: Context = ApplicationProvider.getApplicationContext()
         val callerThread = AtomicReference<Thread?>()
         val callerExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -597,22 +672,36 @@ class SpottingAndBingoRepositoryTest {
         }
         val baseDispatcher = callerExecutor.asCoroutineDispatcher()
         val awaitCallerSuspensionBarrier = AtomicBoolean(false)
+        val barrierFailure = AtomicReference<Throwable?>(null)
 
         // Gekapselter TransactionExecutor mit deterministischer FIFO-Barriere:
         // RoomDatabaseKt.startTransactionCoroutine ruft transactionExecutor.execute(txRunnable)
         // auf dem Caller-Thread auf, BEVOR CancellableContinuationImpl.getResult() / trySuspend()
-        // erreicht wird. Das Einreihen eines No-Ops auf dem einthreadigen callerExecutor wartet
+        // erreicht wird. Das Einreihen eines Tasks auf dem einthreadigen callerExecutor wartet
         // exakt so lange, bis der laufende Coroutine-Schritt getResult() (SUSPENDED) verlassen
-        // hat und zur Event-Loop zurückgekehrt ist. Damit kann txRunnable den synchronen
-        // UNDECIDED->RESUMED Fast-Path niemals auslösen; der Post-Commit-Dispatcher-Switch feuert
-        // deterministisch ohne Sleeps. queryExecutor bleibt strikt getrennt, sodass
-        // InvalidationTracker.refreshVersionsAsync() den TransactionExecutor niemals re-entrant trifft.
+        // hat und zur Event-Loop zurückgekehrt ist.
+        // WICHTIG: Bei einem Barriere-Fehler (z. B. TimeoutException) wird der Fehler in
+        // barrierFailure festgehalten, txRunnable.run() aber im finally-Block IMMER ausgeführt,
+        // damit Rooms Continuation unter withContext(NonCancellable) niemals verwaist.
         val gatedTransactionExecutor = Executor { txRunnable ->
-            transactionWorker.execute {
-                if (awaitCallerSuspensionBarrier.get() && Thread.currentThread() !== callerThread.get()) {
-                    callerExecutor.submit {}.get(5, TimeUnit.SECONDS)
+            try {
+                transactionWorker.execute {
+                    try {
+                        if (awaitCallerSuspensionBarrier.get() && Thread.currentThread() !== callerThread.get()) {
+                            callerExecutor.submit(barrierNoOp).get(barrierTimeoutMs, TimeUnit.MILLISECONDS)
+                        }
+                    } catch (t: Throwable) {
+                        if (t is InterruptedException) {
+                            Thread.currentThread().interrupt()
+                        }
+                        barrierFailure.compareAndSet(null, t)
+                    } finally {
+                        txRunnable.run()
+                    }
                 }
-                txRunnable.run()
+            } catch (rejected: Throwable) {
+                barrierFailure.compareAndSet(null, rejected)
+                throw rejected
             }
         }
 
@@ -628,6 +717,53 @@ class SpottingAndBingoRepositoryTest {
             trainCatalogProvider = { catalog },
             gamificationRulesProvider = { rules },
         )
+
+        suspend fun runGatedPostCommitCase(
+            label: String,
+            dispatcher: PostCommitCancellingDispatcher,
+            block: suspend () -> Unit,
+        ): Job {
+            val uncaughtJobError = AtomicReference<Throwable?>(null)
+            val errorHandler = CoroutineExceptionHandler { _, throwable ->
+                uncaughtJobError.compareAndSet(null, throwable)
+            }
+            awaitCallerSuspensionBarrier.set(true)
+            val job = try {
+                val j = CoroutineScope(SupervisorJob() + dispatcher + errorHandler).launch(
+                    start = CoroutineStart.LAZY,
+                ) {
+                    block()
+                }
+                dispatcher.jobToCancelOnPostCommitResume = j
+                j.start()
+                try {
+                    withTimeout(joinTimeoutMs) {
+                        j.join()
+                    }
+                } catch (joinTimeout: TimeoutCancellationException) {
+                    val cause = barrierFailure.getAndSet(null) ?: uncaughtJobError.get() ?: joinTimeout
+                    throw AssertionError(
+                        "Zeitüberschreitung (${joinTimeoutMs} ms) beim Warten auf Coroutine-Abschluss " +
+                            "in $label (Transaktionsbarriere-Status geprüft)",
+                        cause,
+                    )
+                }
+                j
+            } finally {
+                awaitCallerSuspensionBarrier.set(false)
+            }
+
+            barrierFailure.getAndSet(null)?.let { infraError ->
+                throw AssertionError(
+                    "Test-Infrastrukturfehler in der Post-Commit-Transaktionsbarriere ($label)",
+                    infraError,
+                )
+            }
+            uncaughtJobError.get()?.let { unexpected ->
+                throw AssertionError("Unerwartete Exception in $label", unexpected)
+            }
+            return job
+        }
 
         try {
             runBlocking {
@@ -650,24 +786,15 @@ class SpottingAndBingoRepositoryTest {
                 run {
                     val marker = "det-post-commit-save"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    awaitCallerSuspensionBarrier.set(true)
-                    val job = try {
-                        val j = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
-                            isolatedRepo.saveSpotting(
-                                CreateSpottingRequest(
-                                    trainCatalogId = "ice_4",
-                                    spottedAtEpochMs = 1_700_000_010_000L,
-                                    notes = marker,
-                                    photoBytes = jpegV1,
-                                ),
-                            )
-                        }
-                        dispatcher.jobToCancelOnPostCommitResume = j
-                        j.start()
-                        j.join()
-                        j
-                    } finally {
-                        awaitCallerSuspensionBarrier.set(false)
+                    val job = runGatedPostCommitCase("saveSpotting", dispatcher) {
+                        isolatedRepo.saveSpotting(
+                            CreateSpottingRequest(
+                                trainCatalogId = "ice_4",
+                                spottedAtEpochMs = 1_700_000_010_000L,
+                                notes = marker,
+                                photoBytes = jpegV1,
+                            ),
+                        )
                     }
 
                     assertTrue("Post-commit cancellation hook must fire for saveSpotting", dispatcher.triggered.get())
@@ -681,23 +808,14 @@ class SpottingAndBingoRepositoryTest {
                 run {
                     val marker = "det-post-commit-unidentified"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    awaitCallerSuspensionBarrier.set(true)
-                    val job = try {
-                        val j = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
-                            isolatedRepo.saveUnidentifiedSpotting(
-                                CreateUnidentifiedSpottingRequest(
-                                    spottedAtEpochMs = 1_700_000_020_000L,
-                                    notes = marker,
-                                    photoBytes = jpegV2,
-                                ),
-                            )
-                        }
-                        dispatcher.jobToCancelOnPostCommitResume = j
-                        j.start()
-                        j.join()
-                        j
-                    } finally {
-                        awaitCallerSuspensionBarrier.set(false)
+                    val job = runGatedPostCommitCase("saveUnidentifiedSpotting", dispatcher) {
+                        isolatedRepo.saveUnidentifiedSpotting(
+                            CreateUnidentifiedSpottingRequest(
+                                spottedAtEpochMs = 1_700_000_020_000L,
+                                notes = marker,
+                                photoBytes = jpegV2,
+                            ),
+                        )
                     }
 
                     assertTrue(
@@ -714,25 +832,16 @@ class SpottingAndBingoRepositoryTest {
                 run {
                     val marker = "det-post-commit-replace"
                     val dispatcher = PostCommitCancellingDispatcher(baseDispatcher) { hasCommittedMarker(marker) }
-                    awaitCallerSuspensionBarrier.set(true)
-                    val job = try {
-                        val j = CoroutineScope(SupervisorJob() + dispatcher).launch(start = CoroutineStart.LAZY) {
-                            isolatedRepo.updateSpotting(
-                                UpdateSpottingRequest(
-                                    spottingId = baselineForReplace.id,
-                                    trainCatalogId = "ice_3neo",
-                                    notes = marker,
-                                    spottedAtEpochMs = 1_700_000_030_000L,
-                                    photoUpdate = PhotoUpdate.Replace(jpegV2),
-                                ),
-                            )
-                        }
-                        dispatcher.jobToCancelOnPostCommitResume = j
-                        j.start()
-                        j.join()
-                        j
-                    } finally {
-                        awaitCallerSuspensionBarrier.set(false)
+                    val job = runGatedPostCommitCase("updateSpotting", dispatcher) {
+                        isolatedRepo.updateSpotting(
+                            UpdateSpottingRequest(
+                                spottingId = baselineForReplace.id,
+                                trainCatalogId = "ice_3neo",
+                                notes = marker,
+                                spottedAtEpochMs = 1_700_000_030_000L,
+                                photoUpdate = PhotoUpdate.Replace(jpegV2),
+                            ),
+                        )
                     }
 
                     assertTrue(
@@ -774,13 +883,20 @@ class SpottingAndBingoRepositoryTest {
             }
         } finally {
             awaitCallerSuspensionBarrier.set(false)
-            isolatedDb.close()
             transactionWorker.shutdown()
-            transactionWorker.awaitTermination(5, TimeUnit.SECONDS)
+            if (!transactionWorker.awaitTermination(5, TimeUnit.SECONDS)) {
+                transactionWorker.shutdownNow()
+                transactionWorker.awaitTermination(2, TimeUnit.SECONDS)
+            }
             queryExecutor.shutdown()
-            queryExecutor.awaitTermination(5, TimeUnit.SECONDS)
-            baseDispatcher.close()
+            if (!queryExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                queryExecutor.shutdownNow()
+                queryExecutor.awaitTermination(2, TimeUnit.SECONDS)
+            }
+            runCatching { isolatedDb.close() }
+            runCatching { baseDispatcher.close() }
             callerExecutor.shutdownNow()
+            callerExecutor.awaitTermination(5, TimeUnit.SECONDS)
         }
     }
 

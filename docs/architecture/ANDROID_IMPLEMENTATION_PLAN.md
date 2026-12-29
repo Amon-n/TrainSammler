@@ -1,6 +1,6 @@
 # Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
 
-> **Status:** **WP4 Foundation (`6aba376`, PR #3) & WP5 Data & Domain Core (`d82dea9`, PR #4) auf `main` gemerged. WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf Branch `feature/android-core-ui` umgesetzt** (kombiniertes Raster/Fahrkartenlisten-Layout mit `train_dex_preferences`, `AppStartupInitializer`, Zugdetailansicht mit Galerie, Titelbild-Toggle & Bildnachweis-Sheet, WP5-Testfix 30/30, 139/139 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte). WP6b–WP9 folgen.
+> **Status:** **WP4 Foundation (`6aba376`, PR #3) & WP5 Data & Domain Core (`d82dea9`, PR #4) auf `main` gemerged. WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf Branch `feature/android-core-ui` umgesetzt** (kombiniertes Raster/Fahrkartenlisten-Layout mit `train_dex_preferences`, `AppStartupInitializer`, Zugdetailansicht mit Galerie, Titelbild-Toggle & Bildnachweis-Sheet, deterministischer WP5-Testfix, 141/141 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte). WP6b–WP9 folgen.
 
 ---
 
