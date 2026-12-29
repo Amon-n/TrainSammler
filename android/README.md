@@ -70,7 +70,7 @@ cd android
 
 ### Konfiguration in `android/gradle.properties`
 
-- `org.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8`
+- `org.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8`
 - `org.gradle.workers.max=2`
 - `org.gradle.parallel=false`
 - `org.gradle.caching=true`
