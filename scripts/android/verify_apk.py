@@ -33,6 +33,11 @@ ALLOWED_NON_SHARED_ASSETS = frozenset({
     "assets/dexopt/baseline.profm",
 })
 
+ALLOWED_STANDARD_PERMISSIONS = frozenset({
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+})
+
 FORBIDDEN_ASSET_MARKERS: Tuple[str, ...] = (
     "fixtures/",
     "schemas/",
@@ -215,11 +220,15 @@ def verify_badging_and_permissions(
         errors.append(f"{apk_path}: Unerwartetes targetSdkVersion '{found}' (erwartet: '{EXPECTED_TARGET_SDK}').")
 
     perms = run_aapt2(aapt2, ["dump", "permissions", str(apk_path)])
-    allowed_perm = f"{expected_package}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    allowed_perms = ALLOWED_STANDARD_PERMISSIONS | {
+        f"{expected_package}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    }
     for line in perms.splitlines():
         stripped = line.strip()
         if stripped.startswith("uses-permission"):
-            if f"name='{allowed_perm}'" not in stripped:
+            name_match = re.search(r"\bname='([^']+)'", stripped)
+            perm_name = name_match.group(1) if name_match else None
+            if perm_name not in allowed_perms:
                 errors.append(f"{apk_path}: Unerwartete Berechtigung: {stripped}")
 
     return errors
