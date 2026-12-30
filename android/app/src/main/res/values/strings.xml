@@ -46,7 +46,7 @@
     <string name="cd_spotting_short_tap">Schnellsichtung öffnen</string>
     <string name="cd_spotting_long_press">Kamera direkt starten</string>
 
-    <string name="spotting_title">Sichtung erfassen</string>
+    <string name="spotting_title">Neue Sichtung</string>
     <string name="spotting_section_photo">Foto</string>
     <string name="spotting_section_train">Baureihe</string>
     <string name="spotting_section_location">Ort &amp; Zeit</string>
@@ -58,7 +58,7 @@
     <string name="spotting_select_train">Baureihe auswählen</string>
     <string name="spotting_change_train">Ändern</string>
     <string name="spotting_unidentified_title">Später bestimmen</string>
-    <string name="spotting_unidentified_subtitle">Sichtung wird mit 0 XP gespeichert und kann jederzeit im Logbuch zugeordnet werden.</string>
+    <string name="spotting_unidentified_subtitle">Mit Foto oder Notiz als offene Sichtung (0 XP) speichern und später im Logbuch zuordnen.</string>
     <string name="spotting_unidentified_badge">0 XP bis zur Zuordnung</string>
     <string name="spotting_station_label">Bahnhof oder Ort</string>
     <string name="spotting_station_placeholder">z. B. Berlin Hbf (tief) oder Gleis 4</string>

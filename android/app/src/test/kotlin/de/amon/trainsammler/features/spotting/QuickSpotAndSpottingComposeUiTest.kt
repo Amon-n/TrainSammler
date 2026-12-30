@@ -106,7 +106,7 @@ class QuickSpotAndSpottingComposeUiTest {
             .performTouchInput { longClick(center) }
 
         composeRule.waitUntil(timeoutMillis = 10_000L) {
-            composeRule.onAllNodesWithText("Sichtung erfassen").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Neue Sichtung").fetchSemanticsNodes().isNotEmpty()
         }
 
         // QuickSpotBottomSheet darf nicht sichtbar sein

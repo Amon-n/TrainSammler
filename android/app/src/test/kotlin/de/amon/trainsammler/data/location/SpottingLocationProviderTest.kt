@@ -182,5 +182,9 @@ class SpottingLocationProviderTest {
         assertFalse(success.isApproximate)
         assertEquals(48.1402, success.latitude, 0.0001)
         assertEquals(11.5583, success.longitude, 0.0001)
+        assertNull(
+            "WP6b deaktiviert automatisches Reverse Geocoding (keine externe Koordinatenübertragung)",
+            success.placeName,
+        )
     }
 }

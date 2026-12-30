@@ -116,10 +116,11 @@ class SpottingViewModelTest {
         var permissionGranted = false
         var serviceEnabled = true
         var fetchCallCount = 0
+        var fetchGate: CompletableDeferred<LocationFetchResult>? = null
         var nextResult: LocationFetchResult = LocationFetchResult.Success(
             latitude = 50.1071,
             longitude = 8.6638,
-            placeName = "Frankfurt (Main) Hbf",
+            placeName = null,
             capturedAtEpochMs = 1_760_000_000_000L,
             isApproximate = false,
         )
@@ -128,6 +129,10 @@ class SpottingViewModelTest {
         override fun isLocationServiceEnabled(): Boolean = serviceEnabled
         override suspend fun fetchCurrentLocation(timeoutMs: Long): LocationFetchResult {
             fetchCallCount += 1
+            val gate = fetchGate
+            if (gate != null) {
+                return gate.await()
+            }
             return nextResult
         }
 
@@ -444,5 +449,192 @@ class SpottingViewModelTest {
         assertEquals("8012", vm2.uiState.value.tzNumber)
         assertEquals("Abendlicht", vm2.uiState.value.notes)
         assertNotNull(vm2.uiState.value.draftPhotoPath)
+    }
+
+    @Test
+    fun missingOrCorruptedDraftPhoto_neverSavesSilentlyWithoutPhoto_preservesDraftAndAllowsConsciousRemoval() = runTest {
+        val repo = FakeSpottingRepository()
+        val img = FakeImageProcessor()
+        val vm = createViewModel(preselectedCatalogId = "ice_3neo", repo = repo, imageProcessor = img)
+        advanceUntilIdle()
+
+        assertNotNull(vm.createCameraCaptureUri())
+        vm.onCameraCaptureResult(success = true)
+        advanceUntilIdle()
+        val draftPath = vm.uiState.value.draftPhotoPath!!
+        vm.onStationNameChanged("Frankfurt (Main) Hbf")
+        vm.onTzNumberChanged("8012")
+        vm.onNotesChanged("Wichtige Aufnahme")
+
+        // Simuliere externen Verlust der Cache-Datei vor dem Speichern
+        assertTrue(File(draftPath).delete())
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals("Sichtung darf nicht stillschweigend ohne Foto gespeichert werden", 0, repo.savedRequests.size)
+        assertFalse(vm.uiState.value.isSaving)
+        assertNotNull(vm.uiState.value.errorMessage)
+        // Alle übrigen Formulareingaben bleiben vollständig erhalten
+        assertEquals("ice_3neo", vm.uiState.value.selectedTrain?.catalogId)
+        assertEquals("Frankfurt (Main) Hbf", vm.uiState.value.stationName)
+        assertEquals("8012", vm.uiState.value.tzNumber)
+        assertEquals("Wichtige Aufnahme", vm.uiState.value.notes)
+
+        // Auch eine beschädigte Nicht-JPEG-Datei darf nicht als null verschluckt werden
+        File(draftPath).writeBytes(byteArrayOf(0x00, 0x01, 0x02, 0x03))
+        vm.dismissError()
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(0, repo.savedRequests.size)
+        assertNotNull(vm.uiState.value.errorMessage)
+
+        // Erst nach bewusstem Entfernen des Fotos durch den Nutzer lässt sich ohne Foto speichern
+        vm.dismissError()
+        vm.removePhoto()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.draftPhotoPath)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(1, repo.savedRequests.size)
+        assertNull(repo.savedRequests.single().photoBytes)
+        assertEquals("Wichtige Aufnahme", repo.savedRequests.single().notes)
+    }
+
+    @Test
+    fun unidentifiedSpotting_requiresPhotoOrMeaningfulNote_stationAloneIsRejected() = runTest {
+        val repo = FakeSpottingRepository()
+        val vm = createViewModel(launchAction = SpottingLaunchAction.UNIDENTIFIED, repo = repo)
+        advanceUntilIdle()
+
+        // Bahnhof allein genügt gemäß iOS-Parität NICHT für eine unbestimmte Sichtung
+        vm.onStationNameChanged("Frankfurt (Main) Hbf")
+        vm.onNotesChanged("   ")
+        assertFalse("Nur Bahnhof ohne Foto/Notiz darf canSave nicht aktivieren", vm.uiState.value.canSave)
+
+        // Direkter save()-Aufruf muss ebenfalls validiert und abgewiesen werden
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(0, repo.savedUnidentifiedRequests.size)
+        assertNotNull(vm.uiState.value.errorMessage)
+        assertEquals("Frankfurt (Main) Hbf", vm.uiState.value.stationName)
+
+        // Mit aussagekräftiger Notiz (ohne Foto) ist Speichern möglich
+        vm.dismissError()
+        vm.onNotesChanged("Weißer Triebzug mit rotem Streifen auf Gleis 9")
+        assertTrue(vm.uiState.value.canSave)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(1, repo.savedUnidentifiedRequests.size)
+        assertEquals("Frankfurt (Main) Hbf", repo.savedUnidentifiedRequests.single().stationOrLocationName)
+    }
+
+    @Test
+    fun lateLocationAndPermissionResponses_neverOverwriteManualStationGalleryDateOrCompletedDraft() = runTest {
+        val img = FakeImageProcessor()
+        val lateFix = LocationFetchResult.Success(
+            latitude = 50.1071,
+            longitude = 8.6638,
+            placeName = "GPS-Bahnhof",
+            capturedAtEpochMs = 1_760_000_000_000L,
+            isApproximate = false,
+        )
+
+        // 1. Manuelle Bahnhofseingabe während laufender Standortabfrage
+        run {
+            val gate = CompletableDeferred<LocationFetchResult>()
+            val loc = FakeLocationProvider().apply {
+                permissionGranted = true
+                fetchGate = gate
+            }
+            val vm = createViewModel(locationProvider = loc, imageProcessor = img)
+            testScheduler.runCurrent()
+            assertEquals(LocationStatusKind.LOCATING, vm.uiState.value.locationStatus)
+
+            vm.onStationNameChanged("Berlin Hbf (tief)")
+            gate.complete(lateFix)
+            advanceUntilIdle()
+
+            assertEquals("Berlin Hbf (tief)", vm.uiState.value.stationName)
+            assertNull("Verspätetes Auto-GPS darf manuelle Ortsangabe nicht mit Koordinaten versehen", vm.uiState.value.latitude)
+            assertNull(vm.uiState.value.longitude)
+        }
+
+        // 2. Galerie-Import während laufender Standortabfrage + verspätete Berechtigungsantwort
+        run {
+            val loc = FakeLocationProvider().apply { permissionGranted = false }
+            val vm = createViewModel(locationProvider = loc, imageProcessor = img)
+            advanceUntilIdle()
+
+            vm.onGalleryImagePicked(Uri.parse("content://media/external/images/42"))
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.photoCameFromGallery)
+
+            // Verspätete automatische Permission-Zustimmung nach Galerie-Import darf kein GPS abrufen
+            loc.permissionGranted = true
+            vm.onLocationPermissionResult(granted = true)
+            advanceUntilIdle()
+            assertEquals(0, loc.fetchCallCount)
+            assertNull(vm.uiState.value.latitude)
+        }
+
+        // 3. Nachträglich geändertes Sichtungsdatum während laufender Standortabfrage
+        run {
+            val gate = CompletableDeferred<LocationFetchResult>()
+            val loc = FakeLocationProvider().apply {
+                permissionGranted = true
+                fetchGate = gate
+            }
+            val vm = createViewModel(locationProvider = loc, imageProcessor = img)
+            testScheduler.runCurrent()
+
+            val historicalEpochMs = 1_750_000_000_000L
+            vm.onSpottedAtChanged(historicalEpochMs)
+            gate.complete(lateFix)
+            advanceUntilIdle()
+
+            assertEquals(historicalEpochMs, vm.uiState.value.spottedAtEpochMs)
+            assertNull("Verspätetes GPS darf historisches Datum nicht mit Live-Standort überschreiben", vm.uiState.value.latitude)
+        }
+
+        // 4. Konkurrierende Standortanfragen & abgeschlossene Erfassung
+        run {
+            val firstGate = CompletableDeferred<LocationFetchResult>()
+            val secondGate = CompletableDeferred<LocationFetchResult>()
+            val loc = FakeLocationProvider().apply {
+                permissionGranted = true
+                fetchGate = firstGate
+            }
+            val repo = FakeSpottingRepository()
+            val vm = createViewModel(preselectedCatalogId = "ice_4", repo = repo, locationProvider = loc, imageProcessor = img)
+            testScheduler.runCurrent()
+
+            // Zweite explizite Anfrage ersetzt die erste
+            loc.fetchGate = secondGate
+            vm.onGpsButtonClicked()
+            testScheduler.runCurrent()
+
+            // Erste (veraltete) Anfrage kommt verspätet zurück -> wird ignoriert
+            firstGate.complete(lateFix)
+            testScheduler.runCurrent()
+            assertNull(vm.uiState.value.latitude)
+
+            // Sichtung wird gespeichert, danach kommt zweite Anfrage verspätet zurück -> wird ignoriert
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(1, repo.savedRequests.size)
+
+            secondGate.complete(
+                LocationFetchResult.Success(
+                    latitude = 48.1402,
+                    longitude = 11.5583,
+                    placeName = "München Hbf",
+                    capturedAtEpochMs = 1_760_000_000_000L,
+                    isApproximate = false,
+                ),
+            )
+            advanceUntilIdle()
+            assertNull("Abgeschlossener Entwurf darf durch späte GPS-Antwort nicht beschrieben werden", vm.uiState.value.latitude)
+            assertEquals("", vm.uiState.value.stationName)
+        }
     }
 }

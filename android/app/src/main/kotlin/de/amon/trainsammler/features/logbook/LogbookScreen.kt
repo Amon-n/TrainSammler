@@ -672,15 +672,18 @@ private fun LogbookTicketCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                         val seriesLine = buildList {
-                            entry.seriesCode?.takeIf { it != entry.title }?.let(::add)
-                            entry.normalizedTz?.let { add("Tz $it") }
-                            add("$timeLabel Uhr")
+                            entry.seriesCode
+                                ?.takeIf { it != entry.title }
+                                ?.replace(' ', '\u00A0')
+                                ?.let(::add)
+                            entry.normalizedTz?.let { add("Tz\u00A0$it") }
+                            add("$timeLabel\u00A0Uhr")
                         }.joinToString(" · ")
                         Text(
                             text = seriesLine,
                             style = TrainSammlerTheme.typography.technicalCaption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = if (fontScale >= 1.3f) 2 else 1,
+                            maxLines = if (fontScale >= 1.3f) 3 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -710,7 +713,7 @@ private fun LogbookTicketCard(
                             ?: stringResource(R.string.logbook_location_fallback),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = if (fontScale >= 1.3f) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

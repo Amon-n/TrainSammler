@@ -100,7 +100,7 @@ class AppNavigationComposeUiTest {
         composeRule.onNodeWithText("Später bestimmen").performClick()
 
         composeRule.waitUntil(timeoutMillis = 10_000L) {
-            composeRule.onAllNodesWithText("Sichtung erfassen").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Offen speichern (0 XP)").fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(
             "Bottom-Navigation muss auf SpottingRoute ausgeblendet sein",

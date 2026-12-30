@@ -318,4 +318,55 @@ class SpottingDetailViewModelTest {
         assertTrue(deleted.isDeleted)
         assertNull(repo.trainStatesFlow.value.first().customCoverSpottingId)
     }
+
+    @Test
+    fun unassigningToUnidentifiedWithoutPhotoOrNotes_isRejectedAndPreservesOriginal() = runTest {
+        val spotId = "33333333-3333-4333-8333-333333333333"
+        val repo = FakeDetailRepo()
+        repo.spottingsFlow.value = listOf(
+            SpottingRecord(
+                id = spotId,
+                trainCatalogId = "ice_3neo",
+                spottedAtEpochMs = 1_760_000_000_000L,
+                tzNumber = null,
+                latitude = null,
+                longitude = null,
+                stationOrLocationName = "Frankfurt (Main) Hbf",
+                notes = null,
+                photoFileName = null,
+                isPendingIdentification = false,
+            ),
+        )
+
+        val vm = SpottingDetailViewModel(
+            spottingId = spotId,
+            catalogRepository = catalogRepository,
+            spottingRepository = repo,
+            photoFileStore = photoFileStore,
+            imageProcessor = FakeImageProcessor(),
+            gamificationRulesProvider = { rules },
+            ioDispatcher = testDispatcher,
+        )
+        advanceUntilIdle()
+
+        vm.startEditing()
+        advanceUntilIdle()
+        vm.selectUnidentifiedInEdit()
+        vm.updateNotes("   ")
+        vm.saveChanges()
+        advanceUntilIdle()
+
+        assertEquals("Unbestimmte Sichtung ohne Foto und ohne Notiz darf nicht gespeichert werden", 0, repo.updates.size)
+        val afterRejected = vm.uiState.value as SpottingDetailUiState.Ready
+        assertTrue(afterRejected.isEditing)
+        assertNotNull(afterRejected.errorMessage)
+
+        // Sobald eine aussagekräftige Notiz ergänzt wird, gelingt die Umstellung auf Unbestimmt
+        vm.updateNotes("Sonderlackierung auf Nachbargleis")
+        vm.saveChanges()
+        advanceUntilIdle()
+        assertEquals(1, repo.updates.size)
+        assertNull(repo.updates.single().trainCatalogId)
+        assertEquals("Sonderlackierung auf Nachbargleis", repo.updates.single().notes)
+    }
 }

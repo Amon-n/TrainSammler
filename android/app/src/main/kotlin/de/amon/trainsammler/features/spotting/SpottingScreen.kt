@@ -626,17 +626,23 @@ private fun PhotoSection(
                         onClick = onRemovePhoto,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(spacing.xs)
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.65f)),
+                            .padding(4.dp)
+                            .size(48.dp),
                     ) {
-                        Icon(
-                            imageVector = TrainSammlerIcons.Close,
-                            contentDescription = stringResource(R.string.spotting_remove_photo),
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.68f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = TrainSammlerIcons.Close,
+                                contentDescription = stringResource(R.string.spotting_remove_photo),
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
 

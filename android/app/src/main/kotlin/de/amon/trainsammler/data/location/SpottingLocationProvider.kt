@@ -4,24 +4,18 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Address
-import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
-import java.io.IOException
-import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface LocationFetchResult {
@@ -47,15 +41,20 @@ interface SpottingLocationProviderContract {
 }
 
 /**
- * Datenschutzfreundlicher Standort-Provider ausschließlich über Android-SDK-APIs
- * (`LocationManagerCompat` + optionaler System-`Geocoder`).
+ * Datenschutzfreundlicher Standort-Provider ausschließlich über lokale Android-SDK-APIs
+ * (`LocationManagerCompat`).
  *
  * - Kein Google Play Services, kein `INTERNET`, kein `ACCESS_BACKGROUND_LOCATION`.
+ * - **Kein automatisches Reverse Geocoding in WP6b:** `android.location.Geocoder` leitet Koordinaten
+ *   über System-IPC an externe Backend-Dienste (z. B. GMS Network Geocoding) weiter, ohne dass
+ *   eine reine Offline-Verarbeitung erzwungen werden kann. Zur Einhaltung der Datenschutzvorgabe
+ *   (keine unautorisierten externen Datenübertragungen) liefert [fetchCurrentLocation] lokal
+ *   ermittelte Koordinaten mit `placeName = null`; Bahnhof/Ort wird manuell eingetragen.
  * - Maximales Fix-Alter: [MAX_VALID_LOCATION_AGE_MS] (180 s, iOS-Parität).
- * - Degradiert bei fehlendem oder fehlgeschlagenem Geocoder sauber auf `placeName = null`.
  */
 class AndroidSpottingLocationProvider(
     context: Context,
+    @Suppress("UnusedPrivateProperty")
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val nowProvider: () -> Long = System::currentTimeMillis,
 ) : SpottingLocationProviderContract {
@@ -92,7 +91,6 @@ class AndroidSpottingLocationProvider(
             ?: return LocationFetchResult.ServiceDisabled
 
         val effectiveTimeoutMs = timeoutMs.coerceAtLeast(1L)
-        val startedAtMs = nowProvider()
 
         val locationResult: LocationOutcome = try {
             withTimeoutOrNull(effectiveTimeoutMs) {
@@ -119,24 +117,11 @@ class AndroidSpottingLocationProvider(
             return LocationFetchResult.StaleOrUnavailable
         }
 
-        val elapsedMs = (nowProvider() - startedAtMs).coerceAtLeast(0L)
-        val remainingMs = (effectiveTimeoutMs - elapsedMs).coerceAtLeast(MIN_GEOCODE_TIMEOUT_MS)
-        val geocodeTimeoutMs = remainingMs.coerceAtMost(MAX_GEOCODE_TIMEOUT_MS)
-
-        val placeName = try {
-            withTimeoutOrNull(geocodeTimeoutMs) {
-                reverseGeocode(location.latitude, location.longitude)
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (_: Exception) {
-            null
-        }
-
+        // Bewusst ohne automatisches Reverse Geocoding (siehe Klassen-KDoc zu Datenschutzgrenzen).
         return LocationFetchResult.Success(
             latitude = location.latitude,
             longitude = location.longitude,
-            placeName = placeName,
+            placeName = null,
             capturedAtEpochMs = location.time,
             isApproximate = isApproximate,
         )
@@ -159,10 +144,10 @@ class AndroidSpottingLocationProvider(
     private fun selectProvider(manager: LocationManager, fineGranted: Boolean): String? {
         val candidates = buildList {
             if (fineGranted) {
+                add(LocationManager.GPS_PROVIDER)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     add(LocationManager.FUSED_PROVIDER)
                 }
-                add(LocationManager.GPS_PROVIDER)
                 add(LocationManager.NETWORK_PROVIDER)
                 add(LocationManager.PASSIVE_PROVIDER)
             } else {
@@ -226,90 +211,6 @@ class AndroidSpottingLocationProvider(
         return abs(nowMs - capturedAtMs) <= MAX_VALID_LOCATION_AGE_MS
     }
 
-    private suspend fun reverseGeocode(latitude: Double, longitude: Double): String? {
-        if (!Geocoder.isPresent()) return null
-        val geocoder = try {
-            Geocoder(appContext, Locale.getDefault())
-        } catch (_: Exception) {
-            return null
-        }
-
-        val rawName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            reverseGeocodeApi33(geocoder, latitude, longitude)
-        } else {
-            reverseGeocodeLegacy(geocoder, latitude, longitude)
-        }
-        return rawName?.let(::sanitizeStationName)
-    }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private suspend fun reverseGeocodeApi33(
-        geocoder: Geocoder,
-        latitude: Double,
-        longitude: Double,
-    ): String? = suspendCancellableCoroutine { continuation ->
-        try {
-            geocoder.getFromLocation(
-                latitude,
-                longitude,
-                1,
-                object : Geocoder.GeocodeListener {
-                    override fun onGeocode(addresses: MutableList<Address>) {
-                        if (continuation.isActive) {
-                            continuation.resume(formatAddress(addresses.firstOrNull()))
-                        }
-                    }
-
-                    override fun onError(errorMessage: String?) {
-                        if (continuation.isActive) {
-                            continuation.resume(null)
-                        }
-                    }
-                },
-            )
-        } catch (_: Exception) {
-            if (continuation.isActive) {
-                continuation.resume(null)
-            }
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private suspend fun reverseGeocodeLegacy(
-        geocoder: Geocoder,
-        latitude: Double,
-        longitude: Double,
-    ): String? = withContext(ioDispatcher) {
-        try {
-            val addresses = geocoder.getFromLocation(latitude, longitude, 1)
-            formatAddress(addresses?.firstOrNull())
-        } catch (_: IOException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-    }
-
-    private fun formatAddress(address: Address?): String? {
-        address ?: return null
-        val feature = address.featureName?.trim().orEmpty()
-        val thoroughfare = address.thoroughfare?.trim().orEmpty()
-        val locality = address.locality?.trim().orEmpty()
-
-        val name = when {
-            feature.isNotEmpty() && !feature.all { it.isDigit() } -> feature
-            thoroughfare.isNotEmpty() -> thoroughfare
-            else -> ""
-        }
-
-        return when {
-            name.isNotEmpty() && locality.isNotEmpty() && name != locality -> "$name, $locality"
-            name.isNotEmpty() -> name
-            locality.isNotEmpty() -> locality
-            else -> null
-        }
-    }
-
     private sealed interface LocationOutcome {
         data class Resolved(val location: Location?) : LocationOutcome
         data object PermissionDenied : LocationOutcome
@@ -317,9 +218,6 @@ class AndroidSpottingLocationProvider(
 
     companion object {
         const val MAX_VALID_LOCATION_AGE_MS: Long = 180_000L
-
-        private const val MIN_GEOCODE_TIMEOUT_MS: Long = 1_000L
-        private const val MAX_GEOCODE_TIMEOUT_MS: Long = 4_000L
 
         private val REJECTED_PLACEHOLDER_SUBSTRINGS = listOf(
             "wird ermittelt",

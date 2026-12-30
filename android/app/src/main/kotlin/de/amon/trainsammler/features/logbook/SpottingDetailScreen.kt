@@ -1410,7 +1410,7 @@ private fun DetailPhotoCard(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (showImage && photoFile != null) {
+        if (!loadFailed && photoFile != null) {
             val context = LocalContext.current
             val request = remember(context, photoFile.absolutePath) {
                 ImageRequest.Builder(context)

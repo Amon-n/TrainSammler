@@ -29,6 +29,7 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,6 +128,11 @@ class SpottingViewModel(
     private var cachedRules: GamificationRulesDto? = null
     private var legacyCatalogId: String = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
 
+    private var locationFetchJob: Job? = null
+    private var locationRequestGeneration: Long = 0L
+    private var draftSessionGeneration: Long = 0L
+    private var pendingPermissionIsExplicitUserClick: Boolean = false
+
     init {
         viewModelScope.launch(ioDispatcher) {
             runCatching { imageProcessor.cleanupStaleCameraCaptures() }
@@ -219,17 +225,41 @@ class SpottingViewModel(
         }
     }
 
-    private fun maybeAutoFetchLocationOnStart() {
-        if (savedStateHandle.get<Boolean>(KEY_AUTO_LOCATION_ATTEMPTED) == true) return
+    private fun isAutoLocationStillEligible(): Boolean {
         val current = _uiState.value
         val isManualLocation = savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) == true
-        val isFreshLiveSighting = !current.photoCameFromGallery &&
+        return !current.isSaving &&
+            !current.photoCameFromGallery &&
             !current.dateWasManuallyChanged &&
             !isManualLocation &&
             current.latitude == null &&
             current.longitude == null &&
             current.stationName.isBlank()
-        if (!isFreshLiveSighting) return
+    }
+
+    private fun cancelInFlightLocationRequest() {
+        locationRequestGeneration += 1L
+        pendingPermissionIsExplicitUserClick = false
+        locationFetchJob?.cancel()
+        locationFetchJob = null
+        if (_uiState.value.locationStatus == LocationStatusKind.LOCATING) {
+            _uiState.update { state ->
+                val fallbackStatus = when {
+                    state.latitude != null && state.longitude != null && state.isApproximateLocation ->
+                        LocationStatusKind.APPROXIMATE
+                    state.latitude != null && state.longitude != null ->
+                        LocationStatusKind.SUCCESS
+                    else ->
+                        LocationStatusKind.IDLE
+                }
+                state.copy(locationStatus = fallbackStatus)
+            }
+        }
+    }
+
+    private fun maybeAutoFetchLocationOnStart() {
+        if (savedStateHandle.get<Boolean>(KEY_AUTO_LOCATION_ATTEMPTED) == true) return
+        if (!isAutoLocationStillEligible()) return
 
         // Bei direktem Kamera- oder Galerie-Start nicht sofort einen Berechtigungsdialog
         // vor die Medienaktion legen; erst wenn bereits eine Berechtigung vorliegt.
@@ -237,8 +267,9 @@ class SpottingViewModel(
 
         savedStateHandle[KEY_AUTO_LOCATION_ATTEMPTED] = true
         if (locationProvider.hasLocationPermission()) {
-            fetchCurrentLocation()
+            fetchCurrentLocation(isExplicitUserAction = false)
         } else if (launchAction != SpottingLaunchAction.CAMERA) {
+            pendingPermissionIsExplicitUserClick = false
             viewModelScope.launch {
                 _events.send(SpottingUiEvent.RequestLocationPermission)
             }
@@ -412,6 +443,7 @@ class SpottingViewModel(
 
     fun onGalleryImagePicked(uri: Uri?) {
         if (uri == null) return
+        cancelInFlightLocationRequest()
         processCapturedOrPickedPhoto(
             fromGallery = true,
             rawCameraFile = null,
@@ -480,12 +512,10 @@ class SpottingViewModel(
 
                         // Bei direktem Kamera-Start nach erfolgreichem Foto GPS nur holen, falls bereits erlaubt.
                         if (!fromGallery &&
-                            savedStateHandle.get<Boolean>(KEY_DATE_WAS_MANUALLY_CHANGED) != true &&
-                            savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) != true &&
-                            _uiState.value.latitude == null &&
+                            isAutoLocationStillEligible() &&
                             locationProvider.hasLocationPermission()
                         ) {
-                            fetchCurrentLocation()
+                            fetchCurrentLocation(isExplicitUserAction = false)
                         }
                     }
 
@@ -539,6 +569,7 @@ class SpottingViewModel(
     }
 
     fun onStationNameChanged(newName: String) {
+        cancelInFlightLocationRequest()
         savedStateHandle[KEY_STATION_NAME] = newName
         savedStateHandle[KEY_LOCATION_WAS_MANUALLY_SET] = newName.isNotBlank()
         if (newName.isNotBlank()) {
@@ -575,6 +606,7 @@ class SpottingViewModel(
     }
 
     fun onSpottedAtChanged(newEpochMs: Long) {
+        cancelInFlightLocationRequest()
         savedStateHandle[KEY_SPOTTED_AT_EPOCH_MS] = newEpochMs
         savedStateHandle[KEY_DATE_WAS_MANUALLY_CHANGED] = true
         _uiState.update { state ->
@@ -586,14 +618,12 @@ class SpottingViewModel(
     }
 
     fun onGpsButtonClicked() {
-        val current = _uiState.value
-        if (current.photoCameFromGallery || current.dateWasManuallyChanged) {
-            // Bewusst nur explizit auf Nutzerklick, dann aber erlauben.
-            savedStateHandle[KEY_LOCATION_WAS_MANUALLY_SET] = false
-        }
+        if (_uiState.value.isSaving) return
         if (locationProvider.hasLocationPermission()) {
-            fetchCurrentLocation()
+            pendingPermissionIsExplicitUserClick = false
+            fetchCurrentLocation(isExplicitUserAction = true)
         } else {
+            pendingPermissionIsExplicitUserClick = true
             viewModelScope.launch {
                 _events.send(SpottingUiEvent.RequestLocationPermission)
             }
@@ -601,37 +631,83 @@ class SpottingViewModel(
     }
 
     fun onLocationPermissionResult(granted: Boolean) {
+        val explicit = pendingPermissionIsExplicitUserClick
+        pendingPermissionIsExplicitUserClick = false
+        if (_uiState.value.isSaving) return
+
         if (granted) {
-            fetchCurrentLocation()
+            if (!explicit && !isAutoLocationStillEligible()) {
+                return
+            }
+            fetchCurrentLocation(isExplicitUserAction = explicit)
         } else {
-            _uiState.update {
-                it.copy(locationStatus = LocationStatusKind.PERMISSION_DENIED)
+            val isManualLocation = savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) == true
+            if (!isManualLocation || explicit) {
+                _uiState.update {
+                    it.copy(locationStatus = LocationStatusKind.PERMISSION_DENIED)
+                }
             }
         }
     }
 
-    private fun fetchCurrentLocation() {
-        viewModelScope.launch {
+    private fun fetchCurrentLocation(isExplicitUserAction: Boolean) {
+        locationFetchJob?.cancel()
+        val requestGeneration = ++locationRequestGeneration
+        val sessionGeneration = draftSessionGeneration
+        val stationSnapshotAtStart = _uiState.value.stationName
+        val manualSnapshotAtStart = savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) == true
+
+        locationFetchJob = viewModelScope.launch {
             _uiState.update { it.copy(locationStatus = LocationStatusKind.LOCATING) }
             val result = withContext(ioDispatcher) {
                 locationProvider.fetchCurrentLocation()
             }
+
+            // Verspätete Antworten nach Nutzeränderungen, Galerie-Import, Datumsänderung,
+            // neuen Standortanfragen oder Abschluss/Abbruch der Erfassung strikt verwerfen.
+            if (requestGeneration != locationRequestGeneration ||
+                sessionGeneration != draftSessionGeneration ||
+                _uiState.value.isSaving
+            ) {
+                return@launch
+            }
+
+            val isManualNow = savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) == true
+            val manualChangedDuringFlight = isManualNow &&
+                (!isExplicitUserAction || !manualSnapshotAtStart || _uiState.value.stationName != stationSnapshotAtStart)
+            if (manualChangedDuringFlight) {
+                return@launch
+            }
+            if (!isExplicitUserAction && !isAutoLocationStillEligible()) {
+                _uiState.update { it.copy(locationStatus = LocationStatusKind.IDLE) }
+                return@launch
+            }
+
             when (result) {
                 is LocationFetchResult.Success -> {
                     val sanitizedPlace = result.placeName?.let { locationProvider.sanitizeStationName(it) }
                     savedStateHandle[KEY_LATITUDE] = result.latitude
                     savedStateHandle[KEY_LONGITUDE] = result.longitude
                     savedStateHandle[KEY_IS_APPROXIMATE_LOCATION] = result.isApproximate
-                    savedStateHandle[KEY_LOCATION_WAS_MANUALLY_SET] = false
-                    if (sanitizedPlace != null) {
+                    // Manuell eingetragener Bahnhof bleibt erhalten; Koordinaten ergänzen nur auf expliziten Klick.
+                    val keepExistingStationText = _uiState.value.stationName.isNotBlank()
+                    if (!keepExistingStationText && sanitizedPlace != null) {
                         savedStateHandle[KEY_STATION_NAME] = sanitizedPlace
+                        savedStateHandle[KEY_LOCATION_WAS_MANUALLY_SET] = false
+                    } else if (!keepExistingStationText) {
+                        savedStateHandle[KEY_LOCATION_WAS_MANUALLY_SET] = false
                     }
                     _uiState.update { state ->
+                        val resolvedStation = if (state.stationName.isNotBlank()) {
+                            state.stationName
+                        } else {
+                            sanitizedPlace.orEmpty()
+                        }
                         state.copy(
                             latitude = result.latitude,
                             longitude = result.longitude,
                             isApproximateLocation = result.isApproximate,
-                            stationName = sanitizedPlace ?: state.stationName,
+                            stationName = resolvedStation,
                             locationStatus = if (result.isApproximate) {
                                 LocationStatusKind.APPROXIMATE
                             } else {
@@ -698,21 +774,61 @@ class SpottingViewModel(
             return
         }
 
+        val notesToSave = TzNormalizer.normalizeOptionalText(current.notes)
+        val photoPath = current.draftPhotoPath
+        if (selectedTrain == null && photoPath == null && notesToSave == null) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Für eine unbestimmte Sichtung wird ein Foto oder eine aussagekräftige Notiz benötigt.",
+                )
+            }
+            return
+        }
+
+        cancelInFlightLocationRequest()
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val photoPath = current.draftPhotoPath
             try {
-                val photoBytes = withContext(ioDispatcher) {
-                    photoPath?.let { path ->
-                        val file = File(path)
-                        if (file.isFile && file.canRead()) file.readBytes() else null
+                val photoBytes: ByteArray? = if (photoPath != null) {
+                    val loadedBytes = withContext(ioDispatcher) {
+                        runCatching {
+                            val file = File(photoPath)
+                            if (file.isFile && file.canRead()) {
+                                file.readBytes().takeIf { hasJpegHeader(it) }
+                            } else {
+                                null
+                            }
+                        }.getOrNull()
                     }
+                    if (loadedBytes == null) {
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                errorMessage = "Das ausgewählte Foto ist nicht mehr verfügbar oder konnte nicht gelesen werden. Bitte nimm es erneut auf oder entferne das Foto bewusst.",
+                            )
+                        }
+                        return@launch
+                    }
+                    loadedBytes
+                } else {
+                    null
                 }
+
+                if (selectedTrain == null && photoBytes == null && notesToSave == null) {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = "Für eine unbestimmte Sichtung wird ein Foto oder eine aussagekräftige Notiz benötigt.",
+                        )
+                    }
+                    return@launch
+                }
+
                 val stationToSave = TzNormalizer.normalizeOptionalText(current.stationName)
-                val notesToSave = TzNormalizer.normalizeOptionalText(current.notes)
                 val latToSave = if (stationToSave != null &&
-                    savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) == true
+                    savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) == true &&
+                    current.latitude == null
                 ) {
                     null
                 } else {
@@ -785,7 +901,16 @@ class SpottingViewModel(
         }
     }
 
+    private fun hasJpegHeader(bytes: ByteArray): Boolean {
+        return bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xD8.toByte() &&
+            bytes[2] == 0xFF.toByte()
+    }
+
     private fun clearDraftState() {
+        draftSessionGeneration += 1L
+        cancelInFlightLocationRequest()
         savedStateHandle[KEY_DRAFT_PHOTO_PATH] = null
         savedStateHandle[KEY_PENDING_CAMERA_CAPTURE_PATH] = null
         savedStateHandle[KEY_SELECTED_CATALOG_ID] = null
@@ -819,13 +944,15 @@ class SpottingViewModel(
     }
 
     private fun SpottingUiState.withDerivedFlags(): SpottingUiState {
-        val hasContentForUnidentified = draftPhotoPath != null || notes.isNotBlank() || stationName.isNotBlank()
+        // iOS-Parität (`QuickSpotView.swift`): Unbestimmte Sichtungen erfordern Foto ODER nicht leere Notiz.
+        val hasContentForUnidentified = draftPhotoPath != null || notes.isNotBlank()
         val canSubmit = !isSaving && !isProcessingPhoto && (
             selectedTrain != null || (isUnidentified && hasContentForUnidentified)
         )
         val hasChanges = draftPhotoPath != null ||
             notes.isNotBlank() ||
             tzNumber.isNotBlank() ||
+            stationName.isNotBlank() ||
             dateWasManuallyChanged ||
             (savedStateHandle.get<Boolean>(KEY_LOCATION_WAS_MANUALLY_SET) == true) ||
             (selectedTrain != null && selectedTrain.catalogId != normalizedPreselectedCatalogId) ||

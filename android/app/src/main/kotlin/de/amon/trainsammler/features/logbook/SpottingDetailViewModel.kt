@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -244,11 +245,13 @@ class SpottingDetailViewModel(
 
     fun requestCancelEditing() {
         val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
-        if (current.isSaving || current.isDeleting) return
-        if (current.hasUnsavedChanges) {
-            interactionState.value = interactionState.value.copy(
-                isUnsavedChangesDialogVisible = true,
-            )
+        val latest = interactionState.value
+        if (latest.isSaving || latest.isDeleting || current.isSaving || current.isDeleting) return
+        val latestDraft = latest.editDraft ?: return
+        if (latestDraft.hasChangesComparedTo(current.spotting)) {
+            interactionState.update {
+                it.copy(isUnsavedChangesDialogVisible = true)
+            }
         } else {
             exitEditMode()
         }
@@ -487,8 +490,9 @@ class SpottingDetailViewModel(
 
     fun saveChanges() {
         val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
-        val draft = current.editDraft ?: return
-        if (current.isProcessingPhoto || current.isDeleting) return
+        val latest = interactionState.value
+        val draft = latest.editDraft ?: return
+        if (latest.isProcessingPhoto || latest.isDeleting || current.isProcessingPhoto || current.isDeleting) return
         if (!saveInFlight.compareAndSet(false, true)) return
 
         val original = current.spotting
@@ -512,6 +516,20 @@ class SpottingDetailViewModel(
             TzNormalizer.normalizeOptionalText(draft.tzNumber)
         } else {
             null
+        }
+
+        val resultingIsPendingUnidentified = targetCatalogId == null && !original.isLegacyUnlinked
+        val resultingHasValidPhoto = when (draft.photoState) {
+            is DraftPhotoState.Replace -> true
+            DraftPhotoState.Remove -> false
+            DraftPhotoState.Keep -> current.photoFile != null
+        }
+        if (resultingIsPendingUnidentified && !resultingHasValidPhoto && cleanedNotes == null) {
+            saveInFlight.set(false)
+            interactionState.value = interactionState.value.copy(
+                errorMessage = "Für eine unbestimmte Sichtung wird ein Foto oder eine aussagekräftige Notiz benötigt.",
+            )
+            return
         }
 
         val isEligibleToIdentify = current.isUnidentified || current.isLegacyEntry
