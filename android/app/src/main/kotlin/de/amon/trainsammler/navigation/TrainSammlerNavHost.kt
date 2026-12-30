@@ -17,8 +17,12 @@ import de.amon.trainsammler.features.catalog.CatalogViewModel
 import de.amon.trainsammler.features.detail.TrainDetailScreen
 import de.amon.trainsammler.features.detail.TrainDetailViewModel
 import de.amon.trainsammler.features.logbook.LogbookScreen
+import de.amon.trainsammler.features.logbook.LogbookViewModel
+import de.amon.trainsammler.features.logbook.SpottingDetailScreen
+import de.amon.trainsammler.features.logbook.SpottingDetailViewModel
 import de.amon.trainsammler.features.settings.SettingsScreen
 import de.amon.trainsammler.features.spotting.SpottingScreen
+import de.amon.trainsammler.features.spotting.SpottingViewModel
 import de.amon.trainsammler.features.statistics.StatisticsScreen
 
 private fun NavBackStackEntry.isLifecycleResumed(): Boolean =
@@ -75,27 +79,74 @@ fun TrainSammlerNavHost(
             TrainDetailScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStackIfResumed(backStackEntry) },
-                onSpotTrain = {
+                onSpotTrain = { catalogId ->
                     if (backStackEntry.isLifecycleResumed()) {
-                        navController.navigate(SpottingRoute) {
+                        navController.navigate(
+                            SpottingRoute(
+                                preselectedCatalogId = catalogId,
+                                launchAction = SpottingLaunchAction.FORM.name,
+                            ),
+                        ) {
                             launchSingleTop = true
                         }
                     }
                 },
             )
         }
-        composable<LogbookRoute> {
-            LogbookScreen()
+        composable<LogbookRoute> { backStackEntry ->
+            val viewModel: LogbookViewModel = viewModel(
+                factory = LogbookViewModel.factory(
+                    catalogRepository = appContainer.catalogRepository,
+                    spottingRepository = appContainer.spottingRepository,
+                    photoFileStore = appContainer.photoFileStore,
+                    gamificationRulesProvider = { appContainer.getValidatedBundle().gamificationRules },
+                ),
+            )
+            LogbookScreen(
+                viewModel = viewModel,
+                onSpottingClick = { spottingId ->
+                    if (backStackEntry.isLifecycleResumed()) {
+                        navController.navigate(SpottingDetailRoute(spottingId))
+                    }
+                },
+            )
         }
         composable<SpottingRoute> { backStackEntry ->
-            val canNavigateBack = navController.previousBackStackEntry != null
+            val route = backStackEntry.toRoute<SpottingRoute>()
+            val launchAction = SpottingLaunchAction.fromRouteValue(route.launchAction)
+            val viewModel: SpottingViewModel = viewModel(
+                key = "spotting_${route.preselectedCatalogId.orEmpty()}_${launchAction.name}",
+                factory = SpottingViewModel.factory(
+                    preselectedCatalogId = route.preselectedCatalogId,
+                    launchAction = launchAction,
+                    catalogRepository = appContainer.catalogRepository,
+                    spottingRepository = appContainer.spottingRepository,
+                    imageProcessor = appContainer.imageProcessor,
+                    locationProvider = appContainer.locationProvider,
+                    gamificationRulesProvider = { appContainer.getValidatedBundle().gamificationRules },
+                ),
+            )
             SpottingScreen(
-                summary = summary,
-                onNavigateBack = if (canNavigateBack) {
-                    { navController.popBackStackIfResumed(backStackEntry) }
-                } else {
-                    null
-                },
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStackIfResumed(backStackEntry) },
+            )
+        }
+        composable<SpottingDetailRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<SpottingDetailRoute>()
+            val viewModel: SpottingDetailViewModel = viewModel(
+                key = "spotting_detail_${route.spottingId}",
+                factory = SpottingDetailViewModel.factory(
+                    spottingId = route.spottingId,
+                    catalogRepository = appContainer.catalogRepository,
+                    spottingRepository = appContainer.spottingRepository,
+                    photoFileStore = appContainer.photoFileStore,
+                    imageProcessor = appContainer.imageProcessor,
+                    gamificationRulesProvider = { appContainer.getValidatedBundle().gamificationRules },
+                ),
+            )
+            SpottingDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStackIfResumed(backStackEntry) },
             )
         }
         composable<BingoRoute> {
