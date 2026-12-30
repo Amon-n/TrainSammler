@@ -1,0 +1,448 @@
+package de.amon.trainsammler.features.spotting
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import de.amon.trainsammler.FileSystemSharedAssetSource
+import de.amon.trainsammler.data.location.LocationFetchResult
+import de.amon.trainsammler.data.location.SpottingLocationProviderContract
+import de.amon.trainsammler.data.media.ImageProcessingResult
+import de.amon.trainsammler.data.media.SpottingImageProcessorContract
+import de.amon.trainsammler.data.repository.CatalogSnapshot
+import de.amon.trainsammler.data.repository.SharedCatalogRepository
+import de.amon.trainsammler.data.shared.GamificationRulesDto
+import de.amon.trainsammler.data.shared.SharedResourceLoader
+import de.amon.trainsammler.data.storage.OrphanCleanupResult
+import de.amon.trainsammler.domain.spotting.CreateSpottingRequest
+import de.amon.trainsammler.domain.spotting.CreateUnidentifiedSpottingRequest
+import de.amon.trainsammler.domain.spotting.IdentificationResult
+import de.amon.trainsammler.domain.spotting.IdentifySpottingRequest
+import de.amon.trainsammler.domain.spotting.PersistedTrainState
+import de.amon.trainsammler.domain.spotting.SavedSpottingResult
+import de.amon.trainsammler.domain.spotting.SpottingRecord
+import de.amon.trainsammler.domain.spotting.SpottingRepositoryContract
+import de.amon.trainsammler.domain.spotting.SpottingXpCalculator
+import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
+import de.amon.trainsammler.generatedSharedAssetsDir
+import de.amon.trainsammler.navigation.SpottingLaunchAction
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class SpottingViewModelTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val testDispatcher = StandardTestDispatcher()
+    private val validJpegBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
+    private lateinit var loader: SharedResourceLoader
+    private lateinit var catalogRepository: SharedCatalogRepository
+    private lateinit var snapshot: CatalogSnapshot
+    private lateinit var rules: GamificationRulesDto
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        loader = SharedResourceLoader(FileSystemSharedAssetSource(generatedSharedAssetsDir()))
+        catalogRepository = SharedCatalogRepository(loader = loader, ioDispatcher = testDispatcher)
+        val bundle = loader.validateAllResources()
+        rules = bundle.gamificationRules
+        snapshot = kotlinx.coroutines.runBlocking {
+            SharedCatalogRepository(loader = loader, ioDispatcher = Dispatchers.Unconfined).loadCatalogSnapshot()
+        }
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private inner class FakeImageProcessor : SpottingImageProcessorContract {
+        var cameraAvailable = true
+        var nextProcessResult: ImageProcessingResult = ImageProcessingResult.Success(validJpegBytes, 1200, 800)
+        val deletedFiles = mutableListOf<File>()
+        private var counter = 0
+
+        override fun isCameraAppAvailable(): Boolean = cameraAvailable
+        override fun createTemporaryCameraCaptureFile(): File {
+            counter += 1
+            return File(tempFolder.root, "capture_$counter.jpg").apply {
+                parentFile?.mkdirs()
+                if (!exists()) createNewFile()
+            }
+        }
+
+        override fun getUriForCameraCapture(file: File): Uri = Uri.fromFile(file)
+        override fun deleteTemporaryCapture(file: File) {
+            deletedFiles.add(file)
+            file.delete()
+        }
+
+        override fun cleanupStaleCameraCaptures(maxAgeMs: Long) = Unit
+        override suspend fun processImageUri(uri: Uri, maxDimensionPx: Int, jpegQuality: Int): ImageProcessingResult =
+            nextProcessResult
+
+        override suspend fun processImageFile(file: File, maxDimensionPx: Int, jpegQuality: Int): ImageProcessingResult =
+            nextProcessResult
+    }
+
+    private class FakeLocationProvider : SpottingLocationProviderContract {
+        var permissionGranted = false
+        var serviceEnabled = true
+        var fetchCallCount = 0
+        var nextResult: LocationFetchResult = LocationFetchResult.Success(
+            latitude = 50.1071,
+            longitude = 8.6638,
+            placeName = "Frankfurt (Main) Hbf",
+            capturedAtEpochMs = 1_760_000_000_000L,
+            isApproximate = false,
+        )
+
+        override fun hasLocationPermission(): Boolean = permissionGranted
+        override fun isLocationServiceEnabled(): Boolean = serviceEnabled
+        override suspend fun fetchCurrentLocation(timeoutMs: Long): LocationFetchResult {
+            fetchCallCount += 1
+            return nextResult
+        }
+
+        override fun sanitizeStationName(raw: String): String? =
+            de.amon.trainsammler.data.location.AndroidSpottingLocationProvider.sanitizeStationName(raw)
+    }
+
+    private inner class FakeSpottingRepository : SpottingRepositoryContract {
+        val spottingsFlow = MutableStateFlow<List<SpottingRecord>>(emptyList())
+        val savedRequests = mutableListOf<CreateSpottingRequest>()
+        val savedUnidentifiedRequests = mutableListOf<CreateUnidentifiedSpottingRequest>()
+        var failSaveWith: Exception? = null
+        var saveGate: CompletableDeferred<Unit>? = null
+
+        override fun observeAllSpottings(): Flow<List<SpottingRecord>> = spottingsFlow
+        override fun observeTrainStates(): Flow<List<PersistedTrainState>> = MutableStateFlow(emptyList())
+        override suspend fun ensureSeeded() = Unit
+        override suspend fun reconcileOrphanPhotos(minTempAgeMs: Long): OrphanCleanupResult =
+            OrphanCleanupResult(emptyList(), emptyList())
+
+        override suspend fun saveSpotting(request: CreateSpottingRequest): SavedSpottingResult {
+            saveGate?.await()
+            failSaveWith?.let { throw it }
+            savedRequests.add(request)
+            val train = snapshot.trains.first { it.catalogId == request.trainCatalogId }
+            val existing = spottingsFlow.value.filter {
+                !it.isUnidentified && it.trainCatalogId == request.trainCatalogId
+            }
+            val reward = SpottingXpCalculator.calculateRewardForCandidate(
+                rarity = train.rarity,
+                tzNumber = request.tzNumber,
+                existingSpottingsForTrain = existing,
+                rules = rules,
+            )
+            val record = SpottingRecord(
+                id = "11111111-1111-4111-8111-${String.format("%012d", savedRequests.size)}",
+                trainCatalogId = request.trainCatalogId,
+                spottedAtEpochMs = request.spottedAtEpochMs,
+                tzNumber = request.tzNumber,
+                latitude = request.latitude,
+                longitude = request.longitude,
+                stationOrLocationName = request.stationOrLocationName,
+                notes = request.notes,
+                photoFileName = if (request.photoBytes != null) "photo.jpg" else null,
+                isPendingIdentification = false,
+            )
+            spottingsFlow.value = spottingsFlow.value + record
+            return SavedSpottingResult(spotting = record, reward = reward)
+        }
+
+        override suspend fun saveUnidentifiedSpotting(request: CreateUnidentifiedSpottingRequest): SpottingRecord {
+            saveGate?.await()
+            failSaveWith?.let { throw it }
+            savedUnidentifiedRequests.add(request)
+            val record = SpottingRecord(
+                id = "22222222-2222-4222-8222-${String.format("%012d", savedUnidentifiedRequests.size)}",
+                trainCatalogId = null,
+                spottedAtEpochMs = request.spottedAtEpochMs,
+                tzNumber = null,
+                latitude = request.latitude,
+                longitude = request.longitude,
+                stationOrLocationName = request.stationOrLocationName,
+                notes = request.notes,
+                photoFileName = if (request.photoBytes != null) "unidentified.jpg" else null,
+                isPendingIdentification = true,
+            )
+            spottingsFlow.value = spottingsFlow.value + record
+            return record
+        }
+
+        override suspend fun identifySpotting(request: IdentifySpottingRequest): IdentificationResult =
+            error("Unused")
+
+        override suspend fun updateSpotting(request: UpdateSpottingRequest): SpottingRecord =
+            error("Unused")
+
+        override suspend fun deleteSpotting(spottingId: String) =
+            error("Unused")
+
+        override suspend fun setCustomCover(trainCatalogId: String, spottingId: String) =
+            error("Unused")
+
+        override suspend fun clearCustomCover(trainCatalogId: String) =
+            error("Unused")
+    }
+
+    private fun createViewModel(
+        handle: SavedStateHandle = SavedStateHandle(),
+        preselectedCatalogId: String? = null,
+        launchAction: SpottingLaunchAction = SpottingLaunchAction.FORM,
+        repo: FakeSpottingRepository = FakeSpottingRepository(),
+        imageProcessor: FakeImageProcessor = FakeImageProcessor(),
+        locationProvider: FakeLocationProvider = FakeLocationProvider(),
+    ): SpottingViewModel = SpottingViewModel(
+        savedStateHandle = handle,
+        preselectedCatalogId = preselectedCatalogId,
+        launchAction = launchAction,
+        catalogRepository = catalogRepository,
+        spottingRepository = repo,
+        imageProcessor = imageProcessor,
+        locationProvider = locationProvider,
+        gamificationRulesProvider = { rules },
+        ioDispatcher = testDispatcher,
+        nowProvider = { 1_760_000_000_000L },
+    )
+
+    @Test
+    fun saveKnownSpotting_withAndWithoutPhoto_persistsAndEmitsFirstCatchRepeatAndTzBonus() = runTest {
+        val repo = FakeSpottingRepository()
+        val img = FakeImageProcessor()
+        val loc = FakeLocationProvider().apply { permissionGranted = true }
+        val handle = SavedStateHandle()
+        val vm = createViewModel(handle = handle, preselectedCatalogId = "ice_3neo", repo = repo, imageProcessor = img, locationProvider = loc)
+        val events = mutableListOf<SpottingUiEvent>()
+        val collectorJob = launch { vm.events.collect { events.add(it) } }
+        advanceUntilIdle()
+
+        // Foto aufnehmen
+        assertNotNull(vm.createCameraCaptureUri())
+        vm.onCameraCaptureResult(success = true)
+        advanceUntilIdle()
+        val draftPhotoPath = vm.uiState.value.draftPhotoPath
+        assertNotNull(draftPhotoPath)
+        assertTrue(File(draftPhotoPath!!).exists())
+
+        // Erstfund mit Tz
+        vm.onTzNumberChanged("8012")
+        vm.onNotesChanged("Erste Sichtung")
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.savedRequests.size)
+        val req1 = repo.savedRequests.first()
+        assertEquals("ice_3neo", req1.trainCatalogId)
+        assertEquals("8012", req1.tzNumber)
+        assertTrue(req1.photoBytes!!.contentEquals(validJpegBytes))
+        assertFalse("Temp-Datei muss nach Commit entfernt werden", File(draftPhotoPath).exists())
+
+        val feedback1 = events.filterIsInstance<SpottingUiEvent.SaveSucceeded>().last().feedback
+        assertTrue(feedback1.isFirstCatch)
+        assertTrue(feedback1.isNewTzUnit)
+        assertFalse(feedback1.isUnidentified)
+
+        // Zweite Sichtung ohne Foto mit derselben Tz -> kein Erstfund, kein neuer Tz-Bonus
+        val vm2 = createViewModel(preselectedCatalogId = "ice_3neo", repo = repo, imageProcessor = img, locationProvider = FakeLocationProvider())
+        advanceUntilIdle()
+        vm2.onTzNumberChanged("8012")
+        val events2 = mutableListOf<SpottingUiEvent>()
+        val collectorJob2 = launch { vm2.events.collect { events2.add(it) } }
+        vm2.save()
+        advanceUntilIdle()
+
+        val feedback2 = events2.filterIsInstance<SpottingUiEvent.SaveSucceeded>().last().feedback
+        assertFalse(feedback2.isFirstCatch)
+        assertFalse(feedback2.isNewTzUnit)
+        assertNull(repo.savedRequests[1].photoBytes)
+
+        // Dritte Sichtung mit neuer Tz -> Tz-Bonus
+        val vm3 = createViewModel(preselectedCatalogId = "ice_3neo", repo = repo, imageProcessor = img, locationProvider = FakeLocationProvider())
+        advanceUntilIdle()
+        vm3.onTzNumberChanged("8099")
+        val events3 = mutableListOf<SpottingUiEvent>()
+        val collectorJob3 = launch { vm3.events.collect { events3.add(it) } }
+        vm3.save()
+        advanceUntilIdle()
+
+        val feedback3 = events3.filterIsInstance<SpottingUiEvent.SaveSucceeded>().last().feedback
+        assertFalse(feedback3.isFirstCatch)
+        assertTrue(feedback3.isNewTzUnit)
+
+        collectorJob.cancel()
+        collectorJob2.cancel()
+        collectorJob3.cancel()
+    }
+
+    @Test
+    fun saveUnidentifiedSpotting_givesZeroXpAndRejectsLegacySelection() = runTest {
+        val repo = FakeSpottingRepository()
+        val vm = createViewModel(launchAction = SpottingLaunchAction.UNIDENTIFIED, repo = repo)
+        val events = mutableListOf<SpottingUiEvent>()
+        val job = launch { vm.events.collect { events.add(it) } }
+        advanceUntilIdle()
+
+        val legacyTrain = snapshot.trains.first { it.catalogId == "s_bahn_br423" }.copy(
+            catalogId = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID,
+            seriesCode = CatalogSnapshot.LEGACY_423_430_SERIES_CODE,
+            commercialName = "S-Bahn BR 423/430",
+            displayTitle = "S-Bahn BR 423/430",
+        )
+        vm.selectTrain(legacyTrain)
+        assertTrue(vm.uiState.value.isUnidentified)
+        assertNull(vm.uiState.value.selectedTrain)
+
+        // Ohne Foto/Ort/Notiz nicht speicherbar
+        assertFalse(vm.uiState.value.canSave)
+
+        vm.onNotesChanged("Schneller Güterzug im Gegenlicht")
+        assertTrue(vm.uiState.value.canSave)
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.savedUnidentifiedRequests.size)
+        val feedback = events.filterIsInstance<SpottingUiEvent.SaveSucceeded>().last().feedback
+        assertTrue(feedback.isUnidentified)
+        assertEquals(0, feedback.earnedPoints)
+        job.cancel()
+    }
+
+    @Test
+    fun cameraCancel_cleansTempFileAndNavigatesBackWhenLaunchedViaCamera() = runTest {
+        val img = FakeImageProcessor()
+        val vm = createViewModel(launchAction = SpottingLaunchAction.CAMERA, imageProcessor = img)
+        val events = mutableListOf<SpottingUiEvent>()
+        val job = launch { vm.events.collect { events.add(it) } }
+        advanceUntilIdle()
+
+        assertTrue(events.contains(SpottingUiEvent.LaunchCamera))
+        assertNotNull(vm.createCameraCaptureUri())
+        vm.onCameraCaptureResult(success = false)
+        advanceUntilIdle()
+
+        assertTrue(img.deletedFiles.isNotEmpty())
+        assertTrue(events.contains(SpottingUiEvent.NavigateBack))
+        job.cancel()
+    }
+
+    @Test
+    fun galleryCancel_doesNothingAndGalleryImport_neverAutoAssignsGps() = runTest {
+        val img = FakeImageProcessor()
+        val loc = FakeLocationProvider().apply { permissionGranted = true }
+        val repo = FakeSpottingRepository()
+        val handle = SavedStateHandle()
+        val vm = createViewModel(
+            handle = handle,
+            launchAction = SpottingLaunchAction.GALLERY,
+            repo = repo,
+            imageProcessor = img,
+            locationProvider = loc,
+        )
+        advanceUntilIdle()
+
+        // Galerie-Abbruch ändert nichts
+        vm.onGalleryImagePicked(null)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.draftPhotoPath)
+        assertEquals(0, loc.fetchCallCount)
+
+        // Galerie-Import setzt photoCameFromGallery und löscht nicht-manuelle GPS-Daten
+        handle["spotting_latitude"] = 50.0
+        handle["spotting_longitude"] = 8.0
+        vm.onGalleryImagePicked(Uri.parse("content://media/external/images/1"))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.photoCameFromGallery)
+        assertNull(vm.uiState.value.latitude)
+        assertNull(vm.uiState.value.longitude)
+        assertEquals("Galerie-Import darf GPS nicht automatisch abrufen", 0, loc.fetchCallCount)
+    }
+
+    @Test
+    fun saveFailure_keepsDraftAndDoubleSaveIsIgnored() = runTest {
+        val repo = FakeSpottingRepository()
+        val gate = CompletableDeferred<Unit>()
+        repo.saveGate = gate
+        val img = FakeImageProcessor()
+        val vm = createViewModel(preselectedCatalogId = "ice_4", repo = repo, imageProcessor = img)
+        advanceUntilIdle()
+
+        assertNotNull(vm.createCameraCaptureUri())
+        vm.onCameraCaptureResult(success = true)
+        advanceUntilIdle()
+        val draftPath = vm.uiState.value.draftPhotoPath!!
+
+        // Zwei parallele save()-Aufrufe -> nur einer läuft durch
+        vm.save()
+        vm.save()
+        assertTrue(vm.uiState.value.isSaving)
+
+        repo.failSaveWith = IllegalStateException("Speicher voll")
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertEquals("Speicher voll", vm.uiState.value.errorMessage)
+        assertTrue("Temp-Datei muss bei Fehler erhalten bleiben", File(draftPath).exists())
+        assertEquals(0, repo.savedRequests.size)
+    }
+
+    @Test
+    fun savedStateHandle_neverStoresByteArraysOrBitmaps_andRestoresDraft() = runTest {
+        val img = FakeImageProcessor()
+        val handle = SavedStateHandle()
+        val vm1 = createViewModel(handle = handle, preselectedCatalogId = "ice_3neo", imageProcessor = img)
+        advanceUntilIdle()
+
+        assertNotNull(vm1.createCameraCaptureUri())
+        vm1.onCameraCaptureResult(success = true)
+        vm1.onStationNameChanged("Köln Hbf")
+        vm1.onTzNumberChanged("8012")
+        vm1.onNotesChanged("Abendlicht")
+        advanceUntilIdle()
+
+        for (key in handle.keys()) {
+            val value = handle.get<Any?>(key)
+            assertFalse("Key '$key' darf kein ByteArray enthalten", value is ByteArray)
+            assertFalse("Key '$key' darf kein Bitmap enthalten", value is Bitmap)
+        }
+
+        // Neuer ViewModel mit demselben SavedStateHandle stellt Entwurf vollständig wieder her
+        val vm2 = createViewModel(handle = handle, preselectedCatalogId = null, imageProcessor = img)
+        advanceUntilIdle()
+        assertEquals("ice_3neo", vm2.uiState.value.selectedTrain?.catalogId)
+        assertEquals("Köln Hbf", vm2.uiState.value.stationName)
+        assertEquals("8012", vm2.uiState.value.tzNumber)
+        assertEquals("Abendlicht", vm2.uiState.value.notes)
+        assertNotNull(vm2.uiState.value.draftPhotoPath)
+    }
+}

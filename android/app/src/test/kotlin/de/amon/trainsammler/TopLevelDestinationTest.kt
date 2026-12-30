@@ -2,12 +2,15 @@ package de.amon.trainsammler
 
 import de.amon.trainsammler.navigation.CatalogRoute
 import de.amon.trainsammler.navigation.SettingsRoute
+import de.amon.trainsammler.navigation.SpottingDetailRoute
+import de.amon.trainsammler.navigation.SpottingLaunchAction
 import de.amon.trainsammler.navigation.SpottingRoute
 import de.amon.trainsammler.navigation.TopLevelDestination
 import de.amon.trainsammler.navigation.TrainDetailRoute
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,10 +46,27 @@ class TopLevelDestinationTest {
     }
 
     @Test
-    fun catalogRouteIsStartDestinationAndSpottingIsCenterActionOutsideTabs() {
+    fun catalogRouteIsStartDestinationAndSpottingRoutesAreSerializableOutsideTabs() {
         assertEquals(CatalogRoute, TopLevelDestination.entries.first().route)
         assertFalse(TopLevelDestination.entries.any { it.routeClass == SpottingRoute::class })
+        assertFalse(TopLevelDestination.entries.any { it.routeClass == SpottingDetailRoute::class })
         assertTrue(SpottingRoute::class.java.isAnnotationPresent(Serializable::class.java))
+        assertTrue(SpottingDetailRoute::class.java.isAnnotationPresent(Serializable::class.java))
+
+        val defaultSpottingRoute = SpottingRoute()
+        assertNull(defaultSpottingRoute.preselectedCatalogId)
+        assertEquals(SpottingLaunchAction.FORM.name, defaultSpottingRoute.launchAction)
+
+        val preselectedRoute = SpottingRoute(
+            preselectedCatalogId = "ice_3neo",
+            launchAction = SpottingLaunchAction.CAMERA.name,
+        )
+        assertEquals("ice_3neo", preselectedRoute.preselectedCatalogId)
+        assertEquals(SpottingLaunchAction.CAMERA, SpottingLaunchAction.fromRouteValue(preselectedRoute.launchAction))
+        assertEquals(SpottingLaunchAction.FORM, SpottingLaunchAction.fromRouteValue("UNKNOWN_VALUE"))
+
+        val spottingDetailRoute = SpottingDetailRoute(spottingId = "11111111-1111-4111-8111-111111111111")
+        assertEquals("11111111-1111-4111-8111-111111111111", spottingDetailRoute.spottingId)
     }
 
     @Test
