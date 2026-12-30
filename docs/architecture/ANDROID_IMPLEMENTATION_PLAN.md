@@ -1,6 +1,6 @@
 # Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
 
-> **Status:** **WP4 Foundation (`6aba376`, PR #3) & WP5 Data & Domain Core (`d82dea9`, PR #4) auf `main` gemerged. WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf Branch `feature/android-core-ui` umgesetzt** (kombiniertes Raster/Fahrkartenlisten-Layout mit `train_dex_preferences`, `AppStartupInitializer`, Zugdetailansicht mit Galerie, Titelbild-Toggle & Bildnachweis-Sheet, deterministischer WP5-Testfix, 141/141 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte). WP6b–WP9 folgen.
+> **Status:** **WP4 (`6aba376`, PR #3), WP5 (`d82dea9`, PR #4) & WP6a (`df9d726`, PR #5) auf `main` gemerged. WP6b (Sichtungserfassung & Logbuch) auf Branch `feature/android-spotting-logbook` umgesetzt** (`QuickSpotBottomSheet`, `+`-Langdruck, System-Kamera/`FileProvider`, Photo Picker, optionaler Vordergrund-Standort, `SpottingViewModel`/`SpottingScreen`, Logbuch, Nachbestimmung/Altbestand, `SpottingDetailScreen`, 173/173 ausgeführte Tests + 24/24 opt-in Screenshot-Exporte). WP6c–WP9 folgen.
 
 ---
 
@@ -65,8 +65,8 @@
 | --- | --- | --- | --- |
 | WP4 | Android-Foundation | Gradle KDSL, Theme, Navigation, DI, `shared/`-Pipeline, `ci-android.yml` | WP1 (+ WP2) — **gemerged (`6aba376`, PR #3)** |
 | WP5 | Data & Domain Core | Room `2.7.2`/KSP `2.2.21-2.0.5`, DataStore `1.1.7`, `PhotoFileStore`, Seeder, XP, Stats, Suche, Bingo, G01–G12 (G12-Fundament) | WP3, WP4 — **gemerged (`d82dea9`, PR #4)** |
-| WP6a | Designsystem, Navigation, Train-Dex & Detail | Theme/Ticket-Komponenten, 4-Tab + `+`-Navigation, A+B Train-Dex, Zugdetail mit Galerie & Bildnachweis, `AppStartupInitializer` | WP5 — **umgesetzt auf `feature/android-core-ui`** |
-| WP6b | Sichtungserfassung & Logbuch | Kamera, Photo Picker, Standort, manuelle Ortsangabe, Tz, „später bestimmen“, Logbuch-Liste, Nachbestimmung & BR 423/430-Altbestand | WP6a |
+| WP6a | Designsystem, Navigation, Train-Dex & Detail | Theme/Ticket-Komponenten, 4-Tab + `+`-Navigation, A+B Train-Dex, Zugdetail mit Galerie & Bildnachweis, `AppStartupInitializer` | WP5 — **gemerged (`df9d726`, PR #5)** |
+| WP6b | Sichtungserfassung & Logbuch | Kamera, Photo Picker, Standort, manuelle Ortsangabe, Tz, „später bestimmen“, Logbuch-Liste, Nachbestimmung & BR 423/430-Altbestand | WP6a — **umgesetzt auf `feature/android-spotting-logbook`** |
 | WP6c | Statistiken & Einstellungen | XP, Ränge, Kategorie-Fortschritt, 14 Achievements & App-Einstellungen | WP6a, WP6b |
 | WP7 | DB-Bingo, Share-Cards & Backup | 3×3/4×4/5×5, Feldtausch, Archiv, PNG-Share-Cards, SAF-Backup v2/v1 | WP5 |
 | WP8 | Karte, Offline & Accessibility | MapLibre + OpenFreeMap (nach Datenschutzprüfung), TalkBack, Font Scale | WP6 |

@@ -1,7 +1,7 @@
 # Android (`android/`)
 
-> **Status: WP6a — Designsystem, Navigation, Train-Dex & Zugdetailansicht umgesetzt (Branch `feature/android-core-ui`; WP4 gemerged via PR #3 `6aba376`, WP5 gemerged via PR #4 `d82dea9`).**
-> Kombiniertes Train-Dex-Layout (A: Sammelraster als Standard + B: Fahrkartenliste, persistent in `train_dex_preferences`), Zugdetailansicht mit Galerie, Titelbild-Umschaltung & Bildnachweis-Sheet, 4-Tab-Navigation mit zentralem Signalrot-`+`-Button (`NavigationRail` ab 600 dp), asynchroner App-Start-Init (`ensureSeeded` → `reconcileOrphanPhotos`), WP5-Race-Condition-Testkorrektur sowie 141/141 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte (inkl. vollständiger App-Shell in Light & Dark). WP6b (Sichtungserfassung & Logbuch) und WP6c (Statistiken & Einstellungen) folgen.
+> **Status: WP6b — Sichtungserfassung & Logbuch umgesetzt (Branch `feature/android-spotting-logbook`; WP4 gemerged via PR #3 `6aba376`, WP5 gemerged via PR #4 `d82dea9`, WP6a gemerged via PR #5 `df9d726`).**
+> Schnellsichtung-Bottom-Sheet + `+`-Langdruck-Kamera, System-Kamera/`FileProvider`, Photo Picker, optionaler Vordergrund-Standort, Erfassungsformular (`SavedStateHandle`), chronologisches Logbuch (Tagesgruppen, Filter `Alle`/`Unbestimmt`, Suche, `BR 423 / 430`-Altbestand), Sichtungsdetails/Bearbeitung/Titelbild-Verwaltung sowie 173/173 ausgeführte Tests + 24/24 opt-in Screenshot-Exporte. WP6c (Statistiken & Einstellungen) folgt.
 
 ---
 
@@ -165,9 +165,12 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ---
 
-## 7. Datenschutz & Backup-Verhalten
+## 7. Datenschutz, Berechtigungen & Backup-Verhalten
 
-- **Keine Berechtigungen im WP4-Manifest:** Kein `INTERNET`, `CAMERA`, `LOCATION` oder `READ_MEDIA_IMAGES`.
+- **Minimale Manifest-Berechtigungen (WP6b):**
+  - Ausschließlich `ACCESS_COARSE_LOCATION` und `ACCESS_FINE_LOCATION` (optional, nur kontextbezogen im Vordergrund; keine Hintergrundstandortberechtigung).
+  - System-Kamera via `ActivityResultContracts.TakePicture`, `<queries>` (`IMAGE_CAPTURE`), `<uses-feature android:name="android.hardware.camera" android:required="false" />` und `androidx.core.content.FileProvider` (`${applicationId}.fileprovider`, `cacheDir/camera_captures/`) — **keine** `CAMERA`-Berechtigung erforderlich.
+  - **Kein** `INTERNET`, `READ_MEDIA_IMAGES` oder `ACCESS_BACKGROUND_LOCATION`.
   - Hinweis: AndroidX Core fügt automatisch ausschließlich die interne signaturgeschützte Isolation-Berechtigung `${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` hinzu.
 - **Cloud Auto Backup ausgeschlossen:**
   - `android:allowBackup="false"`
@@ -177,7 +180,7 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ---
 
-## 8. Technische Schnittstellen (WP5 & WP6a → WP6b/WP6c)
+## 8. Technische Schnittstellen (WP5, WP6a & WP6b → WP6c / WP8)
 
 ### `AppContainer` (`app/AppContainer.kt`, lazy & thread-safe, kein Main-Thread-DB-I/O)
 - **WP4:** `assetSource`, `resourceLoader`, `designTokens`, `suspend getValidatedBundle()`, `suspend loadSummary()`, `catalogRepository`
@@ -189,16 +192,19 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
   - `bingoPreferencesStore: BingoPreferencesContract` (DataStore `bingo_preferences`)
   - `bingoRepository: BingoRepositoryContract`
   - `suspend fun createBingoGameEngine(): BingoGameEngine`
-- **WP6a (`feature/android-core-ui`):**
-  - `applicationScope: CoroutineScope` (SupervisorJob + Dispatchers.Default)
+- **WP6a (gemerged via PR #5 `df9d726`):**
+  - `applicationScope: CoroutineScope` (`SupervisorJob() + Dispatchers.IO`)
   - `trainDexPreferencesStore: TrainDexPreferencesContract` (eigene DataStore-Datei `train_dex_preferences`, `TrainDexViewMode` Standard `GRID`)
   - `startupInitializer: AppStartupInitializer` (`Mutex`-geschützt, einmaliges `ensureSeeded()` → `reconcileOrphanPhotos(minTempAgeMs = 60_000L)`, Zustände `Idle`/`Running`/`Ready`/`Failed`, Retry nach `Failed`)
+- **WP6b (`feature/android-spotting-logbook`):**
+  - `imageProcessor: SpottingImageProcessorContract` (`AndroidSpottingImageProcessor`: `inSampleSize`-Downsampling, `android.media.ExifInterface`, max. 1.800 px / JPEG 80 %, `FileProvider` & `camera_captures/`-Bereinigung)
+  - `locationProvider: SpottingLocationProviderContract` (`AndroidSpottingLocationProvider`: `LocationManagerCompat.getCurrentLocation`, max. 180 s Alter, optionales System-`Geocoder` mit Degradation auf `null`/Koordinaten)
 
-### UI-Komponenten & Einstiegspunkte für WP6b / WP6c
-- **Designsystem (`designsystem/components/`):** `RailwayProgressTrack` (Doppelschiene + Schwellen + Knoten), `TrainPhotoImage` (`customCoverFile`-Fallback, `BiasAlignment`, Graustufen, `maxSizePx`), `RarityBadge`, `DiscoveryStatusBadge`, `TrainGridCard`, `TrainTicketListCard` (inkl. `HorizontalRailwayTicketShape`), `StateViews` (Loading/Empty/Error). Icons in `TrainSammlerIcons.kt`.
-- **Train-Dex & Detail (`features/catalog/`, `features/detail/`):** `CatalogScreen`/`CatalogScreenContent`, `CatalogViewModel`, `TrainCoverResolver` (3-Byte-JPEG-Header-Prüfung ohne Bitmap-Caching), `TrainDetailScreen`/`TrainDetailScreenContent`, `TrainDetailViewModel`, `PhotoAttributionSheet` (`http`/`https`-geprüftes `Intent.ACTION_VIEW` ohne `INTERNET`-Berechtigung), `PhotoLightboxDialog`.
-- **Hook für WP6b (Sichtungserfassung & Logbuch):** `TrainDetailScreen` bietet `onSpotTrain(catalogId: String)` und navigiert auf `SpottingRoute` (temporärer Entwicklungsscreen über den zentralen Signalrot-`+`-Button in `TrainSammlerApp` bzw. `TrainSammlerNavHost`); `LogbookScreen` ist als Tab in `TopLevelDestination` verdrahtet. WP6b bindet dort Kamera, Photo Picker, Standort, Tz-Eingabe, unbestimmte Sichtungen (0 XP), chronologische Logbuch-Liste, Nachbestimmung und `BR 423 / 430`-Altbestandsklärung an `spottingRepository` an.
-- **Einstieg für WP6c (Statistiken & Einstellungen):** `StatisticsScreen` und `SettingsRoute` sind in `TrainSammlerNavHost` bzw. `TopLevelDestination` verdrahtet und nutzen `spottingRepository`, `StatsCalculator`, `SpottingXpCalculator` und `catalogRepository`.
+### UI-Komponenten & Einstiegspunkte für WP6c / WP8
+- **Designsystem (`designsystem/components/`):** `RailwayProgressTrack`, `TrainPhotoImage`, `RarityBadge`, `DiscoveryStatusBadge`, `TrainGridCard`, `TrainTicketListCard` (inkl. `HorizontalRailwayTicketShape`), `StateViews`. Icons in `TrainSammlerIcons.kt` (+10 WP6b-Icons: `Camera`, `Photo`, `AddPhoto`, `Location`, `Edit`, `Delete`, `HelpOutline`, `Clock`, `Tag`, `Warning`).
+- **Schnellsichtung & Logbuch (`features/spotting/`, `features/logbook/`):** `QuickSpotBottomSheet`, wiederverwendbares `TrainPickerBottomSheet`, `SpottingViewModel`/`SpottingScreen` (Routen: `SpottingRoute(preselectedCatalogId, launchAction)`, `SpottingLaunchAction`), `LogbookViewModel`/`LogbookScreen` (Tagesgruppierung, Filter `Alle`/`Unbestimmt`, Suche, `identifySpotting` für Unbestimmt & BR 423/430-Altbestand), `SpottingDetailViewModel`/`SpottingDetailScreen` (`SpottingDetailRoute(spottingId)`, `PhotoLightboxDialog`, Bearbeiten, Titelbild-Toggle, Löschen mit Titelbild-Warnung).
+- **Einstieg für WP6c (Statistiken & Einstellungen):** `StatisticsScreen` und `SettingsRoute` sind in `TrainSammlerNavHost` bzw. `TopLevelDestination` verdrahtet und nutzen `spottingRepository`, `StatsCalculator`, `SpottingXpCalculator`, `bingoRepository` und `catalogRepository`.
+- **Einstieg für WP8 (Karte, Offline & Accessibility):** `SpottingRecord` speichert bereits sanitisierte `latitude`/`longitude`/`stationOrLocationName` in Room; `SpottingLocationProviderContract` liefert optionale Vordergrund-Fixes ohne Play Services.
 
 ### Zentrale Domänen- & Datenschichten
 - **`SpottingRepositoryContract` (`domain/spotting/`):** `observeAllSpottings()`, `observeTrainStates()`, `ensureSeeded()`, `saveSpotting(CreateSpottingRequest)`, `saveUnidentifiedSpotting(CreateUnidentifiedSpottingRequest)`, `identifySpotting(IdentifySpottingRequest)`, `updateSpotting(UpdateSpottingRequest)`, `deleteSpotting(spottingId)`, `setCustomCover(trainCatalogId, spottingId)`, `clearCustomCover(trainCatalogId)`, `reconcileOrphanPhotos(minTempAgeMs)`. Fehler als sealed `SpottingError`.
@@ -211,17 +217,16 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ---
 
-## 9. Verifikation & bekannte Einschränkungen (WP6a)
+## 9. Verifikation & bekannte Einschränkungen (WP6b)
 
-- **Bestätigt (lokal, OpenJDK 17):** **154 Tests gesamt (141 ausgeführt, 13 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 13/13 ausgeführt** (Robolectric Native Graphics, echte PNG-Exports inkl. vollständiger `TrainSammlerApp`-Navigation mit Bottom-Bar & zentralem `+` in Light & Dark, Raster/Liste, Detail Light & Dark, Bildnachweis, Kategorie-Leerzustand & großer Schrift), **WP5-Post-Commit-Cancellation-Test deterministisch mit FIFO-Barriere + Timeout-Härtung**, `compileDebugAndroidTestKotlin` erfolgreich, Android Lint **0 Fehler / 26 reine Dependency-/AGP-Versionshinweise (0 Projektcode-Warnungen)**, `verify_apk.py` & `test_verify_apk.py` (7/7) bestanden (jeweils exakt 112 `assets/shared/`-Dateien, 0 Schemas/Fixtures/Docs/Secrets).
-- **Noch nicht umgesetzt:** Sichtungserfassung & Logbuch (WP6b), Statistiken & Einstellungen (WP6c), DB-Bingo-UI/Share-Cards/SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
-- **Lokal nicht ausgeführt / Grenzen:** Instrumentierungslauf von `TrainSammlerDatabaseInstrumentedTest.kt` (kein Gerät/Emulator), interaktive Geräteprüfung (inkl. TalkBack, echte Gesten, Scroll-Performance auf Zielhardware) und echte GitHub-Actions-Läufe für `feature/android-core-ui`.
+- **Bestätigt (lokal, OpenJDK 17):** **197 Tests gesamt (173 ausgeführt, 24 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 24/24 ausgeführt** (inkl. aller 11 WP6b-Screenshots: `quick_spot_sheet`, `spotting_with_photo`, `spotting_without_photo`, `spotting_unidentified`, `logbook_list`, `logbook_filter_unidentified`, `spotting_detail`, `spotting_edit`, `logbook_empty`, `logbook_dark`, `logbook_large_font`), `lintDebug` **0 Fehler / 59 Warnungen** (`UnusedResources`: 30, `GradleDependency`: 16, `NewerVersionAvailable`: 8, `AndroidGradlePluginVersion`: 2, `ExifInterface`: 2, `UseKtx`: 1), `test_verify_apk.py` **10/10**, `verify_apk.py` bestanden (`app-debug.apk`: **47.396.022 Bytes**, `app-release-unsigned.apk`: **35.175.021 Bytes**, 112/112 SHA-256-identische `assets/shared/`-Dateien, nur erlaubte Berechtigungen).
+- **Noch nicht umgesetzt:** Statistiken & Einstellungen (WP6c), DB-Bingo-UI/Share-Cards/SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
+- **Lokal nicht ausgeführt / Grenzen:** Instrumentierungslauf, physisches Android-Gerät (echte Kamera-App, echtes GPS, Photo Picker, TalkBack, Gesten, Scroll-Performance mit 1.000+ echten Fotos) sowie echte GitHub-Actions-Läufe für `feature/android-spotting-logbook`.
 
 ---
 
 ## 10. Nächste Arbeitspakete
 
-- **WP6b:** Sichtungserfassung (Kamera, Photo Picker, Standort, manuelle Ortsangabe, Tz-Eingabe, „später bestimmen“) & Logbuch (chronologische Liste, Nachbestimmung, `BR 423 / 430`-Altbestand).
 - **WP6c:** Statistiken (XP, Ränge, Kategorie-Fortschritt, 14 Achievements) & Einstellungen.
 - **WP7:** DB-Bingo-UI, Share-Cards & SAF-Backup v2/v1.
 - **WP8:** Karte (MapLibre + OpenFreeMap nach Datenschutzprüfung), Offline & Barrierefreiheit.
