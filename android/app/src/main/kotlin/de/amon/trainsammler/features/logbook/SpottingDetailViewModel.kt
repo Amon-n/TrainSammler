@@ -1,0 +1,1005 @@
+package de.amon.trainsammler.features.logbook
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
+import de.amon.trainsammler.data.media.ImageProcessingError
+import de.amon.trainsammler.data.media.ImageProcessingResult
+import de.amon.trainsammler.data.media.SpottingImageProcessorContract
+import de.amon.trainsammler.data.repository.CatalogSnapshot
+import de.amon.trainsammler.data.repository.SharedCatalogRepository
+import de.amon.trainsammler.data.shared.GamificationRulesDto
+import de.amon.trainsammler.data.storage.PhotoFileStore
+import de.amon.trainsammler.domain.model.CatalogTrain
+import de.amon.trainsammler.domain.spotting.IdentifySpottingRequest
+import de.amon.trainsammler.domain.spotting.PersistedTrainState
+import de.amon.trainsammler.domain.spotting.PhotoUpdate
+import de.amon.trainsammler.domain.spotting.SpottingError
+import de.amon.trainsammler.domain.spotting.SpottingRecord
+import de.amon.trainsammler.domain.spotting.SpottingRepositoryContract
+import de.amon.trainsammler.domain.spotting.SpottingXpCalculator
+import de.amon.trainsammler.domain.spotting.TzNormalizer
+import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
+import de.amon.trainsammler.domain.spotting.UuidNormalizer
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface DraftPhotoState {
+    data object Keep : DraftPhotoState
+    data object Remove : DraftPhotoState
+    data class Replace(
+        val previewBytes: ByteArray,
+        val width: Int,
+        val height: Int,
+    ) : DraftPhotoState {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Replace) return false
+            return width == other.width &&
+                height == other.height &&
+                previewBytes.contentEquals(other.previewBytes)
+        }
+
+        override fun hashCode(): Int {
+            var result = previewBytes.contentHashCode()
+            result = 31 * result + width
+            result = 31 * result + height
+            return result
+        }
+    }
+}
+
+data class SpottingEditDraft(
+    val selectedCatalogId: String?,
+    val spottedAtEpochMs: Long,
+    val stationOrLocationName: String,
+    val tzNumber: String,
+    val notes: String,
+    val photoState: DraftPhotoState = DraftPhotoState.Keep,
+) {
+    fun hasChangesComparedTo(original: SpottingRecord): Boolean {
+        val originalStation = TzNormalizer.normalizeOptionalText(original.stationOrLocationName).orEmpty()
+        val originalTz = TzNormalizer.normalizeOptionalText(original.tzNumber).orEmpty()
+        val originalNotes = TzNormalizer.normalizeOptionalText(original.notes).orEmpty()
+
+        val stationChanged = TzNormalizer.normalizeOptionalText(stationOrLocationName).orEmpty() != originalStation
+        val tzChanged = if (selectedCatalogId != null) {
+            TzNormalizer.normalizeOptionalText(tzNumber).orEmpty() != originalTz
+        } else {
+            false
+        }
+        val notesChanged = TzNormalizer.normalizeOptionalText(notes).orEmpty() != originalNotes
+
+        return selectedCatalogId != original.trainCatalogId ||
+            spottedAtEpochMs != original.spottedAtEpochMs ||
+            stationChanged ||
+            tzChanged ||
+            notesChanged ||
+            photoState !is DraftPhotoState.Keep
+    }
+}
+
+sealed interface SpottingDetailUiState {
+    data object Loading : SpottingDetailUiState
+
+    data class Ready(
+        val spotting: SpottingRecord,
+        val train: CatalogTrain?,
+        val activeTrains: List<CatalogTrain>,
+        val status: LogbookEntryStatus,
+        val title: String,
+        val seriesCode: String?,
+        val earnedXp: Int,
+        val photoFile: File?,
+        val hasMissingOrInvalidPhoto: Boolean,
+        val isCustomCover: Boolean,
+        val isCustomCoverReferenceOnTrain: Boolean,
+        val canSetAsCustomCover: Boolean,
+        val isCameraAvailable: Boolean,
+        val editDraft: SpottingEditDraft? = null,
+        val isSaving: Boolean = false,
+        val isDeleting: Boolean = false,
+        val isUpdatingCover: Boolean = false,
+        val isProcessingPhoto: Boolean = false,
+        val isDeleteDialogVisible: Boolean = false,
+        val isUnsavedChangesDialogVisible: Boolean = false,
+        val isTrainPickerVisible: Boolean = false,
+        val isDeleted: Boolean = false,
+        val feedbackMessage: String? = null,
+        val errorMessage: String? = null,
+    ) : SpottingDetailUiState {
+        val isEditing: Boolean
+            get() = editDraft != null
+
+        val isBusy: Boolean
+            get() = isSaving || isDeleting || isUpdatingCover || isProcessingPhoto
+
+        val isLegacyEntry: Boolean
+            get() = status == LogbookEntryStatus.LEGACY_AMBIGUOUS ||
+                status == LogbookEntryStatus.LEGACY_UNLINKED
+
+        val isUnidentified: Boolean
+            get() = status == LogbookEntryStatus.UNIDENTIFIED
+
+        val draftSelectedTrain: CatalogTrain?
+            get() = editDraft?.selectedCatalogId?.let { id ->
+                activeTrains.firstOrNull { it.catalogId == id }
+            }
+
+        val hasUnsavedChanges: Boolean
+            get() = editDraft?.hasChangesComparedTo(spotting) == true
+    }
+
+    data class Error(val message: String) : SpottingDetailUiState
+}
+
+private data class SpottingDetailInteractionState(
+    val editDraft: SpottingEditDraft? = null,
+    val isSaving: Boolean = false,
+    val isDeleting: Boolean = false,
+    val isUpdatingCover: Boolean = false,
+    val isProcessingPhoto: Boolean = false,
+    val isDeleteDialogVisible: Boolean = false,
+    val isUnsavedChangesDialogVisible: Boolean = false,
+    val isTrainPickerVisible: Boolean = false,
+    val isDeleted: Boolean = false,
+    val feedbackMessage: String? = null,
+    val errorMessage: String? = null,
+)
+
+private data class SpottingDetailDataPayload(
+    val spotting: SpottingRecord,
+    val train: CatalogTrain?,
+    val activeTrains: List<CatalogTrain>,
+    val status: LogbookEntryStatus,
+    val title: String,
+    val seriesCode: String?,
+    val earnedXp: Int,
+    val photoFile: File?,
+    val hasMissingOrInvalidPhoto: Boolean,
+    val isCustomCover: Boolean,
+    val isCustomCoverReferenceOnTrain: Boolean,
+    val canSetAsCustomCover: Boolean,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpottingDetailViewModel(
+    private val spottingId: String,
+    private val catalogRepository: SharedCatalogRepository,
+    private val spottingRepository: SpottingRepositoryContract,
+    private val photoFileStore: PhotoFileStore,
+    private val imageProcessor: SpottingImageProcessorContract,
+    private val gamificationRulesProvider: suspend () -> GamificationRulesDto,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
+
+    private val reloadTrigger = MutableStateFlow(0)
+    private val interactionState = MutableStateFlow(SpottingDetailInteractionState())
+    private val saveInFlight = AtomicBoolean(false)
+    private val deleteInFlight = AtomicBoolean(false)
+    private val coverInFlight = AtomicBoolean(false)
+
+    @Volatile
+    private var activeCameraCaptureFile: File? = null
+
+    @Volatile
+    private var legacyCatalogId: String = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
+
+    private val canonicalTargetId: String? = UuidNormalizer.normalizeOrNull(spottingId)
+        ?: spottingId.trim().lowercase(Locale.ROOT).takeIf { it.isNotEmpty() }
+
+    private val _uiState = MutableStateFlow<SpottingDetailUiState>(SpottingDetailUiState.Loading)
+    val uiState: StateFlow<SpottingDetailUiState> = _uiState.asStateFlow()
+
+    init {
+        observeSpottingDetail()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        cleanupActiveCameraCapture()
+    }
+
+    fun retry() {
+        reloadTrigger.value += 1
+    }
+
+    fun startEditing() {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        if (current.isBusy || current.isDeleted) return
+
+        val spot = current.spotting
+        interactionState.value = interactionState.value.copy(
+            editDraft = SpottingEditDraft(
+                selectedCatalogId = spot.trainCatalogId,
+                spottedAtEpochMs = spot.spottedAtEpochMs,
+                stationOrLocationName = TzNormalizer.normalizeOptionalText(spot.stationOrLocationName).orEmpty(),
+                tzNumber = TzNormalizer.normalizeOptionalText(spot.tzNumber).orEmpty(),
+                notes = TzNormalizer.normalizeOptionalText(spot.notes).orEmpty(),
+                photoState = DraftPhotoState.Keep,
+            ),
+            errorMessage = null,
+            feedbackMessage = null,
+            isUnsavedChangesDialogVisible = false,
+        )
+    }
+
+    fun requestCancelEditing() {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        if (current.isSaving || current.isDeleting) return
+        if (current.hasUnsavedChanges) {
+            interactionState.value = interactionState.value.copy(
+                isUnsavedChangesDialogVisible = true,
+            )
+        } else {
+            exitEditMode()
+        }
+    }
+
+    fun dismissUnsavedChangesDialog() {
+        interactionState.value = interactionState.value.copy(
+            isUnsavedChangesDialogVisible = false,
+        )
+    }
+
+    fun confirmDiscardChanges() {
+        exitEditMode()
+    }
+
+    private fun exitEditMode() {
+        cleanupActiveCameraCapture()
+        interactionState.value = interactionState.value.copy(
+            editDraft = null,
+            isUnsavedChangesDialogVisible = false,
+            isTrainPickerVisible = false,
+            errorMessage = null,
+        )
+    }
+
+    fun openTrainPicker() {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        if (current.isBusy) return
+        // Falls außerhalb des Bearbeiten-Modus „Jetzt bestimmen“ gewählt wird, starte Bearbeitung nicht direkt,
+        // sondern öffne den Picker für eine sofortige Zuordnung oder aktualisiere den Entwurf.
+        interactionState.value = interactionState.value.copy(
+            isTrainPickerVisible = true,
+            errorMessage = null,
+        )
+    }
+
+    fun dismissTrainPicker() {
+        interactionState.value = interactionState.value.copy(isTrainPickerVisible = false)
+    }
+
+    fun selectTrain(train: CatalogTrain) {
+        if (train.catalogId == legacyCatalogId ||
+            train.catalogId == CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
+        ) {
+            interactionState.value = interactionState.value.copy(
+                isTrainPickerVisible = false,
+                errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht neu ausgewählt werden.",
+            )
+            return
+        }
+
+        val draft = interactionState.value.editDraft
+        if (draft != null) {
+            interactionState.value = interactionState.value.copy(
+                editDraft = draft.copy(selectedCatalogId = train.catalogId),
+                isTrainPickerVisible = false,
+                errorMessage = null,
+            )
+            return
+        }
+
+        // Direkte Zuordnung aus der Detailansicht („Jetzt bestimmen“) für unbestimmte oder Altbestand-Sichtungen.
+        identifyDirectly(train)
+    }
+
+    fun selectUnidentifiedInEdit() {
+        val draft = interactionState.value.editDraft ?: return
+        interactionState.value = interactionState.value.copy(
+            editDraft = draft.copy(
+                selectedCatalogId = null,
+                tzNumber = "",
+            ),
+            isTrainPickerVisible = false,
+            errorMessage = null,
+        )
+    }
+
+    fun updateSpottedAt(epochMs: Long) {
+        val draft = interactionState.value.editDraft ?: return
+        interactionState.value = interactionState.value.copy(
+            editDraft = draft.copy(spottedAtEpochMs = epochMs),
+        )
+    }
+
+    fun updateStationName(stationName: String) {
+        val draft = interactionState.value.editDraft ?: return
+        interactionState.value = interactionState.value.copy(
+            editDraft = draft.copy(stationOrLocationName = stationName),
+        )
+    }
+
+    fun updateTzNumber(tzNumber: String) {
+        val draft = interactionState.value.editDraft ?: return
+        interactionState.value = interactionState.value.copy(
+            editDraft = draft.copy(tzNumber = tzNumber),
+        )
+    }
+
+    fun updateNotes(notes: String) {
+        val draft = interactionState.value.editDraft ?: return
+        interactionState.value = interactionState.value.copy(
+            editDraft = draft.copy(notes = notes),
+        )
+    }
+
+    fun prepareCameraCapture(): Uri? {
+        if (!imageProcessor.isCameraAppAvailable()) {
+            interactionState.value = interactionState.value.copy(
+                errorMessage = "Auf diesem Gerät ist keine Kamera-App verfügbar.",
+            )
+            return null
+        }
+
+        cleanupActiveCameraCapture()
+        return try {
+            val file = imageProcessor.createTemporaryCameraCaptureFile()
+            activeCameraCaptureFile = file
+            imageProcessor.getUriForCameraCapture(file)
+        } catch (e: Exception) {
+            cleanupActiveCameraCapture()
+            interactionState.value = interactionState.value.copy(
+                errorMessage = e.message ?: "Kamera konnte nicht gestartet werden.",
+            )
+            null
+        }
+    }
+
+    fun onCameraCaptureResult(success: Boolean) {
+        val captureFile = activeCameraCaptureFile
+        activeCameraCaptureFile = null
+        if (captureFile == null) return
+
+        if (!success) {
+            imageProcessor.deleteTemporaryCapture(captureFile)
+            return
+        }
+
+        val draft = interactionState.value.editDraft
+        if (draft == null) {
+            imageProcessor.deleteTemporaryCapture(captureFile)
+            return
+        }
+
+        interactionState.value = interactionState.value.copy(
+            isProcessingPhoto = true,
+            errorMessage = null,
+        )
+
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                when (val result = imageProcessor.processImageFile(captureFile)) {
+                    is ImageProcessingResult.Success -> {
+                        val latestDraft = interactionState.value.editDraft
+                        interactionState.value = interactionState.value.copy(
+                            editDraft = latestDraft?.copy(
+                                photoState = DraftPhotoState.Replace(
+                                    previewBytes = result.jpegBytes,
+                                    width = result.width,
+                                    height = result.height,
+                                ),
+                            ),
+                            isProcessingPhoto = false,
+                        )
+                    }
+
+                    is ImageProcessingResult.Failure -> {
+                        interactionState.value = interactionState.value.copy(
+                            isProcessingPhoto = false,
+                            errorMessage = result.reason.toGermanMessage(),
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                interactionState.value = interactionState.value.copy(
+                    isProcessingPhoto = false,
+                    errorMessage = e.message ?: "Beim Laden des Fotos ist ein Fehler aufgetreten.",
+                )
+            } finally {
+                imageProcessor.deleteTemporaryCapture(captureFile)
+            }
+        }
+    }
+
+    fun onPhotoPicked(uri: Uri?) {
+        if (uri == null) return
+        if (interactionState.value.editDraft == null) return
+
+        interactionState.value = interactionState.value.copy(
+            isProcessingPhoto = true,
+            errorMessage = null,
+        )
+
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                when (val result = imageProcessor.processImageUri(uri)) {
+                    is ImageProcessingResult.Success -> {
+                        val latestDraft = interactionState.value.editDraft
+                        interactionState.value = interactionState.value.copy(
+                            editDraft = latestDraft?.copy(
+                                photoState = DraftPhotoState.Replace(
+                                    previewBytes = result.jpegBytes,
+                                    width = result.width,
+                                    height = result.height,
+                                ),
+                            ),
+                            isProcessingPhoto = false,
+                        )
+                    }
+
+                    is ImageProcessingResult.Failure -> {
+                        interactionState.value = interactionState.value.copy(
+                            isProcessingPhoto = false,
+                            errorMessage = result.reason.toGermanMessage(),
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                interactionState.value = interactionState.value.copy(
+                    isProcessingPhoto = false,
+                    errorMessage = e.message ?: "Beim Laden des Fotos ist ein Fehler aufgetreten.",
+                )
+            }
+        }
+    }
+
+    fun removeDraftPhoto() {
+        val draft = interactionState.value.editDraft ?: return
+        interactionState.value = interactionState.value.copy(
+            editDraft = draft.copy(photoState = DraftPhotoState.Remove),
+        )
+    }
+
+    fun saveChanges() {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        val draft = current.editDraft ?: return
+        if (current.isProcessingPhoto || current.isDeleting) return
+        if (!saveInFlight.compareAndSet(false, true)) return
+
+        val original = current.spotting
+        val targetCatalogId = draft.selectedCatalogId
+        val targetIsLegacy = targetCatalogId != null && (
+            targetCatalogId == legacyCatalogId ||
+                targetCatalogId == CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
+            )
+        val unchangedLegacy = targetIsLegacy && targetCatalogId == original.trainCatalogId
+        if (targetIsLegacy && !unchangedLegacy) {
+            saveInFlight.set(false)
+            interactionState.value = interactionState.value.copy(
+                errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht neu ausgewählt werden.",
+            )
+            return
+        }
+
+        val cleanedStation = TzNormalizer.normalizeOptionalText(draft.stationOrLocationName)
+        val cleanedNotes = TzNormalizer.normalizeOptionalText(draft.notes)
+        val cleanedTz = if (targetCatalogId != null) {
+            TzNormalizer.normalizeOptionalText(draft.tzNumber)
+        } else {
+            null
+        }
+
+        val isEligibleToIdentify = current.isUnidentified || current.isLegacyEntry
+        val pickedNewActiveTrain = targetCatalogId != null && !targetIsLegacy
+        val clearedAnyField =
+            (cleanedStation == null && !original.stationOrLocationName.isNullOrBlank()) ||
+                (cleanedNotes == null && !original.notes.isNullOrBlank()) ||
+                (cleanedTz == null && !original.tzNumber.isNullOrBlank())
+        val canUseIdentifyOnly = isEligibleToIdentify &&
+            pickedNewActiveTrain &&
+            draft.photoState is DraftPhotoState.Keep &&
+            draft.spottedAtEpochMs == original.spottedAtEpochMs &&
+            !clearedAnyField
+
+        val photoUpdate = when (val photo = draft.photoState) {
+            DraftPhotoState.Keep -> PhotoUpdate.Keep
+            DraftPhotoState.Remove -> PhotoUpdate.Remove
+            is DraftPhotoState.Replace -> PhotoUpdate.Replace(photo.previewBytes)
+        }
+
+        interactionState.value = interactionState.value.copy(
+            isSaving = true,
+            errorMessage = null,
+            feedbackMessage = null,
+        )
+
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val feedback = if (canUseIdentifyOnly) {
+                    val reward = spottingRepository.identifySpotting(
+                        IdentifySpottingRequest(
+                            spottingId = original.id,
+                            targetTrainCatalogId = targetCatalogId,
+                            tzNumber = cleanedTz,
+                            notes = cleanedNotes,
+                            stationOrLocationName = cleanedStation,
+                        ),
+                    )
+                    val seriesLabel = current.activeTrains
+                        .firstOrNull { it.catalogId == targetCatalogId }
+                        ?.seriesCode
+                        ?: targetCatalogId
+                    if (reward.isFirstCatch) {
+                        "Erstfund $seriesLabel: +${reward.earnedPoints} XP (inkl. 2× Bonus)."
+                    } else {
+                        "Zugeordnet zu $seriesLabel: +${reward.earnedPoints} XP."
+                    }
+                } else {
+                    spottingRepository.updateSpotting(
+                        UpdateSpottingRequest(
+                            spottingId = original.id,
+                            trainCatalogId = targetCatalogId,
+                            stationOrLocationName = cleanedStation,
+                            tzNumber = cleanedTz,
+                            notes = cleanedNotes,
+                            spottedAtEpochMs = draft.spottedAtEpochMs,
+                            photoUpdate = photoUpdate,
+                        ),
+                    )
+                    "Änderungen gespeichert."
+                }
+
+                interactionState.value = interactionState.value.copy(
+                    editDraft = null,
+                    isSaving = false,
+                    isTrainPickerVisible = false,
+                    isUnsavedChangesDialogVisible = false,
+                    feedbackMessage = feedback,
+                    errorMessage = null,
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: SpottingError) {
+                interactionState.value = interactionState.value.copy(
+                    isSaving = false,
+                    errorMessage = error.message,
+                )
+            } catch (error: Exception) {
+                interactionState.value = interactionState.value.copy(
+                    isSaving = false,
+                    errorMessage = error.message ?: "Änderungen konnten nicht gespeichert werden.",
+                )
+            } finally {
+                saveInFlight.set(false)
+            }
+        }
+    }
+
+    private fun identifyDirectly(targetTrain: CatalogTrain) {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        if (!(current.isUnidentified || current.isLegacyEntry)) return
+        if (!saveInFlight.compareAndSet(false, true)) return
+
+        interactionState.value = interactionState.value.copy(
+            isSaving = true,
+            isTrainPickerVisible = false,
+            errorMessage = null,
+            feedbackMessage = null,
+        )
+
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val reward = spottingRepository.identifySpotting(
+                    IdentifySpottingRequest(
+                        spottingId = current.spotting.id,
+                        targetTrainCatalogId = targetTrain.catalogId,
+                    ),
+                )
+                val feedback = if (reward.isFirstCatch) {
+                    "Erstfund ${targetTrain.seriesCode}: +${reward.earnedPoints} XP (inkl. 2× Bonus)."
+                } else {
+                    "Zugeordnet zu ${targetTrain.seriesCode}: +${reward.earnedPoints} XP."
+                }
+                interactionState.value = interactionState.value.copy(
+                    isSaving = false,
+                    feedbackMessage = feedback,
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: SpottingError) {
+                interactionState.value = interactionState.value.copy(
+                    isSaving = false,
+                    errorMessage = error.message,
+                )
+            } catch (error: Exception) {
+                interactionState.value = interactionState.value.copy(
+                    isSaving = false,
+                    errorMessage = error.message ?: "Die Sichtung konnte nicht zugeordnet werden.",
+                )
+            } finally {
+                saveInFlight.set(false)
+            }
+        }
+    }
+
+    fun toggleCustomCover() {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        val train = current.train ?: return
+        if (current.isSaving || current.isDeleting || current.isProcessingPhoto) return
+        if (!current.canSetAsCustomCover && !current.isCustomCoverReferenceOnTrain) return
+        if (!coverInFlight.compareAndSet(false, true)) return
+
+        val shouldClear = current.isCustomCover || current.isCustomCoverReferenceOnTrain
+        interactionState.value = interactionState.value.copy(
+            isUpdatingCover = true,
+            errorMessage = null,
+            feedbackMessage = null,
+        )
+
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                if (shouldClear) {
+                    spottingRepository.clearCustomCover(train.catalogId)
+                    interactionState.value = interactionState.value.copy(
+                        isUpdatingCover = false,
+                        feedbackMessage = "Titelbild auf Katalogfoto zurückgesetzt.",
+                    )
+                } else {
+                    spottingRepository.setCustomCover(train.catalogId, current.spotting.id)
+                    interactionState.value = interactionState.value.copy(
+                        isUpdatingCover = false,
+                        feedbackMessage = "Als Titelbild festgelegt.",
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: SpottingError) {
+                interactionState.value = interactionState.value.copy(
+                    isUpdatingCover = false,
+                    errorMessage = error.message,
+                )
+            } catch (error: Exception) {
+                interactionState.value = interactionState.value.copy(
+                    isUpdatingCover = false,
+                    errorMessage = error.message ?: "Das Titelbild konnte nicht aktualisiert werden.",
+                )
+            } finally {
+                coverInFlight.set(false)
+            }
+        }
+    }
+
+    fun requestDelete() {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        if (current.isBusy || current.isDeleted) return
+        interactionState.value = interactionState.value.copy(
+            isDeleteDialogVisible = true,
+            errorMessage = null,
+        )
+    }
+
+    fun dismissDeleteDialog() {
+        if (interactionState.value.isDeleting) return
+        interactionState.value = interactionState.value.copy(isDeleteDialogVisible = false)
+    }
+
+    fun confirmDelete() {
+        val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
+        if (current.isSaving || current.isProcessingPhoto) return
+        if (!deleteInFlight.compareAndSet(false, true)) return
+
+        interactionState.value = interactionState.value.copy(
+            isDeleting = true,
+            errorMessage = null,
+        )
+
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                spottingRepository.deleteSpotting(current.spotting.id)
+                cleanupActiveCameraCapture()
+                interactionState.value = interactionState.value.copy(
+                    isDeleting = false,
+                    isDeleteDialogVisible = false,
+                    isDeleted = true,
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: SpottingError) {
+                interactionState.value = interactionState.value.copy(
+                    isDeleting = false,
+                    isDeleteDialogVisible = false,
+                    errorMessage = error.message,
+                )
+            } catch (error: Exception) {
+                interactionState.value = interactionState.value.copy(
+                    isDeleting = false,
+                    isDeleteDialogVisible = false,
+                    errorMessage = error.message ?: "Die Sichtung konnte nicht gelöscht werden.",
+                )
+            } finally {
+                deleteInFlight.set(false)
+            }
+        }
+    }
+
+    fun dismissFeedback() {
+        interactionState.value = interactionState.value.copy(feedbackMessage = null)
+    }
+
+    fun dismissError() {
+        interactionState.value = interactionState.value.copy(errorMessage = null)
+    }
+
+    private fun cleanupActiveCameraCapture() {
+        val file = activeCameraCaptureFile
+        activeCameraCaptureFile = null
+        if (file != null) {
+            imageProcessor.deleteTemporaryCapture(file)
+        }
+    }
+
+    private fun observeSpottingDetail() {
+        viewModelScope.launch {
+            reloadTrigger
+                .flatMapLatest { buildDetailFlow() }
+                .collect { state -> _uiState.value = state }
+        }
+    }
+
+    private fun buildDetailFlow() = flow {
+        emit(SpottingDetailUiState.Loading)
+
+        val targetId = canonicalTargetId
+        if (targetId == null) {
+            emit(SpottingDetailUiState.Error("Ungültige Sichtungs-ID."))
+            return@flow
+        }
+
+        val snapshot: CatalogSnapshot
+        val rules: GamificationRulesDto
+        try {
+            snapshot = catalogRepository.loadCatalogSnapshot()
+            rules = gamificationRulesProvider()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            emit(
+                SpottingDetailUiState.Error(
+                    e.message ?: "Sichtungsdetails konnten nicht geladen werden.",
+                ),
+            )
+            return@flow
+        }
+
+        legacyCatalogId = snapshot.legacy423430CatalogId
+        val activeTrains = snapshot.trains.filter { train ->
+            train.catalogId != snapshot.legacy423430CatalogId &&
+                train.catalogId != CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
+        }
+        val trainsByCatalogId = activeTrains.associateBy { it.catalogId }
+        val rarityByCatalogId = activeTrains.associate { it.catalogId to it.rarity }
+
+        val dataFlow = combine(
+            spottingRepository.observeAllSpottings(),
+            spottingRepository.observeTrainStates(),
+        ) { spottings, trainStates ->
+            spottings to trainStates
+        }.map { (spottings, trainStates) ->
+            withContext(ioDispatcher) {
+                buildPayload(
+                    targetId = targetId,
+                    spottings = spottings,
+                    trainStates = trainStates,
+                    snapshot = snapshot,
+                    activeTrains = activeTrains,
+                    trainsByCatalogId = trainsByCatalogId,
+                    rarityByCatalogId = rarityByCatalogId,
+                    rules = rules,
+                )
+            }
+        }
+
+        combine(dataFlow, interactionState) { payload, interaction ->
+            if (payload == null) {
+                if (interaction.isDeleted) {
+                    val lastReady = _uiState.value as? SpottingDetailUiState.Ready
+                    lastReady?.copy(isDeleted = true, isDeleting = false, isDeleteDialogVisible = false)
+                        ?: SpottingDetailUiState.Error("Diese Sichtung wurde gelöscht.")
+                } else {
+                    SpottingDetailUiState.Error(
+                        "Diese Sichtung wurde nicht gefunden oder bereits gelöscht.",
+                    )
+                }
+            } else {
+                SpottingDetailUiState.Ready(
+                    spotting = payload.spotting,
+                    train = payload.train,
+                    activeTrains = payload.activeTrains,
+                    status = payload.status,
+                    title = payload.title,
+                    seriesCode = payload.seriesCode,
+                    earnedXp = payload.earnedXp,
+                    photoFile = payload.photoFile,
+                    hasMissingOrInvalidPhoto = payload.hasMissingOrInvalidPhoto,
+                    isCustomCover = payload.isCustomCover,
+                    isCustomCoverReferenceOnTrain = payload.isCustomCoverReferenceOnTrain,
+                    canSetAsCustomCover = payload.canSetAsCustomCover,
+                    isCameraAvailable = imageProcessor.isCameraAppAvailable(),
+                    editDraft = interaction.editDraft,
+                    isSaving = interaction.isSaving,
+                    isDeleting = interaction.isDeleting,
+                    isUpdatingCover = interaction.isUpdatingCover,
+                    isProcessingPhoto = interaction.isProcessingPhoto,
+                    isDeleteDialogVisible = interaction.isDeleteDialogVisible,
+                    isUnsavedChangesDialogVisible = interaction.isUnsavedChangesDialogVisible,
+                    isTrainPickerVisible = interaction.isTrainPickerVisible,
+                    isDeleted = interaction.isDeleted,
+                    feedbackMessage = interaction.feedbackMessage,
+                    errorMessage = interaction.errorMessage,
+                )
+            }
+        }
+            .catch { error ->
+                if (error is CancellationException) throw error
+                emit(
+                    SpottingDetailUiState.Error(
+                        error.message ?: "Sichtungsdetails konnten nicht geladen werden.",
+                    ),
+                )
+            }
+            .collect { state -> emit(state) }
+    }.flowOn(ioDispatcher)
+
+    private fun buildPayload(
+        targetId: String,
+        spottings: List<SpottingRecord>,
+        trainStates: List<PersistedTrainState>,
+        snapshot: CatalogSnapshot,
+        activeTrains: List<CatalogTrain>,
+        trainsByCatalogId: Map<String, CatalogTrain>,
+        rarityByCatalogId: Map<String, de.amon.trainsammler.domain.model.RarityTier>,
+        rules: GamificationRulesDto,
+    ): SpottingDetailDataPayload? {
+        val spot = spottings.firstOrNull { canonicalKey(it.id) == targetId } ?: return null
+        val stateByCatalogId = trainStates.associateBy { it.catalogId }
+        val pointsById = SpottingXpCalculator.calculateSpottingPointsMap(
+            spottings = spottings,
+            rarityByCatalogId = rarityByCatalogId,
+            rules = rules,
+        )
+
+        val catalogId = spot.trainCatalogId
+        val persistedTrain = catalogId?.let { stateByCatalogId[it] }
+        val catalogTrain = catalogId?.let { trainsByCatalogId[it] }
+        val isLegacyAmbiguous = spot.isLegacyAmbiguousSeries(stateByCatalogId) ||
+            catalogId == snapshot.legacy423430CatalogId ||
+            catalogId == CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
+
+        val status = when {
+            spot.isUnidentified -> LogbookEntryStatus.UNIDENTIFIED
+            spot.isLegacyUnlinked -> LogbookEntryStatus.LEGACY_UNLINKED
+            isLegacyAmbiguous -> LogbookEntryStatus.LEGACY_AMBIGUOUS
+            catalogTrain != null -> LogbookEntryStatus.REGULAR
+            else -> LogbookEntryStatus.LEGACY_UNLINKED
+        }
+
+        val validPhotoFile = SpottingPhotoFileValidator.resolveValidPhotoFile(
+            fileName = spot.photoFileName,
+            photoFileStore = photoFileStore,
+        )
+        val hasMissingOrInvalidPhoto = spot.hasPhoto && validPhotoFile == null
+        val coverSpottingId = UuidNormalizer.normalizeOrNull(persistedTrain?.customCoverSpottingId)
+        val isCustomCoverRef = coverSpottingId != null &&
+            UuidNormalizer.normalizeOrNull(spot.id) == coverSpottingId
+        val isCustomCover = status == LogbookEntryStatus.REGULAR &&
+            validPhotoFile != null &&
+            isCustomCoverRef
+
+        val title = when (status) {
+            LogbookEntryStatus.UNIDENTIFIED -> "Unbestimmt"
+            LogbookEntryStatus.LEGACY_AMBIGUOUS ->
+                snapshot.legacyPlaceholder?.seriesCode
+                    ?: CatalogSnapshot.LEGACY_423_430_SERIES_CODE
+
+            LogbookEntryStatus.LEGACY_UNLINKED ->
+                persistedTrain?.commercialName?.takeIf { it.isNotBlank() } ?: "Altsichtung"
+
+            LogbookEntryStatus.REGULAR -> catalogTrain?.displayTitle ?: "Unbekannte Baureihe"
+        }
+
+        val seriesCode = when (status) {
+            LogbookEntryStatus.UNIDENTIFIED -> null
+            LogbookEntryStatus.LEGACY_AMBIGUOUS ->
+                snapshot.legacyPlaceholder?.seriesCode
+                    ?: CatalogSnapshot.LEGACY_423_430_SERIES_CODE
+
+            LogbookEntryStatus.LEGACY_UNLINKED ->
+                persistedTrain?.seriesCode?.takeIf { it.isNotBlank() }
+
+            LogbookEntryStatus.REGULAR -> catalogTrain?.seriesCode
+        }
+
+        return SpottingDetailDataPayload(
+            spotting = spot,
+            train = catalogTrain,
+            activeTrains = activeTrains,
+            status = status,
+            title = title,
+            seriesCode = seriesCode,
+            earnedXp = pointsById[canonicalKey(spot.id)] ?: 0,
+            photoFile = validPhotoFile,
+            hasMissingOrInvalidPhoto = hasMissingOrInvalidPhoto,
+            isCustomCover = isCustomCover,
+            isCustomCoverReferenceOnTrain = isCustomCoverRef,
+            canSetAsCustomCover = status == LogbookEntryStatus.REGULAR &&
+                catalogTrain != null &&
+                validPhotoFile != null,
+        )
+    }
+
+    private fun ImageProcessingError.toGermanMessage(): String = when (this) {
+        ImageProcessingError.FILE_NOT_FOUND -> "Die ausgewählte Bilddatei wurde nicht gefunden."
+        ImageProcessingError.UNSUPPORTED_OR_CORRUPTED ->
+            "Das Bild konnte nicht gelesen werden oder ist beschädigt."
+
+        ImageProcessingError.OUT_OF_MEMORY -> "Nicht genügend Speicher, um das Foto zu verarbeiten."
+        ImageProcessingError.IO_ERROR -> "Beim Laden des Fotos ist ein Fehler aufgetreten."
+    }
+
+    private fun canonicalKey(id: String): String =
+        UuidNormalizer.normalizeOrNull(id) ?: id.trim().lowercase(Locale.ROOT)
+
+    companion object {
+        fun factory(
+            spottingId: String,
+            catalogRepository: SharedCatalogRepository,
+            spottingRepository: SpottingRepositoryContract,
+            photoFileStore: PhotoFileStore,
+            imageProcessor: SpottingImageProcessorContract,
+            gamificationRulesProvider: suspend () -> GamificationRulesDto,
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(
+                modelClass: Class<T>,
+                extras: CreationExtras,
+            ): T {
+                require(modelClass.isAssignableFrom(SpottingDetailViewModel::class.java)) {
+                    "Unbekannte ViewModel-Klasse: ${modelClass.name}"
+                }
+                return SpottingDetailViewModel(
+                    spottingId = spottingId,
+                    catalogRepository = catalogRepository,
+                    spottingRepository = spottingRepository,
+                    photoFileStore = photoFileStore,
+                    imageProcessor = imageProcessor,
+                    gamificationRulesProvider = gamificationRulesProvider,
+                ) as T
+            }
+        }
+    }
+}
