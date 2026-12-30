@@ -9,5 +9,6 @@ class TrainSammlerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         appContainer = AppContainer(this)
+        appContainer.startupInitializer.startAsync(appContainer.applicationScope)
     }
 }

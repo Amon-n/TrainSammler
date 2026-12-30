@@ -26,6 +26,9 @@ enum class TrainCategory(
     S_BAHN("s_bahn", "S-Bahn", "S-Bahn"),
     SPECIAL("special", "Sonderzüge", "Sonder- & Testzüge");
 
+    val chipLabel: String
+        get() = if (this == SPECIAL) "Spezial" else shortLabel
+
     val isLocalTransit: Boolean
         get() = this == REGIONAL || this == S_BAHN
 

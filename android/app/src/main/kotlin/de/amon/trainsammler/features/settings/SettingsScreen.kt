@@ -112,7 +112,7 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = "Kein Benutzerkonto, kein Backend, kein Tracking, keine Werbung und keine Laufzeitberechtigungen im WP4-Grundgerüst. Cloud Auto Backup ist deaktiviert; lokale direkte Geräteübertragung ist ab Android 12 erlaubt.",
+                            text = "Kein Benutzerkonto, kein Backend, kein Tracking, keine Werbung und aktuell keine Laufzeitberechtigungen im Manifest. Cloud Auto Backup ist deaktiviert; lokale direkte Geräteübertragung ist ab Android 12 erlaubt.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -122,9 +122,9 @@ fun SettingsScreen(
 
             item {
                 FoundationStatusCard(
-                    badge = "WP4 · Ausblick",
-                    title = "Backup v2 Export/Import folgt in WP7",
-                    description = "Manuelle lokale Sicherungen im plattformübergreifenden Format v2 (inkl. v1-Import) werden über das Storage Access Framework in WP7 umgesetzt.",
+                    badge = "WP6c / WP7 · Ausblick",
+                    title = "Einstellungen (WP6c) & Backup v2 (WP7)",
+                    description = "Erweiterte App-Einstellungen, Bildnachweise und Datenschutzdialoge folgen in WP6c; manuelle lokale Sicherungen im Format v2 (inkl. v1-Import) über das Storage Access Framework folgen in WP7.",
                     metrics = listOf(
                         "Baureihen (shared/)" to (summary?.activeTrainCount?.toString() ?: "—"),
                         "Fotos (shared/)" to (summary?.photoCount?.toString() ?: "—"),

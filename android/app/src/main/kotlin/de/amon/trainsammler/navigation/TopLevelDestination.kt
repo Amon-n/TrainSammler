@@ -8,16 +8,16 @@ import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object SpottingRoute
-
-@Serializable
 data object CatalogRoute
 
 @Serializable
-data object BingoRoute
+data object LogbookRoute
 
 @Serializable
-data object LogbookRoute
+data object SpottingRoute
+
+@Serializable
+data object BingoRoute
 
 @Serializable
 data object StatisticsRoute
@@ -25,35 +25,38 @@ data object StatisticsRoute
 @Serializable
 data object SettingsRoute
 
+@Serializable
+data class TrainDetailRoute(val catalogId: String)
+
+/**
+ * Die vier Hauptreiter der unteren Navigationsleiste (bzw. NavigationRail ab 600 dp).
+ * Die zentrale Signalrot-`+`-Aktion öffnet [SpottingRoute] und ist bewusst kein Reiter.
+ * Reihenfolge entspricht der freigegebenen Mockup-Struktur:
+ * Train-Dex · Logbuch · (+) · DB-Bingo · Statistik.
+ */
 enum class TopLevelDestination(
     val route: Any,
     val routeClass: KClass<*>,
     @param:StringRes val labelRes: Int,
     val icon: ImageVector,
 ) {
-    SPOTTING(
-        route = SpottingRoute,
-        routeClass = SpottingRoute::class,
-        labelRes = R.string.nav_spotting,
-        icon = TrainSammlerIcons.Spotting,
-    ),
     CATALOG(
         route = CatalogRoute,
         routeClass = CatalogRoute::class,
         labelRes = R.string.nav_catalog,
         icon = TrainSammlerIcons.TrainDex,
     ),
-    BINGO(
-        route = BingoRoute,
-        routeClass = BingoRoute::class,
-        labelRes = R.string.nav_bingo,
-        icon = TrainSammlerIcons.Bingo,
-    ),
     LOGBOOK(
         route = LogbookRoute,
         routeClass = LogbookRoute::class,
         labelRes = R.string.nav_logbook,
         icon = TrainSammlerIcons.Logbook,
+    ),
+    BINGO(
+        route = BingoRoute,
+        routeClass = BingoRoute::class,
+        labelRes = R.string.nav_bingo,
+        icon = TrainSammlerIcons.Bingo,
     ),
     STATISTICS(
         route = StatisticsRoute,

@@ -1,5 +1,6 @@
 package de.amon.trainsammler.data.repository
 
+import de.amon.trainsammler.data.shared.PhotoEntryDto
 import de.amon.trainsammler.data.shared.SharedResourceLoader
 import de.amon.trainsammler.data.shared.ValidatedSharedBundle
 import de.amon.trainsammler.domain.model.CatalogTrain
@@ -69,19 +70,10 @@ class SharedCatalogRepository(
 
         val mappedTrains = bundle.trainCatalog.trains
             .map { entry ->
-                val photoDto = photosByName.getValue(entry.assetName)
-                val photo = TrainPhoto(
-                    assetName = photoDto.assetName,
-                    filename = photoDto.filename,
-                    assetPath = "file:///android_asset/shared/${SharedResourceLoader.TRAIN_IMAGES_DIR}/${photoDto.filename}",
-                    focalPoint = FocalPoint(
-                        x = photoDto.focalPoint.x.toFloat(),
-                        y = photoDto.focalPoint.y.toFloat(),
-                    ),
-                    label = photoDto.label,
-                    photographer = photoDto.photographer,
-                    license = photoDto.license,
-                )
+                val photo = photosByName.getValue(entry.assetName).toTrainPhoto()
+                val galleryPhotos = entry.galleryAssetNames
+                    .mapNotNull { assetName -> photosByName[assetName]?.toTrainPhoto() }
+                    .ifEmpty { listOf(photo) }
                 CatalogTrain(
                     catalogId = entry.catalogId,
                     seriesCode = entry.seriesCode,
@@ -108,6 +100,7 @@ class SharedCatalogRepository(
                             description = feature.description,
                         )
                     },
+                    galleryPhotos = galleryPhotos,
                 )
             }
             .sortedWith(NATURAL_CATALOG_TRAIN_COMPARATOR)
@@ -142,4 +135,20 @@ class SharedCatalogRepository(
             legacy423430CatalogId = bundle.trainCatalog.legacy423430CatalogId,
         )
     }
+
+    private fun PhotoEntryDto.toTrainPhoto(): TrainPhoto = TrainPhoto(
+        assetName = assetName,
+        filename = filename,
+        assetPath = "file:///android_asset/shared/${SharedResourceLoader.TRAIN_IMAGES_DIR}/$filename",
+        focalPoint = FocalPoint(
+            x = focalPoint.x.toFloat(),
+            y = focalPoint.y.toFloat(),
+        ),
+        label = label,
+        photographer = photographer,
+        license = license,
+        characteristicDescription = characteristicDescription,
+        licenseUrl = licenseUrl,
+        commonsUrl = commonsUrl,
+    )
 }
