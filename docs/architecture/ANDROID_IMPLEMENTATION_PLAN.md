@@ -1,6 +1,6 @@
 # Android-Implementierungsplan (`docs/architecture/ANDROID_IMPLEMENTATION_PLAN.md`)
 
-> **Status:** **WP4 (`6aba376`, PR #3), WP5 (`d82dea9`, PR #4) & WP6a (`df9d726`, PR #5) auf `main` gemerged. WP6b (Sichtungserfassung & Logbuch) auf Branch `feature/android-spotting-logbook` umgesetzt** (`QuickSpotBottomSheet`, `+`-Langdruck, System-Kamera/`FileProvider`, Photo Picker, optionaler Vordergrund-Standort, `SpottingViewModel`/`SpottingScreen`, Logbuch, Nachbestimmung/Altbestand, `SpottingDetailScreen`, 173/173 ausgeführte Tests + 24/24 opt-in Screenshot-Exporte). WP6c–WP9 folgen.
+> **Status:** **WP4 (`6aba376`, PR #3), WP5 (`d82dea9`, PR #4) & WP6a (`df9d726`, PR #5) auf `main` gemerged. WP6b (Sichtungserfassung & Logbuch) auf Branch `feature/android-spotting-logbook` umgesetzt und im Senior Review gehärtet** (`QuickSpotBottomSheet`, `+`-Langdruck, System-Kamera/`FileProvider`, Photo Picker, optionaler lokaler Vordergrund-Standort ohne automatisches Reverse Geocoding, `SpottingViewModel`/`SpottingScreen`, Logbuch, Nachbestimmung/Altbestand, `SpottingDetailScreen`, 177/177 ausgeführte Tests + 24/24 opt-in Screenshot-Exporte). WP6c–WP9 folgen.
 
 ---
 
@@ -43,7 +43,7 @@
 - **Cloud Auto Backup ausgeschlossen:** `android:allowBackup="false"`, `android:fullBackupContent="@xml/backup_rules"` (API 26–30) und `android:dataExtractionRules="@xml/data_extraction_rules"` (API 31+) mit explizitem `<exclude>` unter `<cloud-backup>`.
 - **Lokale direkte Geräteübertragung:** `<device-transfer>` darf unterstützt werden (über `dataExtractionRules.xml` explizit geregelt und in `PRIVACY.md` transparent erklärt).
 - **Berechtigungen:**
-  - Standort (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`) nur im Vordergrund bei Bedarf; `Geocoder` ab API 33 asynchron (`GeocodeListener`), API 26–32 auf `Dispatchers.IO`.
+  - Standort (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`) nur im Vordergrund bei Bedarf; in WP6b bewusst **ohne** automatisches System-`Geocoder`-Reverse-Geocoding (keine externe Koordinatenübertragung ohne ausdrückliche Datenschutzprüfung/-freigabe; Bahnhof/Ort manuell).
   - `CAMERA` (optional, `android:required="false"`).
   - **Keine** `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE` dank Jetpack **Photo Picker (`PickVisualMedia`)**.
 - **Google Play Data Safety:** Vor Veröffentlichung prüfen (insb. OpenFreeMap-Kartenabruf, System-`Geocoder`, keine Tracking-/Werbe-SDKs).

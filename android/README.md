@@ -1,7 +1,7 @@
 # Android (`android/`)
 
 > **Status: WP6b — Sichtungserfassung & Logbuch umgesetzt (Branch `feature/android-spotting-logbook`; WP4 gemerged via PR #3 `6aba376`, WP5 gemerged via PR #4 `d82dea9`, WP6a gemerged via PR #5 `df9d726`).**
-> Schnellsichtung-Bottom-Sheet + `+`-Langdruck-Kamera, System-Kamera/`FileProvider`, Photo Picker, optionaler Vordergrund-Standort, Erfassungsformular (`SavedStateHandle`), chronologisches Logbuch (Tagesgruppen, Filter `Alle`/`Unbestimmt`, Suche, `BR 423 / 430`-Altbestand), Sichtungsdetails/Bearbeitung/Titelbild-Verwaltung sowie 173/173 ausgeführte Tests + 24/24 opt-in Screenshot-Exporte. WP6c (Statistiken & Einstellungen) folgt.
+> Schnellsichtung-Bottom-Sheet + `+`-Langdruck-Kamera, System-Kamera/`FileProvider`, Photo Picker, optionaler lokaler Vordergrund-Standort (ohne automatisches Reverse Geocoding), Erfassungsformular (`SavedStateHandle`), chronologisches Logbuch (Tagesgruppen, Filter `Alle`/`Unbestimmt`, Suche, `BR 423 / 430`-Altbestand), Sichtungsdetails/Bearbeitung/Titelbild-Verwaltung sowie 177/177 ausgeführte Tests + 24/24 opt-in Screenshot-Exporte. WP6c (Statistiken & Einstellungen) folgt.
 
 ---
 
@@ -167,8 +167,9 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ## 7. Datenschutz, Berechtigungen & Backup-Verhalten
 
-- **Minimale Manifest-Berechtigungen (WP6b):**
+- **Minimale Manifest-Berechtigungen & Datenschutzgrenzen (WP6b):**
   - Ausschließlich `ACCESS_COARSE_LOCATION` und `ACCESS_FINE_LOCATION` (optional, nur kontextbezogen im Vordergrund; keine Hintergrundstandortberechtigung).
+  - **Kein automatisches Reverse Geocoding in WP6b:** `android.location.Geocoder` leitet Koordinaten auf GMS-Geräten über System-IPC an externe Netzwerk-Backends weiter, ohne dass eine reine Offline-Verarbeitung erzwungen werden kann. Deshalb ermittelt `AndroidSpottingLocationProvider` ausschließlich Koordinaten (`placeName = null`, Priorität auf Satelliten-`GPS_PROVIDER` bei `ACCESS_FINE_LOCATION`); Bahnhof/Ort wird lokal manuell eingetragen. Hinweis zur Systemgrenze: Bei `ACCESS_COARSE_LOCATION` bzw. Fallback auf `NETWORK_PROVIDER`/`FUSED_PROVIDER` richtet sich die reine Positionsbestimmung nach den vom Nutzer in Android aktivierten System-Standortdiensten.
   - System-Kamera via `ActivityResultContracts.TakePicture`, `<queries>` (`IMAGE_CAPTURE`), `<uses-feature android:name="android.hardware.camera" android:required="false" />` und `androidx.core.content.FileProvider` (`${applicationId}.fileprovider`, `cacheDir/camera_captures/`) — **keine** `CAMERA`-Berechtigung erforderlich.
   - **Kein** `INTERNET`, `READ_MEDIA_IMAGES` oder `ACCESS_BACKGROUND_LOCATION`.
   - Hinweis: AndroidX Core fügt automatisch ausschließlich die interne signaturgeschützte Isolation-Berechtigung `${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` hinzu.
@@ -198,7 +199,7 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
   - `startupInitializer: AppStartupInitializer` (`Mutex`-geschützt, einmaliges `ensureSeeded()` → `reconcileOrphanPhotos(minTempAgeMs = 60_000L)`, Zustände `Idle`/`Running`/`Ready`/`Failed`, Retry nach `Failed`)
 - **WP6b (`feature/android-spotting-logbook`):**
   - `imageProcessor: SpottingImageProcessorContract` (`AndroidSpottingImageProcessor`: `inSampleSize`-Downsampling, `android.media.ExifInterface`, max. 1.800 px / JPEG 80 %, `FileProvider` & `camera_captures/`-Bereinigung)
-  - `locationProvider: SpottingLocationProviderContract` (`AndroidSpottingLocationProvider`: `LocationManagerCompat.getCurrentLocation`, max. 180 s Alter, optionales System-`Geocoder` mit Degradation auf `null`/Koordinaten)
+  - `locationProvider: SpottingLocationProviderContract` (`AndroidSpottingLocationProvider`: `LocationManagerCompat.getCurrentLocation`, max. 180 s Alter, kein automatisches `Geocoder`-Reverse-Geocoding in WP6b, `placeName = null`)
 
 ### UI-Komponenten & Einstiegspunkte für WP6c / WP8
 - **Designsystem (`designsystem/components/`):** `RailwayProgressTrack`, `TrainPhotoImage`, `RarityBadge`, `DiscoveryStatusBadge`, `TrainGridCard`, `TrainTicketListCard` (inkl. `HorizontalRailwayTicketShape`), `StateViews`. Icons in `TrainSammlerIcons.kt` (+10 WP6b-Icons: `Camera`, `Photo`, `AddPhoto`, `Location`, `Edit`, `Delete`, `HelpOutline`, `Clock`, `Tag`, `Warning`).
@@ -219,7 +220,7 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ## 9. Verifikation & bekannte Einschränkungen (WP6b)
 
-- **Bestätigt (lokal, OpenJDK 17):** **197 Tests gesamt (173 ausgeführt, 24 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 24/24 ausgeführt** (inkl. aller 11 WP6b-Screenshots: `quick_spot_sheet`, `spotting_with_photo`, `spotting_without_photo`, `spotting_unidentified`, `logbook_list`, `logbook_filter_unidentified`, `spotting_detail`, `spotting_edit`, `logbook_empty`, `logbook_dark`, `logbook_large_font`), `lintDebug` **0 Fehler / 59 Warnungen** (`UnusedResources`: 30, `GradleDependency`: 16, `NewerVersionAvailable`: 8, `AndroidGradlePluginVersion`: 2, `ExifInterface`: 2, `UseKtx`: 1), `test_verify_apk.py` **10/10**, `verify_apk.py` bestanden (`app-debug.apk`: **47.396.022 Bytes**, `app-release-unsigned.apk`: **35.175.021 Bytes**, 112/112 SHA-256-identische `assets/shared/`-Dateien, nur erlaubte Berechtigungen).
+- **Bestätigt (lokal, OpenJDK 17):** **201 Tests gesamt über 37 Suiten (177 ausgeführt, 24 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 24/24 ausgeführt** (inkl. aller 11 WP6b-Screenshots: `quick_spot_sheet`, `spotting_with_photo`, `spotting_without_photo`, `spotting_unidentified`, `logbook_list`, `logbook_filter_unidentified`, `spotting_detail`, `spotting_edit`, `logbook_empty`, `logbook_dark`, `logbook_large_font`), `lintDebug` **0 Fehler / 59 Warnungen** (`UnusedResources`: 30, `GradleDependency`: 16, `NewerVersionAvailable`: 8, `AndroidGradlePluginVersion`: 2, `ExifInterface`: 2, `UseKtx`: 1), `test_verify_apk.py` **10/10**, `verify_apk.py` bestanden (`app-debug.apk`: **47.724.422 Bytes**, `app-release-unsigned.apk`: **35.175.029 Bytes**, 112/112 SHA-256-identische `assets/shared/`-Dateien, nur erlaubte Berechtigungen).
 - **Noch nicht umgesetzt:** Statistiken & Einstellungen (WP6c), DB-Bingo-UI/Share-Cards/SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
 - **Lokal nicht ausgeführt / Grenzen:** Instrumentierungslauf, physisches Android-Gerät (echte Kamera-App, echtes GPS, Photo Picker, TalkBack, Gesten, Scroll-Performance mit 1.000+ echten Fotos) sowie echte GitHub-Actions-Läufe für `feature/android-spotting-logbook`.
 
