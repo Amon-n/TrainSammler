@@ -1,7 +1,9 @@
 package de.amon.trainsammler.app
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,11 +33,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -56,7 +63,10 @@ import de.amon.trainsammler.R
 import de.amon.trainsammler.designsystem.icons.TrainSammlerIcons
 import de.amon.trainsammler.designsystem.theme.TrainSammlerTheme
 import de.amon.trainsammler.domain.model.SharedResourceSummary
+import de.amon.trainsammler.features.spotting.QuickSpotBottomSheet
 import de.amon.trainsammler.navigation.SettingsRoute
+import de.amon.trainsammler.navigation.SpottingDetailRoute
+import de.amon.trainsammler.navigation.SpottingLaunchAction
 import de.amon.trainsammler.navigation.SpottingRoute
 import de.amon.trainsammler.navigation.TopLevelDestination
 import de.amon.trainsammler.navigation.TrainDetailRoute
@@ -77,8 +87,20 @@ internal fun NavHostController.navigateToTopLevel(destination: TopLevelDestinati
     }
 }
 
-internal fun NavHostController.navigateToSpotting() {
-    navigate(SpottingRoute) {
+/**
+ * Einstieg in die Sichtungserfassung über die zentrale `+`-Aktion.
+ * Übergibt bewusst immer `preselectedCatalogId = null`, damit niemals
+ * eine frühere Zugvorauswahl hängen bleibt.
+ */
+internal fun NavHostController.navigateToSpotting(
+    launchAction: SpottingLaunchAction = SpottingLaunchAction.FORM,
+) {
+    navigate(
+        SpottingRoute(
+            preselectedCatalogId = null,
+            launchAction = launchAction.name,
+        ),
+    ) {
         launchSingleTop = true
     }
 }
@@ -88,9 +110,12 @@ private fun NavDestination?.isDestinationSelected(destination: TopLevelDestinati
     return hierarchy.any { it.hasRoute(destination.routeClass) }
 }
 
-private fun NavDestination?.shouldHideNavigationChrome(): Boolean {
+internal fun NavDestination?.shouldHideNavigationChrome(): Boolean {
     if (this == null) return false
-    return hasRoute<SettingsRoute>() || hasRoute<TrainDetailRoute>()
+    return hasRoute<SettingsRoute>() ||
+        hasRoute<TrainDetailRoute>() ||
+        hasRoute<SpottingRoute>() ||
+        hasRoute<SpottingDetailRoute>()
 }
 
 @Composable
@@ -102,6 +127,11 @@ fun TrainSammlerApp(
     val currentDestination = backStackEntry?.destination
     val hideChrome = currentDestination.shouldHideNavigationChrome()
     val colors = TrainSammlerTheme.colors
+
+    var showQuickSpotSheet by remember { mutableStateOf(false) }
+    val isCameraAvailable = remember(appContainer) {
+        runCatching { appContainer.imageProcessor.isCameraAppAvailable() }.getOrDefault(false)
+    }
 
     val summary by produceState<SharedResourceSummary?>(initialValue = null, appContainer) {
         value = runCatching { appContainer.loadSummary() }.getOrNull()
@@ -117,7 +147,11 @@ fun TrainSammlerApp(
                     containerColor = colors.surface,
                     header = {
                         SpottingFabButton(
-                            onClick = { navController.navigateToSpotting() },
+                            onClick = { showQuickSpotSheet = true },
+                            onLongClick = {
+                                showQuickSpotSheet = false
+                                navController.navigateToSpotting(SpottingLaunchAction.CAMERA)
+                            },
                             modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
                         )
                     },
@@ -162,7 +196,11 @@ fun TrainSammlerApp(
                         TrainSammlerBottomBar(
                             currentDestination = currentDestination,
                             onSelectDestination = { navController.navigateToTopLevel(it) },
-                            onSpotClick = { navController.navigateToSpotting() },
+                            onSpotClick = { showQuickSpotSheet = true },
+                            onSpotLongClick = {
+                                showQuickSpotSheet = false
+                                navController.navigateToSpotting(SpottingLaunchAction.CAMERA)
+                            },
                         )
                     }
                 },
@@ -179,6 +217,29 @@ fun TrainSammlerApp(
             }
         }
     }
+
+    if (showQuickSpotSheet) {
+        QuickSpotBottomSheet(
+            isCameraAvailable = isCameraAvailable,
+            onTakePhoto = {
+                showQuickSpotSheet = false
+                navController.navigateToSpotting(SpottingLaunchAction.CAMERA)
+            },
+            onSelectTrain = {
+                showQuickSpotSheet = false
+                navController.navigateToSpotting(SpottingLaunchAction.TRAIN_PICKER)
+            },
+            onPickFromGallery = {
+                showQuickSpotSheet = false
+                navController.navigateToSpotting(SpottingLaunchAction.GALLERY)
+            },
+            onIdentifyLater = {
+                showQuickSpotSheet = false
+                navController.navigateToSpotting(SpottingLaunchAction.UNIDENTIFIED)
+            },
+            onDismiss = { showQuickSpotSheet = false },
+        )
+    }
 }
 
 @Composable
@@ -186,6 +247,7 @@ private fun TrainSammlerBottomBar(
     currentDestination: NavDestination?,
     onSelectDestination: (TopLevelDestination) -> Unit,
     onSpotClick: () -> Unit,
+    onSpotLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = TrainSammlerTheme.colors
@@ -224,7 +286,10 @@ private fun TrainSammlerBottomBar(
                     modifier = Modifier.padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SpottingFabButton(onClick = onSpotClick)
+                    SpottingFabButton(
+                        onClick = onSpotClick,
+                        onLongClick = onSpotLongClick,
+                    )
                 }
                 BottomBarItem(
                     destination = TopLevelDestination.BINGO,
@@ -304,19 +369,34 @@ private fun BottomBarItem(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SpottingFabButton(
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = TrainSammlerTheme.colors
     val shape = RoundedCornerShape(18.dp)
     val spottingLabel = stringResource(R.string.nav_spotting)
+    val shortTapLabel = stringResource(R.string.cd_spotting_short_tap)
+    val longPressLabel = stringResource(R.string.cd_spotting_long_press)
+    val hapticFeedback = LocalHapticFeedback.current
 
     Surface(
-        onClick = onClick,
         modifier = modifier
             .size(56.dp)
+            .clip(shape)
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = shortTapLabel,
+                onLongClickLabel = longPressLabel,
+                onClick = onClick,
+                onLongClick = {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                },
+            )
             .semantics {
                 contentDescription = spottingLabel
                 role = Role.Button

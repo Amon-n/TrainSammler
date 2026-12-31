@@ -7,6 +7,19 @@ import de.amon.trainsammler.designsystem.icons.TrainSammlerIcons
 import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
 
+enum class SpottingLaunchAction {
+    FORM,
+    CAMERA,
+    TRAIN_PICKER,
+    GALLERY,
+    UNIDENTIFIED;
+
+    companion object {
+        fun fromRouteValue(value: String?): SpottingLaunchAction =
+            entries.firstOrNull { it.name == value } ?: FORM
+    }
+}
+
 @Serializable
 data object CatalogRoute
 
@@ -14,7 +27,15 @@ data object CatalogRoute
 data object LogbookRoute
 
 @Serializable
-data object SpottingRoute
+data class SpottingRoute(
+    val preselectedCatalogId: String? = null,
+    val launchAction: String = SpottingLaunchAction.FORM.name,
+)
+
+@Serializable
+data class SpottingDetailRoute(
+    val spottingId: String,
+)
 
 @Serializable
 data object BingoRoute
@@ -30,7 +51,8 @@ data class TrainDetailRoute(val catalogId: String)
 
 /**
  * Die vier Hauptreiter der unteren Navigationsleiste (bzw. NavigationRail ab 600 dp).
- * Die zentrale Signalrot-`+`-Aktion öffnet [SpottingRoute] und ist bewusst kein Reiter.
+ * Die zentrale Signalrot-`+`-Aktion öffnet das Schnellsichtungs-Sheet bzw. [SpottingRoute]
+ * und ist bewusst kein Reiter.
  * Reihenfolge entspricht der freigegebenen Mockup-Struktur:
  * Train-Dex · Logbuch · (+) · DB-Bingo · Statistik.
  */

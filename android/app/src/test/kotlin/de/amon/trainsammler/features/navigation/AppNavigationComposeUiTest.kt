@@ -58,7 +58,7 @@ class AppNavigationComposeUiTest {
     }
 
     @Test
-    fun fullAppShell_handlesBottomTabsCenterSpottingActionAndDetailChromeWithoutFreezingTabState() {
+    fun fullAppShell_handlesBottomTabsQuickSpotSheetSpottingRouteAndDetailChrome() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("trainsammler.db")
         val container = AppContainer(context)
@@ -87,27 +87,40 @@ class AppNavigationComposeUiTest {
             .assertWidthIsAtLeast(56.dp)
             .assertHeightIsAtLeast(56.dp)
 
-        // 1. Auf Logbuch wechseln -> zentrales Plus öffnen -> über Bottom-Bar zurück auf Logbuch
-        // (darf SpottingRoute nicht dauerhaft im gespeicherten Tab-State einfrieren)
+        // 1. Auf Logbuch wechseln -> echter WP6b-Leerzustand
         composeRule.onNodeWithText("Logbuch").performClick()
-        composeRule.onNodeWithText("Logbuch folgt in WP6b").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Noch keine Sichtungen").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Noch keine Sichtungen").assertIsDisplayed()
 
+        // 2. Kurztipp auf zentrales Plus öffnet QuickSpotBottomSheet -> „Später bestimmen“ -> SpottingRoute ohne BottomBar
         composeRule.onNodeWithContentDescription("Sichtung erfassen").performClick()
-        composeRule.onNodeWithText("Sichtungserfassung folgt in WP6b").assertIsDisplayed()
+        composeRule.onNodeWithText("Neue Sichtung").assertIsDisplayed()
+        composeRule.onNodeWithText("Später bestimmen").performClick()
 
-        // Direktes Tippen auf denselben Tab „Logbuch“ baut SpottingRoute sauber ab
-        composeRule.onNodeWithText("Logbuch").performClick()
-        composeRule.onNodeWithText("Logbuch folgt in WP6b").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Offen speichern (0 XP)").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "Bottom-Navigation muss auf SpottingRoute ausgeblendet sein",
+            composeRule.onAllNodesWithText("DB-Bingo").fetchSemanticsNodes().isEmpty(),
+        )
 
-        // Auch Plus -> anderer Tab (DB-Bingo) -> zurück zu Logbuch darf SpottingRoute nicht wiederherstellen
-        composeRule.onNodeWithContentDescription("Sichtung erfassen").performClick()
-        composeRule.onNodeWithText("Sichtungserfassung folgt in WP6b").assertIsDisplayed()
+        // Zurück aus SpottingRoute landet wieder sauber auf Logbuch
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Noch keine Sichtungen").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(
+            hasText("Logbuch") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab),
+        ).assertIsSelected()
+
+        // 3. DB-Bingo-Tab weiterhin erreichbar
         composeRule.onNodeWithText("DB-Bingo").performClick()
         composeRule.onNodeWithText("DB-Bingo für ICE- & IC-Fahrten folgt in WP7").assertIsDisplayed()
-        composeRule.onNodeWithText("Logbuch").performClick()
-        composeRule.onNodeWithText("Logbuch folgt in WP6b").assertIsDisplayed()
 
-        // 2. Zurück auf Train-Dex -> Zugdetail blendet Bottom-Navigation aus -> Zurück stellt sie wieder her
+        // 4. Zurück auf Train-Dex -> Zugdetail blendet Bottom-Navigation aus -> Zurück stellt sie wieder her
         composeRule.onNodeWithText("Train-Dex").performClick()
         composeRule.onNodeWithText("50 Züge").assertIsDisplayed()
         composeRule.onNodeWithText("Intercity 1", useUnmergedTree = true).performClick()

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logbook_title">Logbuch</string>
+    <string name="logbook_filter_all">Alle (%1$d)</string>
+    <string name="logbook_filter_unidentified">Unbestimmt (%1$d)</string>
+    <string name="logbook_filter_legacy">Altbestand (%1$d)</string>
+    <string name="logbook_search_placeholder">Zug, Baureihe, Tz, Ort oder Notiz …</string>
+    <string name="logbook_search_clear">Suche löschen</string>
+
+    <string name="logbook_unidentified_title">Unbestimmt</string>
+    <string name="logbook_unidentified_subtitle">Baureihe noch nicht zugeordnet</string>
+    <string name="logbook_legacy_ambiguous_badge">Altbestand</string>
+    <string name="logbook_legacy_ambiguous_hint">BR 423 oder BR 430 eindeutig zuordnen</string>
+    <string name="logbook_action_identify_now">Jetzt bestimmen</string>
+    <string name="logbook_action_resolve_legacy">BR 423 / 430 zuordnen</string>
+    <string name="logbook_picker_identify_title">Baureihe bestimmen</string>
+    <string name="logbook_picker_legacy_title">BR 423 / 430 klären</string>
+    <string name="logbook_picker_legacy_quick_section">Schnellauswahl BR 423 / BR 430</string>
+    <string name="logbook_picker_all_section">Alle Baureihen</string>
+
+    <string name="logbook_no_photo">Kein Foto</string>
+    <string name="logbook_photo_unavailable">Foto fehlt</string>
+    <string name="logbook_badge_cover">Titelbild</string>
+    <string name="logbook_location_fallback">Kein Ort angegeben</string>
+    <string name="logbook_xp_format">+%1$d XP</string>
+    <string name="logbook_xp_pending">0 XP</string>
+    <string name="logbook_tz_format">Tz %1$s</string>
+
+    <string name="logbook_empty_title">Noch keine Sichtungen</string>
+    <string name="logbook_empty_message">Tippe auf das Plus-Symbol, um deinen ersten Zug oder ein Foto festzuhalten.</string>
+    <string name="logbook_empty_unidentified_title">Alles bestimmt</string>
+    <string name="logbook_empty_unidentified_message">Es gibt aktuell keine offenen Sichtungen ohne Baureihen-Zuordnung.</string>
+    <string name="logbook_empty_search_title">Keine Treffer</string>
+    <string name="logbook_empty_search_message">Für deine aktuelle Suche oder Filterauswahl wurden keine Sichtungen gefunden.</string>
+    <string name="logbook_error_title">Logbuch nicht verfügbar</string>
+
+    <string name="spotting_detail_title">Sichtungsdetails</string>
+    <string name="spotting_detail_edit_title">Sichtung bearbeiten</string>
+    <string name="spotting_detail_loading">Sichtung wird geladen …</string>
+    <string name="spotting_detail_error_title">Sichtung nicht verfügbar</string>
+
+    <string name="spotting_detail_action_edit">Bearbeiten</string>
+    <string name="spotting_detail_action_delete">Löschen</string>
+    <string name="spotting_detail_action_save">Speichern</string>
+    <string name="spotting_detail_action_cancel">Abbrechen</string>
+    <string name="spotting_detail_action_set_cover">Als Titelbild festlegen</string>
+    <string name="spotting_detail_action_clear_cover">Titelbild zurücksetzen</string>
+    <string name="spotting_detail_action_zoom_photo">Foto im Vollbild ansehen</string>
+    <string name="spotting_detail_action_take_photo">Kamera</string>
+    <string name="spotting_detail_action_pick_photo">Galerie</string>
+    <string name="spotting_detail_action_remove_photo">Foto entfernen</string>
+    <string name="spotting_detail_action_choose_train">Baureihe wählen</string>
+    <string name="spotting_detail_action_change_time">Uhrzeit ändern</string>
+
+    <string name="spotting_detail_section_train">Baureihe</string>
+    <string name="spotting_detail_section_photo">Foto</string>
+    <string name="spotting_detail_section_datetime">Datum &amp; Uhrzeit</string>
+    <string name="spotting_detail_section_location">Ort</string>
+    <string name="spotting_detail_section_tz">Triebzugnummer</string>
+    <string name="spotting_detail_section_notes">Notizen</string>
+
+    <string name="spotting_detail_label_coordinates">Koordinaten</string>
+    <string name="spotting_detail_label_no_notes">Keine Notizen hinterlegt</string>
+    <string name="spotting_detail_label_station_hint">z. B. München Hbf</string>
+    <string name="spotting_detail_label_tz_hint">z. B. 8012 oder Tz 9002</string>
+    <string name="spotting_detail_label_notes_hint">Besonderheiten, Gleis, Wetter …</string>
+    <string name="spotting_detail_tz_disabled_hint">Erst nach Zuordnung einer Baureihe verfügbar.</string>
+    <string name="spotting_detail_photo_missing_hint">Die lokale Fotodatei ist nicht mehr verfügbar.</string>
+    <string name="spotting_detail_photo_empty_hint">Für diese Sichtung ist kein eigenes Foto gespeichert.</string>
+    <string name="spotting_detail_cover_active_hint">Dieses Foto wird aktuell als Titelbild der Baureihe im Train-Dex verwendet.</string>
+    <string name="spotting_detail_pending_xp_hint">0 XP bis zur Zuordnung einer Baureihe</string>
+    <string name="spotting_detail_legacy_xp_hint">Altbestand-Regel aktiv (50 XP bleiben erhalten)</string>
+    <string name="spotting_detail_unassigned_option">Ohne Zuordnung (Unbestimmt)</string>
+
+    <string name="spotting_detail_delete_title">Sichtung löschen?</string>
+    <string name="spotting_detail_delete_message">Diese Sichtung und ein eventuelles eigenes Foto werden dauerhaft vom Gerät entfernt.</string>
+    <string name="spotting_detail_delete_cover_warning">Hinweis: Dieses Foto wird aktuell als persönliches Titelbild der Baureihe verwendet. Nach dem Löschen fällt der Train-Dex automatisch auf das Katalogfoto zurück.</string>
+    <string name="spotting_detail_delete_confirm">Endgültig löschen</string>
+
+    <string name="spotting_detail_unsaved_title">Änderungen verwerfen?</string>
+    <string name="spotting_detail_unsaved_message">Deine ungespeicherten Änderungen an dieser Sichtung gehen verloren.</string>
+    <string name="spotting_detail_unsaved_discard">Verwerfen</string>
+    <string name="spotting_detail_unsaved_keep">Weiter bearbeiten</string>
+</resources>

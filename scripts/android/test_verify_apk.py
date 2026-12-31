@@ -100,7 +100,8 @@ class TestVerifyApk(unittest.TestCase):
         pkg: str = verify_apk.RELEASE_PACKAGE_ID,
         version_code: str = "1",
         version_name: str = "2.1.0",
-        extra_perm: str | None = None,
+        extra_perms: tuple[str, ...] | list[str] = (),
+        raw_permission_lines: tuple[str, ...] | list[str] = (),
     ):
         def fake_run(_aapt2, args):
             if args[:2] == ["dump", "badging"]:
@@ -114,8 +115,10 @@ class TestVerifyApk(unittest.TestCase):
                     f"package: {pkg}\n"
                     f"uses-permission: name='{pkg}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\n"
                 )
-                if extra_perm:
-                    out += f"uses-permission: name='{extra_perm}'\n"
+                for perm in extra_perms:
+                    out += f"uses-permission: name='{perm}'\n"
+                for raw_line in raw_permission_lines:
+                    out += f"{raw_line}\n"
                 return out
             raise AssertionError(f"Unerwarteter aapt2-Aufruf: {args}")
 
@@ -223,12 +226,87 @@ class TestVerifyApk(unittest.TestCase):
                 shared,
                 extra_entries={"assets/shared/fixtures/secret.json": b"{}", "assets/NOTES.md": b"hi"},
             )
-            with self._mock_aapt2(extra_perm="android.permission.INTERNET"):
+            with self._mock_aapt2(extra_perms=("android.permission.INTERNET",)):
                 errs = verify_apk.verify_single_apk(
                     Path("aapt2"), apk, verify_apk.RELEASE_PACKAGE_ID, vname, vcode, expected, photo_sha
                 )
             self.assertTrue(any("Verbotenes Asset" in e for e in errs))
             self.assertTrue(any("INTERNET" in e for e in errs))
+
+    def test_location_permissions_allowed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            props, shared = self._create_mini_repo(root)
+            vname, vcode = verify_apk.parse_version_properties(props)
+            expected, photo_sha = verify_apk.build_expected_shared_assets(shared)
+            apk = self._build_apk(root / "release.apk", shared)
+            allowed_combos = (
+                ("android.permission.ACCESS_COARSE_LOCATION",),
+                ("android.permission.ACCESS_FINE_LOCATION",),
+                (
+                    "android.permission.ACCESS_COARSE_LOCATION",
+                    "android.permission.ACCESS_FINE_LOCATION",
+                ),
+            )
+            for perms in allowed_combos:
+                with self.subTest(perms=perms):
+                    with self._mock_aapt2(extra_perms=perms):
+                        errs = verify_apk.verify_single_apk(
+                            Path("aapt2"),
+                            apk,
+                            verify_apk.RELEASE_PACKAGE_ID,
+                            vname,
+                            vcode,
+                            expected,
+                            photo_sha,
+                        )
+                    self.assertEqual(errs, [])
+
+    def test_forbidden_permissions_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            props, shared = self._create_mini_repo(root)
+            vname, vcode = verify_apk.parse_version_properties(props)
+            expected, photo_sha = verify_apk.build_expected_shared_assets(shared)
+            apk = self._build_apk(root / "release.apk", shared)
+            forbidden = (
+                "android.permission.INTERNET",
+                "android.permission.CAMERA",
+                "android.permission.ACCESS_BACKGROUND_LOCATION",
+                "android.permission.READ_MEDIA_IMAGES",
+            )
+            for perm in forbidden:
+                with self.subTest(perm=perm):
+                    with self._mock_aapt2(extra_perms=(perm,)):
+                        errs = verify_apk.verify_single_apk(
+                            Path("aapt2"),
+                            apk,
+                            verify_apk.RELEASE_PACKAGE_ID,
+                            vname,
+                            vcode,
+                            expected,
+                            photo_sha,
+                        )
+                    self.assertTrue(any(perm in e for e in errs))
+
+    def test_malformed_uses_permission_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            props, shared = self._create_mini_repo(root)
+            vname, vcode = verify_apk.parse_version_properties(props)
+            expected, photo_sha = verify_apk.build_expected_shared_assets(shared)
+            apk = self._build_apk(root / "release.apk", shared)
+            with self._mock_aapt2(raw_permission_lines=("uses-permission: invalid",)):
+                errs = verify_apk.verify_single_apk(
+                    Path("aapt2"),
+                    apk,
+                    verify_apk.RELEASE_PACKAGE_ID,
+                    vname,
+                    vcode,
+                    expected,
+                    photo_sha,
+                )
+            self.assertTrue(any("Unerwartete Berechtigung" in e for e in errs))
 
 
 if __name__ == "__main__":

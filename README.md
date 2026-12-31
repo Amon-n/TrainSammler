@@ -12,7 +12,7 @@ Das „Autokennzeichen-Sammeln“ für den Bahnverkehr in Deutschland! **TrainSa
 > **Plattformstatus:**
 > - **iOS (`ios/`):** Aktiv implementiert (**Version 2.1**, iOS 17+).
 > - **Gemeinsame Datenbasis (`shared/`):** **Phase B auf `main` gemerged (`b70f76a`)** (Single Source of Truth für Katalog, Fotos, DB-Bingo, Regeln, Design-Tokens, Schemas & Golden Fixtures).
-> - **Android (`android/`):** **WP4 gemerged (`6aba376`), WP5 (Data & Domain Core) gemerged via PR #4 (`d82dea9`); WP6a (Designsystem, Navigation, Train-Dex & Zugdetailansicht) auf `feature/android-core-ui` umgesetzt** (Version `2.1.0`; 141/141 ausgeführte Tests + 13/13 opt-in Screenshot-Exporte). WP6b (Sichtungserfassung & Logbuch) und WP6c (Statistiken & Einstellungen) folgen.
+> - **Android (`android/`):** **WP4 gemerged (`6aba376`), WP5 gemerged via PR #4 (`d82dea9`), WP6a gemerged via PR #5 (`df9d726`); WP6b (Sichtungserfassung & Logbuch) auf `feature/android-spotting-logbook` umgesetzt und im unabhängigen Senior Review für die Integration abgenommen** (Version `2.1.0`; 183/183 ausgeführte Standardtests + 24/24 opt-in Screenshot-Exporte; physische Geräteabnahme steht vor einem Release noch aus). WP6c (Statistiken & Einstellungen), WP7 und WP8 folgen.
 
 ---
 
@@ -53,7 +53,7 @@ trainsammler/
 │   ├── Gemfile              # Ruby/Bundler für iOS-Fastlane
 │   ├── Info.plist
 │   └── AGENTS.md
-├── android/                 # Native Android-App (WP4/WP5 gemerged, WP6a auf feature/android-core-ui)
+├── android/                 # Native Android-App (WP4/WP5/WP6a gemerged, WP6b auf feature/android-spotting-logbook)
 ├── shared/                  # Single Source of Truth (Phase B auf feature/shared-catalog)
 │   ├── catalog/             # trains.json (50 Züge + Legacy), photos.json (107 Fotos, 34 focalPoints)
 │   ├── assets/trains/       # 107 lizenzierte JPEG-Quelldateien

@@ -25,6 +25,8 @@ import de.amon.trainsammler.domain.model.RarityTier
 import de.amon.trainsammler.domain.model.TrainCategory
 import de.amon.trainsammler.domain.search.TrainSortOption
 import de.amon.trainsammler.domain.spotting.CreateSpottingRequest
+import de.amon.trainsammler.domain.spotting.IdentificationResult
+import de.amon.trainsammler.domain.spotting.SpottingRecord
 import de.amon.trainsammler.domain.stats.CollectionProgressCalculator
 import de.amon.trainsammler.features.catalog.CatalogScreenContent
 import de.amon.trainsammler.features.catalog.CatalogUiState
@@ -34,9 +36,24 @@ import de.amon.trainsammler.features.detail.DetailGalleryItem
 import de.amon.trainsammler.features.detail.DetailSpottingItem
 import de.amon.trainsammler.features.detail.TrainDetailScreenContent
 import de.amon.trainsammler.features.detail.TrainDetailUiState
+import de.amon.trainsammler.features.logbook.DraftPhotoState
+import de.amon.trainsammler.features.logbook.LogbookDaySection
+import de.amon.trainsammler.features.logbook.LogbookEntryItem
+import de.amon.trainsammler.features.logbook.LogbookEntryStatus
+import de.amon.trainsammler.features.logbook.LogbookFilter
+import de.amon.trainsammler.features.logbook.LogbookScreenContent
+import de.amon.trainsammler.features.logbook.LogbookUiState
+import de.amon.trainsammler.features.logbook.SpottingDetailScreenContent
+import de.amon.trainsammler.features.logbook.SpottingDetailUiState
+import de.amon.trainsammler.features.logbook.SpottingEditDraft
+import de.amon.trainsammler.features.spotting.LocationStatusKind
+import de.amon.trainsammler.features.spotting.QuickSpotBottomSheetContent
+import de.amon.trainsammler.features.spotting.SpottingScreenContent
+import de.amon.trainsammler.features.spotting.SpottingUiState
 import de.amon.trainsammler.generatedSharedAssetsDir
 import java.io.File
 import java.io.FileOutputStream
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -384,4 +401,456 @@ class ScreenshotExportTest {
         viewMode = TrainDexViewMode.TICKET_LIST,
         darkTheme = true,
     )
+
+    // -------------------------------------------------------------------------
+    // WP6b Screenshots (11 Pflichtansichten)
+    // -------------------------------------------------------------------------
+
+    private fun createSamplePhotoFile(): File {
+        val sampleFile = File(outputDir, "_sample_spot_photo.tmp.jpg")
+        val assetSource = File(generatedSharedAssetsDir(), "assets/trains/ice_3neo.jpg")
+        if (assetSource.isFile) {
+            assetSource.copyTo(sampleFile, overwrite = true)
+        } else {
+            val bmp = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(android.graphics.Color.rgb(34, 62, 96))
+            FileOutputStream(sampleFile).use { out ->
+                bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+            bmp.recycle()
+        }
+        return sampleFile
+    }
+
+    private fun sampleWp6bLogbookReadyState(
+        photoFile: File?,
+        filter: LogbookFilter = LogbookFilter.ALL,
+    ): LogbookUiState.Ready {
+        val ice3Neo = trains.firstOrNull { it.catalogId == "ice_3neo" } ?: trains.first()
+        val ice4 = trains.firstOrNull { it.catalogId == "ice_4" } ?: trains.first()
+        val br423 = trains.firstOrNull { it.catalogId == "s_bahn_br423" } ?: trains.first()
+        val today = LocalDate.now()
+
+        val entry1 = LogbookEntryItem(
+            id = "11111111-1111-4111-8111-111111111111",
+            trainCatalogId = ice3Neo.catalogId,
+            train = ice3Neo,
+            status = LogbookEntryStatus.REGULAR,
+            title = ice3Neo.displayTitle,
+            seriesCode = ice3Neo.seriesCode,
+            rarity = ice3Neo.rarity,
+            category = ice3Neo.category,
+            spottedAtEpochMs = System.currentTimeMillis() - 1_200_000L,
+            dayKey = today,
+            stationOrLocationName = "Frankfurt (Main) Hbf",
+            latitude = 50.1071,
+            longitude = 8.6638,
+            normalizedTz = "8012",
+            rawTzNumber = "8012",
+            notes = "Doppeltraktion auf Gleis 8 im Abendlicht.",
+            photoFile = photoFile,
+            hasMissingOrInvalidPhoto = false,
+            earnedXp = 225,
+            isCustomCover = photoFile != null,
+        )
+        val entry2 = LogbookEntryItem(
+            id = "22222222-2222-4222-8222-222222222222",
+            trainCatalogId = null,
+            train = null,
+            status = LogbookEntryStatus.UNIDENTIFIED,
+            title = "Unbestimmt",
+            seriesCode = null,
+            rarity = null,
+            category = null,
+            spottedAtEpochMs = System.currentTimeMillis() - 7_200_000L,
+            dayKey = today,
+            stationOrLocationName = "Köln Messe/Deutz",
+            latitude = null,
+            longitude = null,
+            normalizedTz = null,
+            rawTzNumber = null,
+            notes = "Schnelle Vorbeifahrt — Baureihe später prüfen.",
+            photoFile = photoFile,
+            hasMissingOrInvalidPhoto = false,
+            earnedXp = 0,
+            isCustomCover = false,
+        )
+        val entry3 = LogbookEntryItem(
+            id = "33333333-3333-4333-8333-333333333333",
+            trainCatalogId = ice4.catalogId,
+            train = ice4,
+            status = LogbookEntryStatus.REGULAR,
+            title = ice4.displayTitle,
+            seriesCode = ice4.seriesCode,
+            rarity = ice4.rarity,
+            category = ice4.category,
+            spottedAtEpochMs = System.currentTimeMillis() - 90_000_000L,
+            dayKey = today.minusDays(1),
+            stationOrLocationName = "Berlin Hbf (tief)",
+            latitude = 52.5251,
+            longitude = 13.3694,
+            normalizedTz = "9002",
+            rawTzNumber = "9002",
+            notes = null,
+            photoFile = null,
+            hasMissingOrInvalidPhoto = false,
+            earnedXp = 100,
+            isCustomCover = false,
+        )
+        val entry4 = LogbookEntryItem(
+            id = "44444444-4444-4444-8444-444444444444",
+            trainCatalogId = "legacy_s_bahn_423_430",
+            train = null,
+            status = LogbookEntryStatus.LEGACY_AMBIGUOUS,
+            title = "BR 423 / 430",
+            seriesCode = "BR 423 / 430",
+            rarity = RarityTier.COMMON,
+            category = br423.category,
+            spottedAtEpochMs = System.currentTimeMillis() - 200_000_000L,
+            dayKey = today.minusDays(2),
+            stationOrLocationName = "München Ost",
+            latitude = null,
+            longitude = null,
+            normalizedTz = null,
+            rawTzNumber = null,
+            notes = "Importierter Altbestand",
+            photoFile = null,
+            hasMissingOrInvalidPhoto = false,
+            earnedXp = 50,
+            isCustomCover = false,
+        )
+
+        val sections = if (filter == LogbookFilter.UNIDENTIFIED) {
+            listOf(LogbookDaySection(today.toString(), today, "Heute", listOf(entry2)))
+        } else {
+            listOf(
+                LogbookDaySection(today.toString(), today, "Heute", listOf(entry1, entry2)),
+                LogbookDaySection(today.minusDays(1).toString(), today.minusDays(1), "Gestern", listOf(entry3)),
+                LogbookDaySection(today.minusDays(2).toString(), today.minusDays(2), "Alteinträge", listOf(entry4)),
+            )
+        }
+
+        return LogbookUiState.Ready(
+            sections = sections,
+            activeTrains = trains,
+            totalCount = 4,
+            unidentifiedCount = 1,
+            legacyCount = 1,
+            selectedFilter = filter,
+        )
+    }
+
+    private fun sampleWp6bSpottingDetailState(
+        photoFile: File?,
+        isEditing: Boolean = false,
+    ): SpottingDetailUiState.Ready {
+        val ice3Neo = trains.firstOrNull { it.catalogId == "ice_3neo" } ?: trains.first()
+        val spot = SpottingRecord(
+            id = "11111111-1111-4111-8111-111111111111",
+            trainCatalogId = ice3Neo.catalogId,
+            spottedAtEpochMs = 1_760_000_000_000L,
+            tzNumber = "8012",
+            latitude = 50.1071,
+            longitude = 8.6638,
+            stationOrLocationName = "Frankfurt (Main) Hbf",
+            notes = "Doppeltraktion auf Gleis 8, sehr klare Sicht.",
+            photoFileName = photoFile?.name,
+            isPendingIdentification = false,
+        )
+        return SpottingDetailUiState.Ready(
+            spotting = spot,
+            train = ice3Neo,
+            activeTrains = trains,
+            status = LogbookEntryStatus.REGULAR,
+            title = ice3Neo.displayTitle,
+            seriesCode = ice3Neo.seriesCode,
+            earnedXp = 225,
+            photoFile = photoFile,
+            hasMissingOrInvalidPhoto = false,
+            isCustomCover = photoFile != null,
+            isCustomCoverReferenceOnTrain = photoFile != null,
+            canSetAsCustomCover = photoFile != null,
+            isCameraAvailable = true,
+            editDraft = if (isEditing) {
+                SpottingEditDraft(
+                    selectedCatalogId = ice3Neo.catalogId,
+                    spottedAtEpochMs = spot.spottedAtEpochMs,
+                    stationOrLocationName = "Frankfurt (Main) Hbf",
+                    tzNumber = "8012",
+                    notes = "Doppeltraktion auf Gleis 8, sehr klare Sicht.",
+                    photoState = DraftPhotoState.Keep,
+                )
+            } else {
+                null
+            },
+        )
+    }
+
+    private fun captureLogbook(
+        fileName: String,
+        state: LogbookUiState.Ready,
+        darkTheme: Boolean = false,
+        fontScale: Float = 1f,
+    ) {
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = fontScale),
+            ) {
+                TrainSammlerTheme(darkTheme = darkTheme, designTokens = designTokens) {
+                    LogbookScreenContent(
+                        state = state,
+                        onSpottingClick = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        Thread.sleep(100L)
+        composeRule.waitForIdle()
+        saveViewBitmap(fileName, requireNotNull(hostView))
+    }
+
+    @Test
+    fun exportWp6bQuickSpotSheet() {
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = false, designTokens = designTokens) {
+                QuickSpotBottomSheetContent(
+                    onTakePhoto = {},
+                    onSelectTrain = {},
+                    onPickFromGallery = {},
+                    onIdentifyLater = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        saveViewBitmap("quick_spot_sheet.png", requireNotNull(hostView))
+    }
+
+    @Test
+    fun exportWp6bSpottingWithPhoto() {
+        val photo = createSamplePhotoFile()
+        val ice3Neo = trains.firstOrNull { it.catalogId == "ice_3neo" } ?: trains.first()
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = false, designTokens = designTokens) {
+                SpottingScreenContent(
+                    state = SpottingUiState(
+                        isLoadingCatalog = false,
+                        isCameraAvailable = true,
+                        draftPhotoPath = photo.absolutePath,
+                        selectedTrain = ice3Neo,
+                        stationName = "Frankfurt (Main) Hbf",
+                        latitude = 50.1071,
+                        longitude = 8.6638,
+                        locationStatus = LocationStatusKind.SUCCESS,
+                        tzNumber = "8012",
+                        notes = "Abendlicht am Bahnsteig 9.",
+                        spottedAtEpochMs = 1_760_000_000_000L,
+                        expectedReward = IdentificationResult(
+                            isFirstCatch = true,
+                            isNewTzUnit = true,
+                            earnedPoints = 225,
+                        ),
+                        canSave = true,
+                    ),
+                    onNavigateBack = {},
+                    onTakePhoto = {},
+                    onPickFromGallery = {},
+                    onRemovePhoto = {},
+                    onOpenTrainPicker = {},
+                    onSelectUnidentified = {},
+                    onStationNameChanged = {},
+                    onRequestGps = {},
+                    onSpottedAtChanged = {},
+                    onTzNumberChanged = {},
+                    onNotesChanged = {},
+                    onSave = {},
+                    onRetryLoadCatalog = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        Thread.sleep(100L)
+        composeRule.waitForIdle()
+        saveViewBitmap("spotting_with_photo.png", requireNotNull(hostView))
+        photo.delete()
+    }
+
+    @Test
+    fun exportWp6bSpottingWithoutPhoto() {
+        val ice4 = trains.firstOrNull { it.catalogId == "ice_4" } ?: trains.first()
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = false, designTokens = designTokens) {
+                SpottingScreenContent(
+                    state = SpottingUiState(
+                        isLoadingCatalog = false,
+                        isCameraAvailable = true,
+                        selectedTrain = ice4,
+                        stationName = "München Hbf",
+                        spottedAtEpochMs = 1_760_000_000_000L,
+                        expectedReward = IdentificationResult(
+                            isFirstCatch = false,
+                            isNewTzUnit = false,
+                            earnedPoints = 100,
+                        ),
+                        canSave = true,
+                    ),
+                    onNavigateBack = {},
+                    onTakePhoto = {},
+                    onPickFromGallery = {},
+                    onRemovePhoto = {},
+                    onOpenTrainPicker = {},
+                    onSelectUnidentified = {},
+                    onStationNameChanged = {},
+                    onRequestGps = {},
+                    onSpottedAtChanged = {},
+                    onTzNumberChanged = {},
+                    onNotesChanged = {},
+                    onSave = {},
+                    onRetryLoadCatalog = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        saveViewBitmap("spotting_without_photo.png", requireNotNull(hostView))
+    }
+
+    @Test
+    fun exportWp6bSpottingUnidentified() {
+        val photo = createSamplePhotoFile()
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = false, designTokens = designTokens) {
+                SpottingScreenContent(
+                    state = SpottingUiState(
+                        isLoadingCatalog = false,
+                        isCameraAvailable = true,
+                        draftPhotoPath = photo.absolutePath,
+                        isUnidentified = true,
+                        stationName = "Köln Hbf",
+                        notes = "Schnelle Vorbeifahrt auf Gleis 3.",
+                        spottedAtEpochMs = 1_760_000_000_000L,
+                        canSave = true,
+                    ),
+                    onNavigateBack = {},
+                    onTakePhoto = {},
+                    onPickFromGallery = {},
+                    onRemovePhoto = {},
+                    onOpenTrainPicker = {},
+                    onSelectUnidentified = {},
+                    onStationNameChanged = {},
+                    onRequestGps = {},
+                    onSpottedAtChanged = {},
+                    onTzNumberChanged = {},
+                    onNotesChanged = {},
+                    onSave = {},
+                    onRetryLoadCatalog = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        Thread.sleep(100L)
+        composeRule.waitForIdle()
+        saveViewBitmap("spotting_unidentified.png", requireNotNull(hostView))
+        photo.delete()
+    }
+
+    @Test
+    fun exportWp6bLogbookList() {
+        val photo = createSamplePhotoFile()
+        captureLogbook("logbook_list.png", sampleWp6bLogbookReadyState(photo))
+        photo.delete()
+    }
+
+    @Test
+    fun exportWp6bLogbookFilterUnidentified() {
+        val photo = createSamplePhotoFile()
+        captureLogbook(
+            "logbook_filter_unidentified.png",
+            sampleWp6bLogbookReadyState(photo, filter = LogbookFilter.UNIDENTIFIED),
+        )
+        photo.delete()
+    }
+
+    @Test
+    fun exportWp6bLogbookEmpty() = captureLogbook(
+        "logbook_empty.png",
+        LogbookUiState.Ready(
+            sections = emptyList(),
+            activeTrains = trains,
+            totalCount = 0,
+            unidentifiedCount = 0,
+            legacyCount = 0,
+        ),
+    )
+
+    @Test
+    fun exportWp6bLogbookDark() {
+        val photo = createSamplePhotoFile()
+        captureLogbook("logbook_dark.png", sampleWp6bLogbookReadyState(photo), darkTheme = true)
+        photo.delete()
+    }
+
+    @Test
+    fun exportWp6bLogbookLargeFont() {
+        val photo = createSamplePhotoFile()
+        captureLogbook(
+            "logbook_large_font.png",
+            sampleWp6bLogbookReadyState(photo),
+            darkTheme = false,
+            fontScale = 1.6f,
+        )
+        photo.delete()
+    }
+
+    @Test
+    fun exportWp6bSpottingDetail() {
+        val photo = createSamplePhotoFile()
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = false, designTokens = designTokens) {
+                SpottingDetailScreenContent(
+                    state = sampleWp6bSpottingDetailState(photo, isEditing = false),
+                    onNavigateBack = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        Thread.sleep(100L)
+        composeRule.waitForIdle()
+        saveViewBitmap("spotting_detail.png", requireNotNull(hostView))
+        photo.delete()
+    }
+
+    @Test
+    fun exportWp6bSpottingEdit() {
+        val photo = createSamplePhotoFile()
+        var hostView: View? = null
+        composeRule.setContent {
+            hostView = LocalView.current
+            TrainSammlerTheme(darkTheme = false, designTokens = designTokens) {
+                SpottingDetailScreenContent(
+                    state = sampleWp6bSpottingDetailState(photo, isEditing = true),
+                    onNavigateBack = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        Thread.sleep(100L)
+        composeRule.waitForIdle()
+        saveViewBitmap("spotting_edit.png", requireNotNull(hostView))
+        photo.delete()
+    }
 }

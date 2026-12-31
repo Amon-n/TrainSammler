@@ -2,6 +2,10 @@ package de.amon.trainsammler.app
 
 import android.content.Context
 import de.amon.trainsammler.data.local.TrainSammlerDatabase
+import de.amon.trainsammler.data.location.AndroidSpottingLocationProvider
+import de.amon.trainsammler.data.location.SpottingLocationProviderContract
+import de.amon.trainsammler.data.media.AndroidSpottingImageProcessor
+import de.amon.trainsammler.data.media.SpottingImageProcessorContract
 import de.amon.trainsammler.data.preferences.DataStoreBingoPreferencesStore
 import de.amon.trainsammler.data.preferences.DataStoreTrainDexPreferencesStore
 import de.amon.trainsammler.data.preferences.TrainDexPreferencesContract
@@ -72,6 +76,14 @@ class AppContainer(context: Context) {
 
     val photoFileStore: PhotoFileStore by lazy {
         PhotoFileStore(appContext)
+    }
+
+    val imageProcessor: SpottingImageProcessorContract by lazy {
+        AndroidSpottingImageProcessor(appContext)
+    }
+
+    val locationProvider: SpottingLocationProviderContract by lazy {
+        AndroidSpottingLocationProvider(appContext)
     }
 
     val catalogDataSeeder: CatalogDataSeeder by lazy {
