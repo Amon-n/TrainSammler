@@ -104,7 +104,10 @@ class SpottingViewModelTest {
             file.delete()
         }
 
-        override fun cleanupStaleCameraCaptures(maxAgeMs: Long) = Unit
+        var lastExcludedCleanupPaths: Set<String> = emptySet()
+        override fun cleanupStaleCameraCaptures(maxAgeMs: Long, excludedPaths: Set<String>) {
+            lastExcludedCleanupPaths = excludedPaths
+        }
         override suspend fun processImageUri(uri: Uri, maxDimensionPx: Int, jpegQuality: Int): ImageProcessingResult =
             nextProcessResult
 
@@ -636,5 +639,66 @@ class SpottingViewModelTest {
             assertNull("Abgeschlossener Entwurf darf durch späte GPS-Antwort nicht beschrieben werden", vm.uiState.value.latitude)
             assertEquals("", vm.uiState.value.stationName)
         }
+    }
+
+    @Test
+    fun restoredDraftPhoto_isExcludedFromInitStaleCleanup_andSaveFeedbackNavigatesBackAtMostOnce() = runTest {
+        val repo = FakeSpottingRepository()
+        val img = FakeImageProcessor()
+        val loc = FakeLocationProvider()
+
+        val initialHandle = SavedStateHandle()
+        val vm1 = createViewModel(
+            handle = initialHandle,
+            preselectedCatalogId = "ice_3neo",
+            repo = repo,
+            locationProvider = loc,
+            imageProcessor = img,
+        )
+        advanceUntilIdle()
+        val uri = vm1.createCameraCaptureUri()
+        assertNotNull(uri)
+        vm1.onCameraCaptureResult(success = true)
+        advanceUntilIdle()
+
+        val activeDraftPath = vm1.uiState.value.draftPhotoPath
+        assertNotNull(activeDraftPath)
+
+        // Prozess-Tod simulieren: Neuer ViewModel mit demselben SavedStateHandle muss activeDraftPath schützen
+        val imgAfterRestore = FakeImageProcessor()
+        val vm2 = createViewModel(
+            handle = initialHandle,
+            preselectedCatalogId = "ice_3neo",
+            repo = repo,
+            locationProvider = loc,
+            imageProcessor = imgAfterRestore,
+        )
+        advanceUntilIdle()
+        assertTrue(
+            "Wiederhergestelltes Entwurfsfoto muss vor init-Stale-Cleanup geschützt werden",
+            activeDraftPath in imgAfterRestore.lastExcludedCleanupPaths,
+        )
+
+        val observedEvents = mutableListOf<SpottingUiEvent>()
+        val collectJob = launch {
+            vm2.events.collect { observedEvents.add(it) }
+        }
+        advanceUntilIdle()
+
+        vm2.save()
+        advanceUntilIdle()
+        assertNotNull("saveFeedback muss rotationssicher im UiState gehalten werden", vm2.uiState.value.saveFeedback)
+
+        // Gleichzeitiger Ablauf von Timer und OK-Tipp darf NavigateBack höchstens einmal auslösen
+        vm2.onSaveFeedbackConsumed()
+        vm2.onSaveFeedbackConsumed()
+        advanceUntilIdle()
+
+        assertNull(vm2.uiState.value.saveFeedback)
+        assertEquals(
+            1,
+            observedEvents.count { it is SpottingUiEvent.NavigateBack },
+        )
+        collectJob.cancel()
     }
 }

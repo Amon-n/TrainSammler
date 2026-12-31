@@ -2,6 +2,7 @@ package de.amon.trainsammler.features.logbook
 
 import android.app.Application
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import de.amon.trainsammler.FileSystemSharedAssetSource
 import de.amon.trainsammler.data.media.ImageProcessingResult
 import de.amon.trainsammler.data.media.SpottingImageProcessorContract
@@ -82,11 +83,15 @@ class SpottingDetailViewModelTest {
 
     private inner class FakeImageProcessor : SpottingImageProcessorContract {
         var result: ImageProcessingResult = ImageProcessingResult.Success(replacementJpegBytes, 1000, 750)
+        var lastExcludedCleanupPaths: Set<String> = emptySet()
         override fun isCameraAppAvailable(): Boolean = true
-        override fun createTemporaryCameraCaptureFile(): File = File(tempFolder.root, "detail_cam.jpg").apply { createNewFile() }
+        override fun createTemporaryCameraCaptureFile(): File =
+            File.createTempFile("detail_cam_", ".jpg", tempFolder.root)
         override fun getUriForCameraCapture(file: File): Uri = Uri.fromFile(file)
         override fun deleteTemporaryCapture(file: File) { file.delete() }
-        override fun cleanupStaleCameraCaptures(maxAgeMs: Long) = Unit
+        override fun cleanupStaleCameraCaptures(maxAgeMs: Long, excludedPaths: Set<String>) {
+            lastExcludedCleanupPaths = excludedPaths
+        }
         override suspend fun processImageUri(uri: Uri, maxDimensionPx: Int, jpegQuality: Int): ImageProcessingResult = result
         override suspend fun processImageFile(file: File, maxDimensionPx: Int, jpegQuality: Int): ImageProcessingResult = result
     }
@@ -368,5 +373,134 @@ class SpottingDetailViewModelTest {
         assertEquals(1, repo.updates.size)
         assertNull(repo.updates.single().trainCatalogId)
         assertEquals("Sonderlackierung auf Nachbargleis", repo.updates.single().notes)
+    }
+
+    @Test
+    fun processDeathDuringEditCameraCapture_restoresEditDraftAndCommitsCapturedPhoto() = runTest {
+        val spotId = "44444444-4444-4444-8444-444444444444"
+        val repo = FakeDetailRepo()
+        repo.spottingsFlow.value = listOf(
+            SpottingRecord(
+                id = spotId,
+                trainCatalogId = "ice_3neo",
+                spottedAtEpochMs = 1_760_000_000_000L,
+                tzNumber = "8012",
+                latitude = null,
+                longitude = null,
+                stationOrLocationName = "Frankfurt Hbf",
+                notes = "Ursprüngliche Notiz",
+                photoFileName = null,
+                isPendingIdentification = false,
+            ),
+        )
+
+        val sharedHandle = SavedStateHandle()
+        val imgBeforeKill = FakeImageProcessor()
+        val vm1 = SpottingDetailViewModel(
+            spottingId = spotId,
+            catalogRepository = catalogRepository,
+            spottingRepository = repo,
+            photoFileStore = photoFileStore,
+            imageProcessor = imgBeforeKill,
+            gamificationRulesProvider = { rules },
+            ioDispatcher = testDispatcher,
+            savedStateHandle = sharedHandle,
+        )
+        advanceUntilIdle()
+
+        vm1.startEditing()
+        vm1.updateStationName("Mannheim Hbf")
+        vm1.updateNotes("Geänderte Notiz vor Kamera-App")
+        val captureUri = vm1.prepareCameraCapture()
+        assertNotNull(captureUri)
+        val rawCameraFile = File(requireNotNull(captureUri?.path))
+        rawCameraFile.writeBytes(replacementJpegBytes)
+
+        // Prozess-Tod während geöffneter System-Kamera simulieren: neue ViewModel-Instanz mit SavedStateHandle
+        val imgAfterRestore = FakeImageProcessor()
+        val vm2 = SpottingDetailViewModel(
+            spottingId = spotId,
+            catalogRepository = catalogRepository,
+            spottingRepository = repo,
+            photoFileStore = photoFileStore,
+            imageProcessor = imgAfterRestore,
+            gamificationRulesProvider = { rules },
+            ioDispatcher = testDispatcher,
+            savedStateHandle = sharedHandle,
+        )
+        advanceUntilIdle()
+        assertTrue(rawCameraFile.absolutePath in imgAfterRestore.lastExcludedCleanupPaths)
+
+        vm2.onCameraCaptureResult(success = true)
+        advanceUntilIdle()
+
+        val restoredState = vm2.uiState.value as SpottingDetailUiState.Ready
+        assertTrue("Bearbeiten-Modus muss nach Prozess-Tod erhalten bleiben", restoredState.isEditing)
+        assertEquals("Mannheim Hbf", restoredState.editDraft?.stationOrLocationName)
+        assertEquals("Geänderte Notiz vor Kamera-App", restoredState.editDraft?.notes)
+        val replaceState = restoredState.editDraft?.photoState as? DraftPhotoState.Replace
+        assertNotNull("Kamerafoto muss nach Prozess-Tod übernommen werden", replaceState)
+        assertFalse("Rohe Kamera-Temp-Datei muss nach Aufbereitung bereinigt sein", rawCameraFile.exists())
+
+        vm2.saveChanges()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.updates.size)
+        val savedUpdate = repo.updates.single()
+        assertEquals("Mannheim Hbf", savedUpdate.stationOrLocationName)
+        assertEquals("Geänderte Notiz vor Kamera-App", savedUpdate.notes)
+        assertEquals(PhotoUpdate.Replace(replacementJpegBytes), savedUpdate.photoUpdate)
+        assertFalse(
+            "Aufbereitete Ersatzfoto-Temp-Datei muss nach erfolgreichem Speichern bereinigt sein",
+            File(replaceState!!.tempFilePath).exists(),
+        )
+    }
+
+    @Test
+    fun editingLegacyUnlinkedSpotting_preservesHistoricalTzNumber() = runTest {
+        val spotId = "55555555-5555-4555-8555-555555555555"
+        val repo = FakeDetailRepo()
+        // v2.0-Altbestand-Waise: trainCatalogId == null && isPendingIdentification == false (50 XP) mit historischer Tz
+        repo.spottingsFlow.value = listOf(
+            SpottingRecord(
+                id = spotId,
+                trainCatalogId = null,
+                spottedAtEpochMs = 1_700_000_000_000L,
+                tzNumber = "8012",
+                latitude = null,
+                longitude = null,
+                stationOrLocationName = "Köln Hbf",
+                notes = "Import aus v2.0",
+                photoFileName = null,
+                isPendingIdentification = false,
+            ),
+        )
+
+        val vm = SpottingDetailViewModel(
+            spottingId = spotId,
+            catalogRepository = catalogRepository,
+            spottingRepository = repo,
+            photoFileStore = photoFileStore,
+            imageProcessor = FakeImageProcessor(),
+            gamificationRulesProvider = { rules },
+            ioDispatcher = testDispatcher,
+        )
+        advanceUntilIdle()
+
+        val initial = vm.uiState.value as SpottingDetailUiState.Ready
+        assertEquals(LogbookEntryStatus.LEGACY_UNLINKED, initial.status)
+        assertEquals(50, initial.earnedXp)
+
+        vm.startEditing()
+        vm.updateNotes("Import aus v2.0 — Gleis 4 ergänzt")
+        vm.saveChanges()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.updates.size)
+        assertEquals(
+            "Historische Tz-Nummer einer v2.0-Altsichtung darf beim Bearbeiten nicht gelöscht werden",
+            "8012",
+            repo.updates.single().tzNumber,
+        )
     }
 }

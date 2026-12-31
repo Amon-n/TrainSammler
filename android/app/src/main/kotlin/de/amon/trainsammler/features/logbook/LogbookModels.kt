@@ -16,6 +16,7 @@ import java.util.Locale
 enum class LogbookFilter {
     ALL,
     UNIDENTIFIED,
+    LEGACY,
 }
 
 enum class LogbookEntryStatus {

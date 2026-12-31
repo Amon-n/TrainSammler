@@ -1,11 +1,13 @@
 package de.amon.trainsammler.features.logbook
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import de.amon.trainsammler.designsystem.theme.TrainSammlerTheme
 import de.amon.trainsammler.domain.model.CatalogTrain
 import de.amon.trainsammler.domain.model.FocalPoint
@@ -239,5 +241,78 @@ class LogbookAndDetailComposeUiTest {
         assertTrue(composeRule.onAllNodesWithText("+175 XP", substring = true).fetchSemanticsNodes().isNotEmpty())
         composeRule.onNodeWithContentDescription("Bearbeiten").assertIsDisplayed().performClick()
         assertTrue(editClicked)
+    }
+
+    @Test
+    fun logbook_withLegacyAmbiguousEntry_showsLegacyFilterChipAnd48dpResolveActionAndQuickPicker() {
+        val br423 = sampleTrain().copy(
+            catalogId = "s_bahn_br423",
+            seriesCode = "BR 423",
+            commercialName = "S-Bahn BR 423",
+            displayTitle = "S-Bahn BR 423",
+            category = TrainCategory.S_BAHN,
+        )
+        val br430 = sampleTrain().copy(
+            catalogId = "s_bahn_br430",
+            seriesCode = "BR 430",
+            commercialName = "S-Bahn BR 430",
+            displayTitle = "S-Bahn BR 430",
+            category = TrainCategory.S_BAHN,
+        )
+        val legacyEntry = LogbookEntryItem(
+            id = "44444444-4444-4444-8444-444444444444",
+            trainCatalogId = "legacy_s_bahn_423_430",
+            train = null,
+            status = LogbookEntryStatus.LEGACY_AMBIGUOUS,
+            title = "BR 423 / 430",
+            seriesCode = "BR 423 / 430",
+            rarity = RarityTier.COMMON,
+            category = TrainCategory.S_BAHN,
+            spottedAtEpochMs = 1_759_800_000_000L,
+            dayKey = LocalDate.of(2026, 12, 28),
+            stationOrLocationName = "München Ost",
+            latitude = null,
+            longitude = null,
+            normalizedTz = null,
+            rawTzNumber = null,
+            notes = null,
+            photoFile = null,
+            hasMissingOrInvalidPhoto = false,
+            earnedXp = 50,
+            isCustomCover = false,
+        )
+
+        var selectedFilter: LogbookFilter? = null
+        val state = LogbookUiState.Ready(
+            sections = listOf(
+                LogbookDaySection("2026-12-28", LocalDate.of(2026, 12, 28), "Alteinträge", listOf(legacyEntry)),
+            ),
+            activeTrains = listOf(sampleTrain(), br423, br430),
+            totalCount = 1,
+            unidentifiedCount = 0,
+            legacyCount = 1,
+            identifyingSpottingId = legacyEntry.id,
+        )
+
+        composeRule.setContent {
+            TrainSammlerTheme(darkTheme = false) {
+                LogbookScreenContent(
+                    state = state,
+                    onSpottingClick = {},
+                    onFilterSelected = { selectedFilter = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Altbestand (1)").assertIsDisplayed().performClick()
+        assertEquals(LogbookFilter.LEGACY, selectedFilter)
+
+        composeRule.onNodeWithText("BR 423 / 430 zuordnen")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+
+        // Im geöffneten Picker erscheint die Schnellauswahl BR 423 / BR 430 oben
+        composeRule.onNodeWithText("BR 423 / 430 klären").assertIsDisplayed()
+        composeRule.onNodeWithText("Schnellauswahl BR 423 / BR 430").assertIsDisplayed()
     }
 }

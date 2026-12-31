@@ -5,10 +5,11 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import androidx.core.graphics.scale
+import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -61,7 +62,10 @@ interface SpottingImageProcessorContract {
     fun createTemporaryCameraCaptureFile(): File
     fun getUriForCameraCapture(file: File): Uri
     fun deleteTemporaryCapture(file: File)
-    fun cleanupStaleCameraCaptures(maxAgeMs: Long = DEFAULT_STALE_CAPTURE_MAX_AGE_MS)
+    fun cleanupStaleCameraCaptures(
+        maxAgeMs: Long = DEFAULT_STALE_CAPTURE_MAX_AGE_MS,
+        excludedPaths: Set<String> = emptySet(),
+    )
     suspend fun processImageUri(
         uri: Uri,
         maxDimensionPx: Int = DEFAULT_MAX_DIMENSION_PX,
@@ -85,7 +89,7 @@ interface SpottingImageProcessorContract {
  * Speicherschonende Aufbereitung von Kamera- und Galeriebildern für Sichtungen.
  *
  * - Nutzt `inJustDecodeBounds = true` + Zweierpotenz-`inSampleSize` vor der Pixel-Dekodierung.
- * - Korrigiert EXIF-Orientierung (inkl. Spiegelungen) über `android.media.ExifInterface(InputStream)`.
+ * - Korrigiert EXIF-Orientierung (inkl. Spiegelungen) über `androidx.exifinterface.media.ExifInterface(InputStream)`.
  * - Kombiniert Rotation/Spiegelung und Skalierung auf max. `maxDimensionPx` in einem Schritt.
  * - Verändert oder löscht niemals Originaldateien des Nutzers.
  * - Löscht temporäre Kamera-Dateien strikt nur innerhalb von `cacheDir/camera_captures/`.
@@ -128,17 +132,26 @@ class AndroidSpottingImageProcessor(
         }
     }
 
-    override fun cleanupStaleCameraCaptures(maxAgeMs: Long) {
+    override fun cleanupStaleCameraCaptures(
+        maxAgeMs: Long,
+        excludedPaths: Set<String>,
+    ) {
         try {
             val dir = capturesDir
             if (!dir.isDirectory) return
             val effectiveMaxAgeMs = maxAgeMs.coerceAtLeast(0L)
+            val excludedCanonicalPaths = excludedPaths.mapNotNullTo(HashSet()) { rawPath ->
+                rawPath.takeIf { it.isNotBlank() }?.let { path ->
+                    runCatching { File(path).canonicalPath }.getOrNull()
+                }
+            }
             val nowMs = System.currentTimeMillis()
             val files = dir.listFiles() ?: return
             for (candidate in files) {
                 if (!isInsideCapturesDir(candidate)) continue
                 val canonical = candidate.canonicalFile
                 if (!canonical.isFile) continue
+                if (canonical.path in excludedCanonicalPaths) continue
                 val ageMs = nowMs - canonical.lastModified()
                 if (ageMs >= effectiveMaxAgeMs) {
                     canonical.delete()
@@ -248,7 +261,7 @@ class AndroidSpottingImageProcessor(
                 )
                 transformed = created
                 if (created.width != targetWidth || created.height != targetHeight) {
-                    Bitmap.createScaledBitmap(created, targetWidth, targetHeight, true)
+                    created.scale(targetWidth, targetHeight)
                 } else {
                     created
                 }

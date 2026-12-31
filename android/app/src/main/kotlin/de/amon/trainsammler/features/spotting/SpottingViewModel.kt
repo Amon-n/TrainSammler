@@ -91,6 +91,7 @@ data class SpottingUiState(
     val errorMessage: String? = null,
     val showTrainPicker: Boolean = false,
     val showUnsavedChangesDialog: Boolean = false,
+    val saveFeedback: SpottingSaveFeedback? = null,
     val canSave: Boolean = false,
     val hasUnsavedChanges: Boolean = false,
 )
@@ -134,13 +135,30 @@ class SpottingViewModel(
     private var pendingPermissionIsExplicitUserClick: Boolean = false
 
     init {
+        val protectedPaths = buildSet {
+            savedStateHandle.get<String>(KEY_DRAFT_PHOTO_PATH)?.let(::add)
+            savedStateHandle.get<String>(KEY_PENDING_CAMERA_CAPTURE_PATH)?.let(::add)
+        }
         viewModelScope.launch(ioDispatcher) {
-            runCatching { imageProcessor.cleanupStaleCameraCaptures() }
+            runCatching {
+                imageProcessor.cleanupStaleCameraCaptures(excludedPaths = protectedPaths)
+            }
         }
         loadCatalogAndRewards()
         observeSpottingsForXpPreview()
         handleInitialLaunchActionIfNeeded()
         maybeAutoFetchLocationOnStart()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        // Wird nur aufgerufen, wenn der NavBackStackEntry dauerhaft entfernt wird (nicht bei Rotation/Process-Death).
+        val draftPath = savedStateHandle.get<String>(KEY_DRAFT_PHOTO_PATH)
+        val pendingPath = savedStateHandle.get<String>(KEY_PENDING_CAMERA_CAPTURE_PATH)
+        draftPath?.let { runCatching { imageProcessor.deleteTemporaryCapture(File(it)) } }
+        if (pendingPath != null && pendingPath != draftPath) {
+            runCatching { imageProcessor.deleteTemporaryCapture(File(pendingPath)) }
+        }
     }
 
     private fun buildInitialUiState(): SpottingUiState {
@@ -737,10 +755,31 @@ class SpottingViewModel(
 
     fun onBackRequested() {
         if (_uiState.value.isSaving) return
+        if (_uiState.value.saveFeedback != null) {
+            onSaveFeedbackConsumed()
+            return
+        }
         if (_uiState.value.hasUnsavedChanges) {
             _uiState.update { it.copy(showUnsavedChangesDialog = true) }
         } else {
             discardDraftAndNavigateBack()
+        }
+    }
+
+    fun onSaveFeedbackConsumed() {
+        var hadFeedback = false
+        _uiState.update { current ->
+            if (current.saveFeedback != null) {
+                hadFeedback = true
+                current.copy(saveFeedback = null)
+            } else {
+                current
+            }
+        }
+        if (hadFeedback) {
+            viewModelScope.launch {
+                _events.send(SpottingUiEvent.NavigateBack)
+            }
         }
     }
 
@@ -886,7 +925,12 @@ class SpottingViewModel(
                     photoPath?.let { imageProcessor.deleteTemporaryCapture(File(it)) }
                 }
                 clearDraftState()
-                _uiState.update { it.copy(isSaving = false) }
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        saveFeedback = feedback,
+                    ).withDerivedFlags()
+                }
                 _events.send(SpottingUiEvent.SaveSucceeded(feedback))
             } catch (ce: CancellationException) {
                 throw ce

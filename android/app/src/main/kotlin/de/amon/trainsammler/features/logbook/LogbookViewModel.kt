@@ -1,7 +1,9 @@
 package de.amon.trainsammler.features.logbook
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import de.amon.trainsammler.data.repository.CatalogSnapshot
@@ -22,6 +24,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -74,15 +78,16 @@ class LogbookViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
     private val todayProvider: () -> LocalDate = { LocalDate.now(zoneId) },
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private val reloadTrigger = MutableStateFlow(0)
-    private val interactionState = MutableStateFlow(LogbookInteractionState())
+    private val interactionState = MutableStateFlow(buildInitialInteractionState())
     private val identifyInFlight = AtomicBoolean(false)
     private val toastSequence = AtomicLong(1L)
 
-    // Einfacher Metadaten-Cache verhindert wiederholte 3-Byte-Datei-Reads beim Filtern/Tippen (1.000+ Einträge).
-    private val photoValidationCache = HashMap<String, PhotoValidationCacheEntry>()
+    // Thread-sicherer Metadaten-Cache verhindert wiederholte 3-Byte-Datei-Reads beim Filtern/Tippen (1.000+ Einträge).
+    private val photoValidationCache = ConcurrentHashMap<String, PhotoValidationCacheEntry>()
 
     @Volatile
     private var legacyCatalogId: String = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
@@ -94,33 +99,60 @@ class LogbookViewModel(
         observeLogbook()
     }
 
+    private fun buildInitialInteractionState(): LogbookInteractionState {
+        val filterName = savedStateHandle.get<String>(KEY_SELECTED_FILTER)
+        val restoredFilter = filterName?.let { name ->
+            LogbookFilter.entries.firstOrNull { it.name == name }
+        } ?: LogbookFilter.ALL
+        val restoredQuery = savedStateHandle.get<String>(KEY_SEARCH_QUERY).orEmpty()
+        val restoredExpanded = savedStateHandle.get<Boolean>(KEY_SEARCH_EXPANDED) == true ||
+            restoredQuery.isNotEmpty()
+        return LogbookInteractionState(
+            selectedFilter = restoredFilter,
+            searchQuery = restoredQuery,
+            isSearchExpanded = restoredExpanded,
+        )
+    }
+
     fun retry() {
-        reloadTrigger.value += 1
+        reloadTrigger.update { it + 1 }
     }
 
     fun selectFilter(filter: LogbookFilter) {
-        interactionState.value = interactionState.value.copy(selectedFilter = filter)
+        savedStateHandle[KEY_SELECTED_FILTER] = filter.name
+        interactionState.update { it.copy(selectedFilter = filter) }
     }
 
     fun setSearchExpanded(expanded: Boolean) {
-        val current = interactionState.value
-        interactionState.value = if (expanded) {
-            current.copy(isSearchExpanded = true)
-        } else {
-            current.copy(isSearchExpanded = false, searchQuery = "")
+        savedStateHandle[KEY_SEARCH_EXPANDED] = expanded
+        if (!expanded) {
+            savedStateHandle[KEY_SEARCH_QUERY] = ""
+        }
+        interactionState.update { current ->
+            if (expanded) {
+                current.copy(isSearchExpanded = true)
+            } else {
+                current.copy(isSearchExpanded = false, searchQuery = "")
+            }
         }
     }
 
     fun updateSearchQuery(query: String) {
-        interactionState.value = interactionState.value.copy(searchQuery = query)
+        savedStateHandle[KEY_SEARCH_QUERY] = query
+        interactionState.update { it.copy(searchQuery = query) }
     }
 
     fun resetFilters() {
-        interactionState.value = interactionState.value.copy(
-            selectedFilter = LogbookFilter.ALL,
-            searchQuery = "",
-            isSearchExpanded = false,
-        )
+        savedStateHandle[KEY_SELECTED_FILTER] = LogbookFilter.ALL.name
+        savedStateHandle[KEY_SEARCH_QUERY] = ""
+        savedStateHandle[KEY_SEARCH_EXPANDED] = false
+        interactionState.update {
+            it.copy(
+                selectedFilter = LogbookFilter.ALL,
+                searchQuery = "",
+                isSearchExpanded = false,
+            )
+        }
     }
 
     fun requestIdentify(spottingId: String) {
@@ -132,15 +164,17 @@ class LogbookViewModel(
             // Erlaube das Öffnen nur für offene oder Altbestand-Sichtungen.
             return
         }
-        interactionState.value = interactionState.value.copy(
-            identifyingSpottingId = spottingId,
-            errorMessage = null,
-        )
+        interactionState.update {
+            it.copy(
+                identifyingSpottingId = spottingId,
+                errorMessage = null,
+            )
+        }
     }
 
     fun dismissIdentifyPicker() {
         if (interactionState.value.isIdentifying) return
-        interactionState.value = interactionState.value.copy(identifyingSpottingId = null)
+        interactionState.update { it.copy(identifyingSpottingId = null) }
     }
 
     fun identifySpotting(spottingId: String, targetTrain: CatalogTrain) {
@@ -150,16 +184,20 @@ class LogbookViewModel(
             targetTrain.catalogId == CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
         ) {
             identifyInFlight.set(false)
-            interactionState.value = interactionState.value.copy(
-                errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht als Ziel ausgewählt werden.",
-            )
+            interactionState.update {
+                it.copy(
+                    errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht als Ziel ausgewählt werden.",
+                )
+            }
             return
         }
 
-        interactionState.value = interactionState.value.copy(
-            isIdentifying = true,
-            errorMessage = null,
-        )
+        interactionState.update {
+            it.copy(
+                isIdentifying = true,
+                errorMessage = null,
+            )
+        }
 
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -196,26 +234,32 @@ class LogbookViewModel(
                     )
                 }
 
-                interactionState.value = interactionState.value.copy(
-                    isIdentifying = false,
-                    identifyingSpottingId = null,
-                    toastBanner = toast,
-                    errorMessage = null,
-                )
+                interactionState.update {
+                    it.copy(
+                        isIdentifying = false,
+                        identifyingSpottingId = null,
+                        toastBanner = toast,
+                        errorMessage = null,
+                    )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (error: SpottingError) {
-                interactionState.value = interactionState.value.copy(
-                    isIdentifying = false,
-                    identifyingSpottingId = null,
-                    errorMessage = error.message,
-                )
+                interactionState.update {
+                    it.copy(
+                        isIdentifying = false,
+                        identifyingSpottingId = null,
+                        errorMessage = error.message,
+                    )
+                }
             } catch (error: Exception) {
-                interactionState.value = interactionState.value.copy(
-                    isIdentifying = false,
-                    identifyingSpottingId = null,
-                    errorMessage = error.message ?: "Die Sichtung konnte nicht zugeordnet werden.",
-                )
+                interactionState.update {
+                    it.copy(
+                        isIdentifying = false,
+                        identifyingSpottingId = null,
+                        errorMessage = error.message ?: "Die Sichtung konnte nicht zugeordnet werden.",
+                    )
+                }
             } finally {
                 identifyInFlight.set(false)
             }
@@ -223,11 +267,11 @@ class LogbookViewModel(
     }
 
     fun dismissToast() {
-        interactionState.value = interactionState.value.copy(toastBanner = null)
+        interactionState.update { it.copy(toastBanner = null) }
     }
 
     fun dismissError() {
-        interactionState.value = interactionState.value.copy(errorMessage = null)
+        interactionState.update { it.copy(errorMessage = null) }
     }
 
     private fun observeLogbook() {
@@ -317,7 +361,7 @@ class LogbookViewModel(
         )
 
         val referencedPhotoNames = spottings.mapNotNullTo(HashSet()) { it.photoFileName }
-        photoValidationCache.keys.retainAll(referencedPhotoNames)
+        photoValidationCache.keys.removeIf { it !in referencedPhotoNames }
 
         val sortedSpottings = spottings.sortedWith(LOGBOOK_NEWEST_FIRST_COMPARATOR)
         var unidentifiedCount = 0
@@ -429,10 +473,21 @@ class LogbookViewModel(
                 .filter { it.isNotEmpty() }
         }
 
+        val effectiveFilter = if (
+            interaction.selectedFilter == LogbookFilter.LEGACY && payload.legacyCount == 0
+        ) {
+            LogbookFilter.ALL
+        } else {
+            interaction.selectedFilter
+        }
+
         val filtered = payload.entries.filter { entry ->
-            val matchesFilter = when (interaction.selectedFilter) {
+            val matchesFilter = when (effectiveFilter) {
                 LogbookFilter.ALL -> true
                 LogbookFilter.UNIDENTIFIED -> entry.status == LogbookEntryStatus.UNIDENTIFIED
+                LogbookFilter.LEGACY ->
+                    entry.status == LogbookEntryStatus.LEGACY_AMBIGUOUS ||
+                        entry.status == LogbookEntryStatus.LEGACY_UNLINKED
             }
             if (!matchesFilter) return@filter false
             if (queryTokens.isEmpty()) return@filter true
@@ -478,7 +533,7 @@ class LogbookViewModel(
             totalCount = payload.totalCount,
             unidentifiedCount = payload.unidentifiedCount,
             legacyCount = payload.legacyCount,
-            selectedFilter = interaction.selectedFilter,
+            selectedFilter = effectiveFilter,
             searchQuery = interaction.searchQuery,
             isSearchExpanded = interaction.isSearchExpanded,
             isIdentifying = interaction.isIdentifying,
@@ -571,6 +626,10 @@ class LogbookViewModel(
         UuidNormalizer.normalizeOrNull(id) ?: id.trim().lowercase(Locale.ROOT)
 
     companion object {
+        private const val KEY_SELECTED_FILTER = "logbook_selected_filter"
+        private const val KEY_SEARCH_QUERY = "logbook_search_query"
+        private const val KEY_SEARCH_EXPANDED = "logbook_search_expanded"
+
         /**
          * Neueste Sichtungen zuerst: `spottedAtEpochMs` absteigend,
          * bei identischem Zeitstempel deterministisch nach kanonischer Kleinbuchstaben-UUID aufsteigend.
@@ -605,6 +664,7 @@ class LogbookViewModel(
                     spottingRepository = spottingRepository,
                     photoFileStore = photoFileStore,
                     gamificationRulesProvider = gamificationRulesProvider,
+                    savedStateHandle = extras.createSavedStateHandle(),
                 ) as T
             }
         }

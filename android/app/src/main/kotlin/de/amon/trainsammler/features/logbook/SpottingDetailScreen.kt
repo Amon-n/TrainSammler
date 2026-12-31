@@ -395,6 +395,7 @@ fun SpottingDetailScreenContent(
     // Zugauswahl (Legacy BR 423 / 430 ist in activeTrains niemals enthalten!)
     if (readyState?.isTrainPickerVisible == true) {
         val isEditing = readyState.isEditing
+        val isLegacyAmbiguous = readyState.status == LogbookEntryStatus.LEGACY_AMBIGUOUS
         TrainPickerBottomSheet(
             trains = readyState.activeTrains,
             selectedCatalogId = if (isEditing) {
@@ -402,15 +403,30 @@ fun SpottingDetailScreenContent(
             } else {
                 null
             },
-            title = if (isEditing) {
-                stringResource(R.string.spotting_detail_action_choose_train)
-            } else {
-                stringResource(R.string.logbook_picker_identify_title)
+            title = when {
+                isEditing -> stringResource(R.string.spotting_detail_action_choose_train)
+                isLegacyAmbiguous -> stringResource(R.string.logbook_picker_legacy_title)
+                else -> stringResource(R.string.logbook_picker_identify_title)
             },
             onSelectTrain = onSelectTrain,
             onDismiss = onDismissTrainPicker,
             allowUnidentifiedOption = isEditing,
             onSelectUnidentified = if (isEditing) onSelectUnidentifiedInEdit else null,
+            unidentifiedOptionLabel = if (isEditing) {
+                stringResource(R.string.spotting_detail_unassigned_option)
+            } else {
+                null
+            },
+            preferredCatalogIds = if (isLegacyAmbiguous) {
+                listOf("s_bahn_br423", "s_bahn_br430")
+            } else {
+                emptyList()
+            },
+            preferredSectionTitle = if (isLegacyAmbiguous) {
+                stringResource(R.string.logbook_picker_legacy_quick_section)
+            } else {
+                null
+            },
         )
     }
 
@@ -1046,9 +1062,12 @@ private fun SpottingEditBody(
                 Box(modifier = photoBoxModifier, contentAlignment = Alignment.Center) {
                     when (val photoState = draft.photoState) {
                         is DraftPhotoState.Replace -> {
-                            val request = remember(context, photoState.previewBytes) {
+                            val replaceFile = remember(photoState.tempFilePath) {
+                                File(photoState.tempFilePath)
+                            }
+                            val request = remember(context, photoState.tempFilePath) {
                                 ImageRequest.Builder(context)
-                                    .data(photoState.previewBytes)
+                                    .data(replaceFile)
                                     .size(1200)
                                     .build()
                             }
@@ -1119,7 +1138,7 @@ private fun SpottingEditBody(
                             shape = RoundedCornerShape(radii.tile),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 46.dp),
+                                .heightIn(min = 48.dp),
                         ) {
                             Icon(
                                 imageVector = TrainSammlerIcons.Camera,
@@ -1302,14 +1321,15 @@ private fun SpottingEditBody(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                val tzEnabled = draft.selectedCatalogId != null && !state.isBusy
+                val allowsTz = draft.selectedCatalogId != null || state.spotting.isLegacyUnlinked
+                val tzEnabled = allowsTz && !state.isBusy
                 OutlinedTextField(
-                    value = if (draft.selectedCatalogId != null) draft.tzNumber else "",
+                    value = if (allowsTz) draft.tzNumber else "",
                     onValueChange = onUpdateTzNumber,
                     enabled = tzEnabled,
                     label = { Text(stringResource(R.string.spotting_detail_section_tz)) },
                     placeholder = { Text(stringResource(R.string.spotting_detail_label_tz_hint)) },
-                    supportingText = if (draft.selectedCatalogId == null) {
+                    supportingText = if (!allowsTz) {
                         { Text(stringResource(R.string.spotting_detail_tz_disabled_hint)) }
                     } else {
                         null
@@ -1632,7 +1652,7 @@ private fun DetailFeedbackBanner(
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = TrainSammlerIcons.Close,

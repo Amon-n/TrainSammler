@@ -95,4 +95,5 @@
     <string name="spotting_action_apply">Übernehmen</string>
     <string name="spotting_time_picker_title">Uhrzeit wählen</string>
     <string name="spotting_saved_unidentified_banner">Sichtung offen gespeichert (0 XP). Du kannst sie jederzeit im Logbuch bestimmen.</string>
+    <string name="spotting_first_catch_tag">Erstfund!</string>
 </resources>

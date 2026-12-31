@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -271,16 +272,38 @@ fun LogbookScreenContent(
 
     val identifyingId = readyState?.identifyingSpottingId
     if (readyState != null && identifyingId != null) {
+        val identifyingEntry = remember(readyState.sections, identifyingId) {
+            readyState.sections.firstNotNullOfOrNull { section ->
+                section.entries.firstOrNull { it.id == identifyingId }
+            }
+        }
+        val isLegacyAmbiguous = identifyingEntry?.status == LogbookEntryStatus.LEGACY_AMBIGUOUS
         TrainPickerBottomSheet(
             trains = readyState.activeTrains,
             selectedCatalogId = null,
-            title = stringResource(R.string.logbook_picker_identify_title),
+            title = stringResource(
+                if (isLegacyAmbiguous) {
+                    R.string.logbook_picker_legacy_title
+                } else {
+                    R.string.logbook_picker_identify_title
+                },
+            ),
             onSelectTrain = { train ->
                 onIdentifyTrainSelected(identifyingId, train)
             },
             onDismiss = onDismissIdentifyPicker,
             allowUnidentifiedOption = false,
             onSelectUnidentified = null,
+            preferredCatalogIds = if (isLegacyAmbiguous) {
+                listOf("s_bahn_br423", "s_bahn_br430")
+            } else {
+                emptyList()
+            },
+            preferredSectionTitle = if (isLegacyAmbiguous) {
+                stringResource(R.string.logbook_picker_legacy_quick_section)
+            } else {
+                null
+            },
         )
     }
 }
@@ -360,9 +383,19 @@ private fun LogbookReadyContent(
             )
         }
 
-        // Filter-Chips mit echter Anzahl
+        // Filter-Chips mit echter Anzahl (inkl. automatischem Einscrollen bei großer Schrift)
         if (state.totalCount > 0) {
+            val filterListState = rememberLazyListState()
+            LaunchedEffect(state.selectedFilter, state.legacyCount) {
+                val targetIndex = when (state.selectedFilter) {
+                    LogbookFilter.ALL -> 0
+                    LogbookFilter.UNIDENTIFIED -> 1
+                    LogbookFilter.LEGACY -> if (state.legacyCount > 0) 2 else 0
+                }
+                filterListState.animateScrollToItem(targetIndex)
+            }
             LazyRow(
+                state = filterListState,
                 contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xxs),
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
@@ -383,6 +416,19 @@ private fun LogbookReadyContent(
                         accentColor = if (state.unidentifiedCount > 0) colors.warning else null,
                         onClick = { onFilterSelected(LogbookFilter.UNIDENTIFIED) },
                     )
+                }
+                if (state.legacyCount > 0) {
+                    item(key = "filter_legacy") {
+                        LogbookFilterChip(
+                            label = stringResource(
+                                R.string.logbook_filter_legacy,
+                                state.legacyCount,
+                            ),
+                            selected = state.selectedFilter == LogbookFilter.LEGACY,
+                            accentColor = colors.warning,
+                            onClick = { onFilterSelected(LogbookFilter.LEGACY) },
+                        )
+                    }
                 }
             }
         }
@@ -790,14 +836,28 @@ private fun LogbookTicketCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                } else if (entry.status == LogbookEntryStatus.UNIDENTIFIED) {
+                    Text(
+                        text = stringResource(R.string.logbook_unidentified_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
-                // Direktaktion „Jetzt bestimmen“ für unbestimmte & Altbestand-Sichtungen
+                // Direktaktion für unbestimmte & Altbestand-Sichtungen (>= 48 dp Touch-Target)
                 if (entry.needsIdentification) {
+                    val actionLabel = when {
+                        isIdentifying -> "Wird zugeordnet …"
+                        entry.status == LogbookEntryStatus.LEGACY_AMBIGUOUS ->
+                            stringResource(R.string.logbook_action_resolve_legacy)
+                        else -> stringResource(R.string.logbook_action_identify_now)
+                    }
                     TextButton(
                         onClick = onIdentifyClick,
                         enabled = !isIdentifying,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(TrainSammlerTheme.radii.chip),
                         colors = ButtonDefaults.textButtonColors(
                             containerColor = colors.brandFill.copy(alpha = 0.12f),
@@ -805,7 +865,7 @@ private fun LogbookTicketCard(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 38.dp),
+                            .heightIn(min = 48.dp),
                     ) {
                         Icon(
                             imageVector = TrainSammlerIcons.Sparkles,
@@ -814,11 +874,7 @@ private fun LogbookTicketCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isIdentifying) {
-                                "Wird zugeordnet …"
-                            } else {
-                                stringResource(R.string.logbook_action_identify_now)
-                            },
+                            text = actionLabel,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                         )
@@ -1121,7 +1177,7 @@ private fun LogbookInlineErrorBanner(
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = TrainSammlerIcons.Close,

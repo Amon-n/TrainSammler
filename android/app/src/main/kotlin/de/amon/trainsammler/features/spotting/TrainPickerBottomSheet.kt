@@ -84,6 +84,9 @@ fun TrainPickerBottomSheet(
     onDismiss: () -> Unit,
     allowUnidentifiedOption: Boolean = false,
     onSelectUnidentified: (() -> Unit)? = null,
+    unidentifiedOptionLabel: String? = null,
+    preferredCatalogIds: List<String> = emptyList(),
+    preferredSectionTitle: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colors = TrainSammlerTheme.colors
@@ -104,6 +107,9 @@ fun TrainPickerBottomSheet(
             onDismiss = onDismiss,
             allowUnidentifiedOption = allowUnidentifiedOption,
             onSelectUnidentified = onSelectUnidentified,
+            unidentifiedOptionLabel = unidentifiedOptionLabel,
+            preferredCatalogIds = preferredCatalogIds,
+            preferredSectionTitle = preferredSectionTitle,
             modifier = Modifier.fillMaxHeight(0.88f),
         )
     }
@@ -121,6 +127,9 @@ fun TrainPickerBottomSheetContent(
     modifier: Modifier = Modifier,
     allowUnidentifiedOption: Boolean = false,
     onSelectUnidentified: (() -> Unit)? = null,
+    unidentifiedOptionLabel: String? = null,
+    preferredCatalogIds: List<String> = emptyList(),
+    preferredSectionTitle: String? = null,
 ) {
     val colors = TrainSammlerTheme.colors
     val spacing = TrainSammlerTheme.spacing
@@ -134,6 +143,14 @@ fun TrainPickerBottomSheetContent(
             sortOption = TrainSortOption.SERIES,
             legacy423430CatalogId = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID,
         )
+    }
+    val preferredTrains = remember(filteredTrains, preferredCatalogIds, searchQuery) {
+        if (preferredCatalogIds.isEmpty() || searchQuery.isNotBlank()) {
+            emptyList()
+        } else {
+            val byId = filteredTrains.associateBy { it.catalogId }
+            preferredCatalogIds.mapNotNull { id -> byId[id] }
+        }
     }
 
     Column(
@@ -189,7 +206,10 @@ fun TrainPickerBottomSheetContent(
             },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChange("") }) {
+                    IconButton(
+                        onClick = { onSearchQueryChange("") },
+                        modifier = Modifier.size(48.dp),
+                    ) {
                         Icon(
                             imageVector = TrainSammlerIcons.Close,
                             contentDescription = stringResource(R.string.cd_clear),
@@ -230,7 +250,40 @@ fun TrainPickerBottomSheetContent(
                 item(key = "option_unidentified") {
                     UnidentifiedPickerRow(
                         isSelected = selectedCatalogId == null,
+                        title = unidentifiedOptionLabel
+                            ?: stringResource(R.string.spotting_unidentified_title),
                         onClick = onSelectUnidentified,
+                    )
+                }
+            }
+
+            if (preferredTrains.isNotEmpty()) {
+                if (!preferredSectionTitle.isNullOrBlank()) {
+                    item(key = "preferred_header") {
+                        Text(
+                            text = preferredSectionTitle,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = colors.brandText,
+                            modifier = Modifier.padding(top = spacing.xxs, bottom = 2.dp),
+                        )
+                    }
+                }
+                items(
+                    items = preferredTrains,
+                    key = { train -> "preferred_${train.catalogId}" },
+                ) { train ->
+                    TrainPickerRow(
+                        train = train,
+                        isSelected = train.catalogId == selectedCatalogId,
+                        onClick = { onSelectTrain(train) },
+                    )
+                }
+                item(key = "all_trains_header") {
+                    Text(
+                        text = stringResource(R.string.logbook_picker_all_section),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = spacing.xs, bottom = 2.dp),
                     )
                 }
             }
@@ -271,6 +324,7 @@ fun TrainPickerBottomSheetContent(
 @Composable
 private fun UnidentifiedPickerRow(
     isSelected: Boolean,
+    title: String,
     onClick: () -> Unit,
 ) {
     val colors = TrainSammlerTheme.colors
@@ -318,7 +372,7 @@ private fun UnidentifiedPickerRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.spotting_unidentified_title),
+                    text = title,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

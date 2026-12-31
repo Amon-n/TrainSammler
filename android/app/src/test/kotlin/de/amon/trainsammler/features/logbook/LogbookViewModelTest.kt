@@ -1,5 +1,6 @@
 package de.amon.trainsammler.features.logbook
 
+import androidx.lifecycle.SavedStateHandle
 import de.amon.trainsammler.FileSystemSharedAssetSource
 import de.amon.trainsammler.data.repository.CatalogSnapshot
 import de.amon.trainsammler.data.repository.SharedCatalogRepository
@@ -120,7 +121,10 @@ class LogbookViewModelTest {
         override suspend fun clearCustomCover(trainCatalogId: String) = error("Unused")
     }
 
-    private fun createViewModel(repo: FakeLogbookRepository): LogbookViewModel =
+    private fun createViewModel(
+        repo: FakeLogbookRepository,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    ): LogbookViewModel =
         LogbookViewModel(
             catalogRepository = catalogRepository,
             spottingRepository = repo,
@@ -129,6 +133,7 @@ class LogbookViewModelTest {
             ioDispatcher = testDispatcher,
             zoneId = zoneId,
             todayProvider = { today },
+            savedStateHandle = savedStateHandle,
         )
 
     @Test
@@ -299,5 +304,77 @@ class LogbookViewModelTest {
         assertNotNull(afterIdentify.toastBanner)
         assertTrue(afterIdentify.toastBanner!!.isFirstCatch)
         assertEquals("ERSTFUND", afterIdentify.toastBanner!!.badge)
+    }
+
+    @Test
+    fun legacyFilter_persistsInSavedState_andFallsBackToAllWhenLastLegacyResolved() = runTest {
+        val repo = FakeLogbookRepository()
+        val regularId = "11111111-1111-4111-8111-111111111111"
+        val legacyId = "22222222-2222-4222-8222-222222222222"
+        repo.spottingsFlow.value = listOf(
+            SpottingRecord(
+                id = regularId,
+                trainCatalogId = "ice_4",
+                spottedAtEpochMs = epochAt(today, 12, 0),
+                tzNumber = null,
+                latitude = null,
+                longitude = null,
+                stationOrLocationName = "Berlin Hbf",
+                notes = null,
+                photoFileName = null,
+                isPendingIdentification = false,
+            ),
+            SpottingRecord(
+                id = legacyId,
+                trainCatalogId = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID,
+                spottedAtEpochMs = epochAt(today.minusDays(20), 8, 30),
+                tzNumber = null,
+                latitude = null,
+                longitude = null,
+                stationOrLocationName = "München Hbf",
+                notes = null,
+                photoFileName = null,
+                isPendingIdentification = false,
+            ),
+        )
+        repo.trainStatesFlow.value = listOf(
+            PersistedTrainState(
+                catalogId = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID,
+                seriesCode = CatalogSnapshot.LEGACY_423_430_SERIES_CODE,
+                commercialName = "S-Bahn BR 423/430",
+                rarity = RarityTier.COMMON,
+                category = TrainCategory.S_BAHN,
+                isLegacyEntry = true,
+                customCoverSpottingId = null,
+            ),
+        )
+
+        val sharedHandle = SavedStateHandle()
+        val vm1 = createViewModel(repo, sharedHandle)
+        advanceUntilIdle()
+
+        vm1.selectFilter(LogbookFilter.LEGACY)
+        advanceUntilIdle()
+        val filteredLegacy = vm1.uiState.value as LogbookUiState.Ready
+        assertEquals(LogbookFilter.LEGACY, filteredLegacy.selectedFilter)
+        assertEquals(1, filteredLegacy.filteredCount)
+        assertEquals(legacyId, filteredLegacy.sections.single().entries.single().id)
+
+        // Prozess-Tod-Wiederherstellung erhält Filter & Suchzustand
+        val vm2 = createViewModel(repo, sharedHandle)
+        advanceUntilIdle()
+        val restored = vm2.uiState.value as LogbookUiState.Ready
+        assertEquals(LogbookFilter.LEGACY, restored.selectedFilter)
+        assertEquals(1, restored.filteredCount)
+
+        // Sobald der letzte Altbestand-Eintrag geklärt wird, fällt der aktive Filter sauber auf ALL zurück
+        val br423 = snapshot.trains.first { it.catalogId == "s_bahn_br423" }
+        vm2.identifySpotting(legacyId, br423)
+        advanceUntilIdle()
+
+        val afterResolved = vm2.uiState.value as LogbookUiState.Ready
+        assertEquals(0, afterResolved.legacyCount)
+        assertEquals(LogbookFilter.ALL, afterResolved.selectedFilter)
+        assertEquals(2, afterResolved.filteredCount)
     }
 }

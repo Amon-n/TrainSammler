@@ -8,6 +8,7 @@ lifecycle = "2.9.4"
 composeBom = "2025.10.01"
 navigationCompose = "2.9.7"
 coil = "3.3.0"
+exifinterface = "1.4.1"
 room = "2.7.2"
 datastore = "1.1.7"
 kotlinxSerializationJson = "1.9.0"
@@ -38,6 +39,7 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }

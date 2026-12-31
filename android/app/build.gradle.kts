@@ -270,6 +270,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     // Bewusst ohne coil-network-* Modul: TrainSammler arbeitet 100 % offline.
     implementation(libs.coil.compose)
+    implementation(libs.androidx.exifinterface)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

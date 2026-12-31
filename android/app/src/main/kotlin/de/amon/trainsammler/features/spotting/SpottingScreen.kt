@@ -120,7 +120,14 @@ fun SpottingScreen(
     val hapticFeedback = LocalHapticFeedback.current
 
     var showCameraUnavailableDialog by remember { mutableStateOf(false) }
-    var saveFeedback by remember { mutableStateOf<SpottingSaveFeedback?>(null) }
+    var didNavigateBack by remember { mutableStateOf(false) }
+    val triggerNavigateBackOnce = {
+        if (!didNavigateBack) {
+            didNavigateBack = true
+            onNavigateBack()
+        }
+    }
+    val saveFeedback = uiState.saveFeedback
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture(),
@@ -168,11 +175,10 @@ fun SpottingScreen(
                     showCameraUnavailableDialog = true
                 }
                 SpottingUiEvent.NavigateBack -> {
-                    onNavigateBack()
+                    triggerNavigateBackOnce()
                 }
                 is SpottingUiEvent.SaveSucceeded -> {
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                    saveFeedback = event.feedback
                 }
             }
         }
@@ -181,12 +187,11 @@ fun SpottingScreen(
     LaunchedEffect(saveFeedback) {
         if (saveFeedback != null) {
             delay(2_400L)
-            saveFeedback = null
-            onNavigateBack()
+            viewModel.onSaveFeedbackConsumed()
         }
     }
 
-    BackHandler(enabled = !uiState.isSaving && saveFeedback == null) {
+    BackHandler(enabled = !uiState.isSaving) {
         viewModel.onBackRequested()
     }
 
@@ -216,10 +221,7 @@ fun SpottingScreen(
             saveFeedback?.let { feedback ->
                 SaveSuccessOverlay(
                     feedback = feedback,
-                    onDone = {
-                        saveFeedback = null
-                        onNavigateBack()
-                    },
+                    onDone = viewModel::onSaveFeedbackConsumed,
                 )
             }
         }
@@ -818,7 +820,8 @@ private fun TrainSelectionSection(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             expectedReward?.let { reward ->
-                                val tag = if (reward.isFirstCatch) " · Erstfang!" else ""
+                                val firstCatchLabel = stringResource(R.string.spotting_first_catch_tag)
+                                val tag = if (reward.isFirstCatch) " · $firstCatchLabel" else ""
                                 Text(
                                     text = "+${reward.earnedPoints} XP$tag",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -999,7 +1002,13 @@ private fun LocationAndTimeSection(
                             } else {
                                 Icon(
                                     imageVector = TrainSammlerIcons.Location,
-                                    contentDescription = stringResource(R.string.spotting_gps_refresh),
+                                    contentDescription = stringResource(
+                                        if (latitude != null && longitude != null) {
+                                            R.string.spotting_gps_refresh
+                                        } else {
+                                            R.string.spotting_use_gps
+                                        },
+                                    ),
                                     tint = colors.brandText,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -1331,8 +1340,9 @@ private fun SaveSuccessOverlay(
                             textAlign = TextAlign.Center,
                         )
                     }
+                    val firstCatchLabel = stringResource(R.string.spotting_first_catch_tag)
                     val badges = buildList {
-                        if (feedback.isFirstCatch) add("Erstfang!")
+                        if (feedback.isFirstCatch) add(firstCatchLabel)
                         if (feedback.isNewTzUnit) add("Neue Tz-Nummer!")
                     }
                     if (badges.isNotEmpty()) {

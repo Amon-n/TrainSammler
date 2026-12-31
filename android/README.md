@@ -1,7 +1,7 @@
 # Android (`android/`)
 
-> **Status: WP6b — Sichtungserfassung & Logbuch umgesetzt (Branch `feature/android-spotting-logbook`; WP4 gemerged via PR #3 `6aba376`, WP5 gemerged via PR #4 `d82dea9`, WP6a gemerged via PR #5 `df9d726`).**
-> Schnellsichtung-Bottom-Sheet + `+`-Langdruck-Kamera, System-Kamera/`FileProvider`, Photo Picker, optionaler lokaler Vordergrund-Standort (ohne automatisches Reverse Geocoding), Erfassungsformular (`SavedStateHandle`), chronologisches Logbuch (Tagesgruppen, Filter `Alle`/`Unbestimmt`, Suche, `BR 423 / 430`-Altbestand), Sichtungsdetails/Bearbeitung/Titelbild-Verwaltung sowie 177/177 ausgeführte Tests + 24/24 opt-in Screenshot-Exporte. WP6c (Statistiken & Einstellungen) folgt.
+> **Status: WP6b — Sichtungserfassung & Logbuch umgesetzt und im unabhängigen Android Senior Review (`06`) für die Integration abgenommen (Branch `feature/android-spotting-logbook`; WP4 gemerged via PR #3 `6aba376`, WP5 gemerged via PR #4 `d82dea9`, WP6a gemerged via PR #5 `df9d726`).**
+> Schnellsichtung-Bottom-Sheet + `+`-Langdruck-Kamera, System-Kamera/`FileProvider`, Photo Picker, optionaler lokaler Vordergrund-Standort (ohne automatisches Reverse Geocoding), Erfassungsformular (`SavedStateHandle`), chronologisches Logbuch (Tagesgruppen, Filter `Alle`/`Unbestimmt`/`Altbestand`, Suche, `BR 423 / 430`-Altbestand inkl. Schnellauswahl), Prozess-Tod-gesicherte Sichtungsdetails/Bearbeitung/Titelbild-Verwaltung sowie 183/183 ausgeführte Standardtests + 24/24 opt-in Screenshot-Exporte (0 Projektcode-Lint-Warnungen). Physische Gerätetests stehen vor einem Release noch aus. WP6c (Statistiken & Einstellungen) folgt.
 
 ---
 
@@ -141,7 +141,7 @@ android/
         │   │   │   └── features/         # catalog (+ TrainCoverResolver), detail (Galerie/Sheet/Lightbox), temp: spotting, logbook, bingo, statistics
         │   └── res/                      # Adaptive Icon, Themes (Light/Dark), Strings, Backup-Regeln
         ├── androidTest/                  # Instrumentierte Room-Tests (kompiliert, lokal nicht ausgeführt)
-        └── test/                         # 154 Tests (141 standardmäßig ausgeführt + 13 opt-in ScreenshotExportTest)
+        └── test/                         # 207 Tests (183 standardmäßig ausgeführt + 24 opt-in ScreenshotExportTest)
 ```
 
 ---
@@ -198,12 +198,12 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
   - `trainDexPreferencesStore: TrainDexPreferencesContract` (eigene DataStore-Datei `train_dex_preferences`, `TrainDexViewMode` Standard `GRID`)
   - `startupInitializer: AppStartupInitializer` (`Mutex`-geschützt, einmaliges `ensureSeeded()` → `reconcileOrphanPhotos(minTempAgeMs = 60_000L)`, Zustände `Idle`/`Running`/`Ready`/`Failed`, Retry nach `Failed`)
 - **WP6b (`feature/android-spotting-logbook`):**
-  - `imageProcessor: SpottingImageProcessorContract` (`AndroidSpottingImageProcessor`: `inSampleSize`-Downsampling, `android.media.ExifInterface`, max. 1.800 px / JPEG 80 %, `FileProvider` & `camera_captures/`-Bereinigung)
+  - `imageProcessor: SpottingImageProcessorContract` (`AndroidSpottingImageProcessor`: `inSampleSize`-Downsampling, `androidx.exifinterface.media.ExifInterface`, `Bitmap.scale`, max. 1.800 px / JPEG 80 %, `FileProvider` & `camera_captures/`-Bereinigung mit `excludedPaths`-Schutz aktiver Entwürfe)
   - `locationProvider: SpottingLocationProviderContract` (`AndroidSpottingLocationProvider`: `LocationManagerCompat.getCurrentLocation`, max. 180 s Alter, kein automatisches `Geocoder`-Reverse-Geocoding in WP6b, `placeName = null`)
 
 ### UI-Komponenten & Einstiegspunkte für WP6c / WP8
 - **Designsystem (`designsystem/components/`):** `RailwayProgressTrack`, `TrainPhotoImage`, `RarityBadge`, `DiscoveryStatusBadge`, `TrainGridCard`, `TrainTicketListCard` (inkl. `HorizontalRailwayTicketShape`), `StateViews`. Icons in `TrainSammlerIcons.kt` (+10 WP6b-Icons: `Camera`, `Photo`, `AddPhoto`, `Location`, `Edit`, `Delete`, `HelpOutline`, `Clock`, `Tag`, `Warning`).
-- **Schnellsichtung & Logbuch (`features/spotting/`, `features/logbook/`):** `QuickSpotBottomSheet`, wiederverwendbares `TrainPickerBottomSheet`, `SpottingViewModel`/`SpottingScreen` (Routen: `SpottingRoute(preselectedCatalogId, launchAction)`, `SpottingLaunchAction`), `LogbookViewModel`/`LogbookScreen` (Tagesgruppierung, Filter `Alle`/`Unbestimmt`, Suche, `identifySpotting` für Unbestimmt & BR 423/430-Altbestand), `SpottingDetailViewModel`/`SpottingDetailScreen` (`SpottingDetailRoute(spottingId)`, `PhotoLightboxDialog`, Bearbeiten, Titelbild-Toggle, Löschen mit Titelbild-Warnung).
+- **Schnellsichtung & Logbuch (`features/spotting/`, `features/logbook/`):** `QuickSpotBottomSheet`, wiederverwendbares `TrainPickerBottomSheet` (inkl. `BR 423 / 430`-Schnellauswahl), `SpottingViewModel`/`SpottingScreen` (Routen: `SpottingRoute(preselectedCatalogId, launchAction)`, `SpottingLaunchAction`), `LogbookViewModel`/`LogbookScreen` (`SavedStateHandle`, Tagesgruppierung, Filter `Alle`/`Unbestimmt`/`Altbestand`, Suche, `identifySpotting` für Unbestimmt & BR 423/430-Altbestand), `SpottingDetailViewModel`/`SpottingDetailScreen` (`SpottingDetailRoute(spottingId)`, `SavedStateHandle`-gesicherter Bearbeiten-/Kamera-Modus, `PhotoLightboxDialog`, Titelbild-Toggle, Löschen mit Titelbild-Warnung).
 - **Einstieg für WP6c (Statistiken & Einstellungen):** `StatisticsScreen` und `SettingsRoute` sind in `TrainSammlerNavHost` bzw. `TopLevelDestination` verdrahtet und nutzen `spottingRepository`, `StatsCalculator`, `SpottingXpCalculator`, `bingoRepository` und `catalogRepository`.
 - **Einstieg für WP8 (Karte, Offline & Accessibility):** `SpottingRecord` speichert bereits sanitisierte `latitude`/`longitude`/`stationOrLocationName` in Room; `SpottingLocationProviderContract` liefert optionale Vordergrund-Fixes ohne Play Services.
 
@@ -220,7 +220,7 @@ Es entstehen **keine** manuell zu pflegenden Kopien im Repository. Test-Fixtures
 
 ## 9. Verifikation & bekannte Einschränkungen (WP6b)
 
-- **Bestätigt (lokal, OpenJDK 17):** **201 Tests gesamt über 37 Suiten (177 ausgeführt, 24 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 24/24 ausgeführt** (inkl. aller 11 WP6b-Screenshots: `quick_spot_sheet`, `spotting_with_photo`, `spotting_without_photo`, `spotting_unidentified`, `logbook_list`, `logbook_filter_unidentified`, `spotting_detail`, `spotting_edit`, `logbook_empty`, `logbook_dark`, `logbook_large_font`), `lintDebug` **0 Fehler / 59 Warnungen** (`UnusedResources`: 30, `GradleDependency`: 16, `NewerVersionAvailable`: 8, `AndroidGradlePluginVersion`: 2, `ExifInterface`: 2, `UseKtx`: 1), `test_verify_apk.py` **10/10**, `verify_apk.py` bestanden (`app-debug.apk`: **47.724.422 Bytes**, `app-release-unsigned.apk`: **35.175.029 Bytes**, 112/112 SHA-256-identische `assets/shared/`-Dateien, nur erlaubte Berechtigungen).
+- **Bestätigt (lokal, OpenJDK 17):** **207 Tests gesamt über 37 Suiten (183 ausgeführt, 24 opt-in `ScreenshotExportTest` übersprungen im Standardlauf, 0 Fehler)**, **`ScreenshotExportTest` separat 24/24 ausgeführt** (inkl. aller 11 WP6b-Screenshots: `quick_spot_sheet`, `spotting_with_photo`, `spotting_without_photo`, `spotting_unidentified`, `logbook_list`, `logbook_filter_unidentified`, `spotting_detail`, `spotting_edit`, `logbook_empty`, `logbook_dark`, `logbook_large_font`), `lintDebug` **0 Fehler / 27 reine Dependency-Versionshinweise (0 Projektcode-Warnungen)** (`GradleDependency`: 17, `NewerVersionAvailable`: 8, `AndroidGradlePluginVersion`: 2), `test_verify_apk.py` **10/10**, `verify_apk.py` bestanden (`app-debug.apk`: **47.587.646 Bytes**, `app-release-unsigned.apk`: **35.166.573 Bytes**, 112/112 SHA-256-identische `assets/shared/`-Dateien, nur erlaubte Berechtigungen).
 - **Noch nicht umgesetzt:** Statistiken & Einstellungen (WP6c), DB-Bingo-UI/Share-Cards/SAF-Backup-Export/-Import (WP7), Karte (WP8) und Release-Signing (WP9).
 - **Lokal nicht ausgeführt / Grenzen:** Instrumentierungslauf, physisches Android-Gerät (echte Kamera-App, echtes GPS, Photo Picker, TalkBack, Gesten, Scroll-Performance mit 1.000+ echten Fotos) sowie echte GitHub-Actions-Läufe für `feature/android-spotting-logbook`.
 

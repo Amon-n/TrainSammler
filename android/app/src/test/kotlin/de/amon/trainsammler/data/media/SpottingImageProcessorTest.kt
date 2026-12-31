@@ -189,6 +189,33 @@ class SpottingImageProcessorTest {
         assertTrue("Frische Temp-Datei muss erhalten bleiben", freshFile.exists())
     }
 
+    @Test
+    fun cleanupStaleCameraCaptures_preservesExcludedActiveDraftPathsEvenWhenOlderThanThreshold() {
+        val protectedDraftFile = processor.createTemporaryCameraCaptureFile().apply {
+            writeBytes(byteArrayOf(7, 8, 9))
+            setLastModified(System.currentTimeMillis() - 10_800_000L)
+        }
+        val unprotectedStaleFile = processor.createTemporaryCameraCaptureFile().apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+            setLastModified(System.currentTimeMillis() - 10_800_000L)
+        }
+
+        processor.cleanupStaleCameraCaptures(
+            maxAgeMs = 3_600_000L,
+            excludedPaths = setOf(protectedDraftFile.absolutePath),
+        )
+
+        assertTrue(
+            "Aktives wiederhergestelltes Entwurfsfoto darf trotz Alter > 1h nicht gelöscht werden",
+            protectedDraftFile.exists(),
+        )
+        assertFalse(
+            "Unreferenzierte veraltete Nachbardatei muss weiterhin gelöscht werden",
+            unprotectedStaleFile.exists(),
+        )
+        protectedDraftFile.delete()
+    }
+
     private fun writeTestJpeg(width: Int, height: Int, name: String): File {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         Canvas(bitmap).drawColor(Color.rgb(20, 80, 140))

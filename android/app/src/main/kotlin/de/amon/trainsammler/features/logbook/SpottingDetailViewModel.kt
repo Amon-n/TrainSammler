@@ -1,8 +1,10 @@
 package de.amon.trainsammler.features.logbook
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import de.amon.trainsammler.data.media.ImageProcessingError
@@ -24,6 +26,7 @@ import de.amon.trainsammler.domain.spotting.TzNormalizer
 import de.amon.trainsammler.domain.spotting.UpdateSpottingRequest
 import de.amon.trainsammler.domain.spotting.UuidNormalizer
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -47,25 +50,10 @@ sealed interface DraftPhotoState {
     data object Keep : DraftPhotoState
     data object Remove : DraftPhotoState
     data class Replace(
-        val previewBytes: ByteArray,
+        val tempFilePath: String,
         val width: Int,
         val height: Int,
-    ) : DraftPhotoState {
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (other !is Replace) return false
-            return width == other.width &&
-                height == other.height &&
-                previewBytes.contentEquals(other.previewBytes)
-        }
-
-        override fun hashCode(): Int {
-            var result = previewBytes.contentHashCode()
-            result = 31 * result + width
-            result = 31 * result + height
-            return result
-        }
-    }
+    ) : DraftPhotoState
 }
 
 data class SpottingEditDraft(
@@ -82,7 +70,7 @@ data class SpottingEditDraft(
         val originalNotes = TzNormalizer.normalizeOptionalText(original.notes).orEmpty()
 
         val stationChanged = TzNormalizer.normalizeOptionalText(stationOrLocationName).orEmpty() != originalStation
-        val tzChanged = if (selectedCatalogId != null) {
+        val tzChanged = if (selectedCatalogId != null || original.isLegacyUnlinked) {
             TzNormalizer.normalizeOptionalText(tzNumber).orEmpty() != originalTz
         } else {
             false
@@ -190,16 +178,14 @@ class SpottingDetailViewModel(
     private val imageProcessor: SpottingImageProcessorContract,
     private val gamificationRulesProvider: suspend () -> GamificationRulesDto,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private val reloadTrigger = MutableStateFlow(0)
-    private val interactionState = MutableStateFlow(SpottingDetailInteractionState())
+    private val interactionState = MutableStateFlow(buildInitialInteractionState())
     private val saveInFlight = AtomicBoolean(false)
     private val deleteInFlight = AtomicBoolean(false)
     private val coverInFlight = AtomicBoolean(false)
-
-    @Volatile
-    private var activeCameraCaptureFile: File? = null
 
     @Volatile
     private var legacyCatalogId: String = CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
@@ -211,36 +197,126 @@ class SpottingDetailViewModel(
     val uiState: StateFlow<SpottingDetailUiState> = _uiState.asStateFlow()
 
     init {
+        val protectedPaths = buildSet {
+            savedStateHandle.get<String>(KEY_EDIT_REPLACE_PHOTO_PATH)?.let(::add)
+            savedStateHandle.get<String>(KEY_PENDING_CAMERA_CAPTURE_PATH)?.let(::add)
+        }
+        viewModelScope.launch(ioDispatcher) {
+            runCatching {
+                imageProcessor.cleanupStaleCameraCaptures(excludedPaths = protectedPaths)
+            }
+        }
         observeSpottingDetail()
     }
 
     override fun onCleared() {
         super.onCleared()
-        cleanupActiveCameraCapture()
+        // Wird nur aufgerufen, wenn der NavBackStackEntry endgültig vom Backstack entfernt wird.
+        cleanupAllDraftTemporaryFiles()
+    }
+
+    private fun buildInitialInteractionState(): SpottingDetailInteractionState {
+        if (savedStateHandle.get<Boolean>(KEY_EDIT_ACTIVE) != true) {
+            return SpottingDetailInteractionState()
+        }
+        val photoMode = savedStateHandle.get<String>(KEY_EDIT_PHOTO_MODE) ?: PHOTO_MODE_KEEP
+        val replacePath = savedStateHandle.get<String>(KEY_EDIT_REPLACE_PHOTO_PATH)
+        val restoredPhotoState = when (photoMode) {
+            PHOTO_MODE_REMOVE -> DraftPhotoState.Remove
+            PHOTO_MODE_REPLACE -> {
+                if (!replacePath.isNullOrBlank()) {
+                    DraftPhotoState.Replace(
+                        tempFilePath = replacePath,
+                        width = savedStateHandle.get<Int>(KEY_EDIT_REPLACE_WIDTH) ?: 0,
+                        height = savedStateHandle.get<Int>(KEY_EDIT_REPLACE_HEIGHT) ?: 0,
+                    )
+                } else {
+                    DraftPhotoState.Keep
+                }
+            }
+            else -> DraftPhotoState.Keep
+        }
+        return SpottingDetailInteractionState(
+            editDraft = SpottingEditDraft(
+                selectedCatalogId = savedStateHandle.get<String>(KEY_EDIT_SELECTED_CATALOG_ID),
+                spottedAtEpochMs = savedStateHandle.get<Long>(KEY_EDIT_SPOTTED_AT_EPOCH_MS) ?: 0L,
+                stationOrLocationName = savedStateHandle.get<String>(KEY_EDIT_STATION).orEmpty(),
+                tzNumber = savedStateHandle.get<String>(KEY_EDIT_TZ).orEmpty(),
+                notes = savedStateHandle.get<String>(KEY_EDIT_NOTES).orEmpty(),
+                photoState = restoredPhotoState,
+            ),
+        )
+    }
+
+    private fun persistEditDraftToSavedState(draft: SpottingEditDraft?) {
+        if (draft == null) {
+            savedStateHandle[KEY_EDIT_ACTIVE] = false
+            savedStateHandle[KEY_EDIT_SELECTED_CATALOG_ID] = null
+            savedStateHandle[KEY_EDIT_SPOTTED_AT_EPOCH_MS] = null
+            savedStateHandle[KEY_EDIT_STATION] = null
+            savedStateHandle[KEY_EDIT_TZ] = null
+            savedStateHandle[KEY_EDIT_NOTES] = null
+            savedStateHandle[KEY_EDIT_PHOTO_MODE] = null
+            savedStateHandle[KEY_EDIT_REPLACE_PHOTO_PATH] = null
+            savedStateHandle[KEY_EDIT_REPLACE_WIDTH] = null
+            savedStateHandle[KEY_EDIT_REPLACE_HEIGHT] = null
+            return
+        }
+        savedStateHandle[KEY_EDIT_ACTIVE] = true
+        savedStateHandle[KEY_EDIT_SELECTED_CATALOG_ID] = draft.selectedCatalogId
+        savedStateHandle[KEY_EDIT_SPOTTED_AT_EPOCH_MS] = draft.spottedAtEpochMs
+        savedStateHandle[KEY_EDIT_STATION] = draft.stationOrLocationName
+        savedStateHandle[KEY_EDIT_TZ] = draft.tzNumber
+        savedStateHandle[KEY_EDIT_NOTES] = draft.notes
+        when (val photo = draft.photoState) {
+            DraftPhotoState.Keep -> {
+                savedStateHandle[KEY_EDIT_PHOTO_MODE] = PHOTO_MODE_KEEP
+                savedStateHandle[KEY_EDIT_REPLACE_PHOTO_PATH] = null
+                savedStateHandle[KEY_EDIT_REPLACE_WIDTH] = null
+                savedStateHandle[KEY_EDIT_REPLACE_HEIGHT] = null
+            }
+            DraftPhotoState.Remove -> {
+                savedStateHandle[KEY_EDIT_PHOTO_MODE] = PHOTO_MODE_REMOVE
+                savedStateHandle[KEY_EDIT_REPLACE_PHOTO_PATH] = null
+                savedStateHandle[KEY_EDIT_REPLACE_WIDTH] = null
+                savedStateHandle[KEY_EDIT_REPLACE_HEIGHT] = null
+            }
+            is DraftPhotoState.Replace -> {
+                savedStateHandle[KEY_EDIT_PHOTO_MODE] = PHOTO_MODE_REPLACE
+                savedStateHandle[KEY_EDIT_REPLACE_PHOTO_PATH] = photo.tempFilePath
+                savedStateHandle[KEY_EDIT_REPLACE_WIDTH] = photo.width
+                savedStateHandle[KEY_EDIT_REPLACE_HEIGHT] = photo.height
+            }
+        }
     }
 
     fun retry() {
-        reloadTrigger.value += 1
+        reloadTrigger.update { it + 1 }
     }
 
     fun startEditing() {
         val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
         if (current.isBusy || current.isDeleted) return
 
+        cleanupAllDraftTemporaryFiles()
         val spot = current.spotting
-        interactionState.value = interactionState.value.copy(
-            editDraft = SpottingEditDraft(
-                selectedCatalogId = spot.trainCatalogId,
-                spottedAtEpochMs = spot.spottedAtEpochMs,
-                stationOrLocationName = TzNormalizer.normalizeOptionalText(spot.stationOrLocationName).orEmpty(),
-                tzNumber = TzNormalizer.normalizeOptionalText(spot.tzNumber).orEmpty(),
-                notes = TzNormalizer.normalizeOptionalText(spot.notes).orEmpty(),
-                photoState = DraftPhotoState.Keep,
-            ),
-            errorMessage = null,
-            feedbackMessage = null,
-            isUnsavedChangesDialogVisible = false,
+        val newDraft = SpottingEditDraft(
+            selectedCatalogId = spot.trainCatalogId,
+            spottedAtEpochMs = spot.spottedAtEpochMs,
+            stationOrLocationName = TzNormalizer.normalizeOptionalText(spot.stationOrLocationName).orEmpty(),
+            tzNumber = TzNormalizer.normalizeOptionalText(spot.tzNumber).orEmpty(),
+            notes = TzNormalizer.normalizeOptionalText(spot.notes).orEmpty(),
+            photoState = DraftPhotoState.Keep,
         )
+        persistEditDraftToSavedState(newDraft)
+        interactionState.update {
+            it.copy(
+                editDraft = newDraft,
+                errorMessage = null,
+                feedbackMessage = null,
+                isUnsavedChangesDialogVisible = false,
+            )
+        }
     }
 
     fun requestCancelEditing() {
@@ -258,9 +334,9 @@ class SpottingDetailViewModel(
     }
 
     fun dismissUnsavedChangesDialog() {
-        interactionState.value = interactionState.value.copy(
-            isUnsavedChangesDialogVisible = false,
-        )
+        interactionState.update {
+            it.copy(isUnsavedChangesDialogVisible = false)
+        }
     }
 
     fun confirmDiscardChanges() {
@@ -268,48 +344,64 @@ class SpottingDetailViewModel(
     }
 
     private fun exitEditMode() {
-        cleanupActiveCameraCapture()
-        interactionState.value = interactionState.value.copy(
-            editDraft = null,
-            isUnsavedChangesDialogVisible = false,
-            isTrainPickerVisible = false,
-            errorMessage = null,
-        )
+        cleanupAllDraftTemporaryFiles()
+        persistEditDraftToSavedState(null)
+        interactionState.update {
+            it.copy(
+                editDraft = null,
+                isUnsavedChangesDialogVisible = false,
+                isTrainPickerVisible = false,
+                errorMessage = null,
+            )
+        }
     }
 
     fun openTrainPicker() {
         val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
         if (current.isBusy) return
-        // Falls außerhalb des Bearbeiten-Modus „Jetzt bestimmen“ gewählt wird, starte Bearbeitung nicht direkt,
-        // sondern öffne den Picker für eine sofortige Zuordnung oder aktualisiere den Entwurf.
-        interactionState.value = interactionState.value.copy(
-            isTrainPickerVisible = true,
-            errorMessage = null,
-        )
+        interactionState.update {
+            it.copy(
+                isTrainPickerVisible = true,
+                errorMessage = null,
+            )
+        }
     }
 
     fun dismissTrainPicker() {
-        interactionState.value = interactionState.value.copy(isTrainPickerVisible = false)
+        interactionState.update { it.copy(isTrainPickerVisible = false) }
     }
 
     fun selectTrain(train: CatalogTrain) {
         if (train.catalogId == legacyCatalogId ||
             train.catalogId == CatalogSnapshot.DEFAULT_LEGACY_423_430_CATALOG_ID
         ) {
-            interactionState.value = interactionState.value.copy(
-                isTrainPickerVisible = false,
-                errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht neu ausgewählt werden.",
-            )
+            interactionState.update {
+                it.copy(
+                    isTrainPickerVisible = false,
+                    errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht neu ausgewählt werden.",
+                )
+            }
             return
         }
 
         val draft = interactionState.value.editDraft
         if (draft != null) {
-            interactionState.value = interactionState.value.copy(
-                editDraft = draft.copy(selectedCatalogId = train.catalogId),
-                isTrainPickerVisible = false,
-                errorMessage = null,
-            )
+            var updatedDraft: SpottingEditDraft? = null
+            interactionState.update { current ->
+                val latest = current.editDraft
+                if (latest != null) {
+                    val next = latest.copy(selectedCatalogId = train.catalogId)
+                    updatedDraft = next
+                    current.copy(
+                        editDraft = next,
+                        isTrainPickerVisible = false,
+                        errorMessage = null,
+                    )
+                } else {
+                    current.copy(isTrainPickerVisible = false)
+                }
+            }
+            updatedDraft?.let(::persistEditDraftToSavedState)
             return
         }
 
@@ -318,174 +410,230 @@ class SpottingDetailViewModel(
     }
 
     fun selectUnidentifiedInEdit() {
-        val draft = interactionState.value.editDraft ?: return
-        interactionState.value = interactionState.value.copy(
-            editDraft = draft.copy(
+        val preserveLegacyTz = (_uiState.value as? SpottingDetailUiState.Ready)
+            ?.spotting
+            ?.isLegacyUnlinked == true
+        var updatedDraft: SpottingEditDraft? = null
+        interactionState.update { current ->
+            val draft = current.editDraft ?: return@update current
+            val next = draft.copy(
                 selectedCatalogId = null,
-                tzNumber = "",
-            ),
-            isTrainPickerVisible = false,
-            errorMessage = null,
-        )
+                tzNumber = if (preserveLegacyTz) draft.tzNumber else "",
+            )
+            updatedDraft = next
+            current.copy(
+                editDraft = next,
+                isTrainPickerVisible = false,
+                errorMessage = null,
+            )
+        }
+        updatedDraft?.let(::persistEditDraftToSavedState)
     }
 
     fun updateSpottedAt(epochMs: Long) {
-        val draft = interactionState.value.editDraft ?: return
-        interactionState.value = interactionState.value.copy(
-            editDraft = draft.copy(spottedAtEpochMs = epochMs),
-        )
+        var updatedDraft: SpottingEditDraft? = null
+        interactionState.update { current ->
+            val draft = current.editDraft ?: return@update current
+            val next = draft.copy(spottedAtEpochMs = epochMs)
+            updatedDraft = next
+            current.copy(editDraft = next)
+        }
+        updatedDraft?.let(::persistEditDraftToSavedState)
     }
 
     fun updateStationName(stationName: String) {
-        val draft = interactionState.value.editDraft ?: return
-        interactionState.value = interactionState.value.copy(
-            editDraft = draft.copy(stationOrLocationName = stationName),
-        )
+        var updatedDraft: SpottingEditDraft? = null
+        interactionState.update { current ->
+            val draft = current.editDraft ?: return@update current
+            val next = draft.copy(stationOrLocationName = stationName)
+            updatedDraft = next
+            current.copy(editDraft = next)
+        }
+        updatedDraft?.let(::persistEditDraftToSavedState)
     }
 
     fun updateTzNumber(tzNumber: String) {
-        val draft = interactionState.value.editDraft ?: return
-        interactionState.value = interactionState.value.copy(
-            editDraft = draft.copy(tzNumber = tzNumber),
-        )
+        var updatedDraft: SpottingEditDraft? = null
+        interactionState.update { current ->
+            val draft = current.editDraft ?: return@update current
+            val next = draft.copy(tzNumber = tzNumber)
+            updatedDraft = next
+            current.copy(editDraft = next)
+        }
+        updatedDraft?.let(::persistEditDraftToSavedState)
     }
 
     fun updateNotes(notes: String) {
-        val draft = interactionState.value.editDraft ?: return
-        interactionState.value = interactionState.value.copy(
-            editDraft = draft.copy(notes = notes),
-        )
+        var updatedDraft: SpottingEditDraft? = null
+        interactionState.update { current ->
+            val draft = current.editDraft ?: return@update current
+            val next = draft.copy(notes = notes)
+            updatedDraft = next
+            current.copy(editDraft = next)
+        }
+        updatedDraft?.let(::persistEditDraftToSavedState)
     }
 
     fun prepareCameraCapture(): Uri? {
         if (!imageProcessor.isCameraAppAvailable()) {
-            interactionState.value = interactionState.value.copy(
-                errorMessage = "Auf diesem Gerät ist keine Kamera-App verfügbar.",
-            )
+            interactionState.update {
+                it.copy(errorMessage = "Auf diesem Gerät ist keine Kamera-App verfügbar.")
+            }
             return null
         }
 
-        cleanupActiveCameraCapture()
+        cleanupPendingCameraCapture()
         return try {
             val file = imageProcessor.createTemporaryCameraCaptureFile()
-            activeCameraCaptureFile = file
+            savedStateHandle[KEY_PENDING_CAMERA_CAPTURE_PATH] = file.absolutePath
             imageProcessor.getUriForCameraCapture(file)
         } catch (e: Exception) {
-            cleanupActiveCameraCapture()
-            interactionState.value = interactionState.value.copy(
-                errorMessage = e.message ?: "Kamera konnte nicht gestartet werden.",
-            )
+            cleanupPendingCameraCapture()
+            interactionState.update {
+                it.copy(errorMessage = e.message ?: "Kamera konnte nicht gestartet werden.")
+            }
             null
         }
     }
 
     fun onCameraCaptureResult(success: Boolean) {
-        val captureFile = activeCameraCaptureFile
-        activeCameraCaptureFile = null
-        if (captureFile == null) return
+        val pendingPath = savedStateHandle.get<String>(KEY_PENDING_CAMERA_CAPTURE_PATH)
+        savedStateHandle[KEY_PENDING_CAMERA_CAPTURE_PATH] = null
+        if (pendingPath.isNullOrBlank()) return
+        val captureFile = File(pendingPath)
 
         if (!success) {
             imageProcessor.deleteTemporaryCapture(captureFile)
             return
         }
 
-        val draft = interactionState.value.editDraft
-        if (draft == null) {
+        if (interactionState.value.editDraft == null) {
             imageProcessor.deleteTemporaryCapture(captureFile)
             return
         }
 
-        interactionState.value = interactionState.value.copy(
-            isProcessingPhoto = true,
-            errorMessage = null,
+        processReplacementPhotoAsync(
+            rawCameraFile = captureFile,
+            processorCall = { imageProcessor.processImageFile(captureFile) },
         )
-
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                when (val result = imageProcessor.processImageFile(captureFile)) {
-                    is ImageProcessingResult.Success -> {
-                        val latestDraft = interactionState.value.editDraft
-                        interactionState.value = interactionState.value.copy(
-                            editDraft = latestDraft?.copy(
-                                photoState = DraftPhotoState.Replace(
-                                    previewBytes = result.jpegBytes,
-                                    width = result.width,
-                                    height = result.height,
-                                ),
-                            ),
-                            isProcessingPhoto = false,
-                        )
-                    }
-
-                    is ImageProcessingResult.Failure -> {
-                        interactionState.value = interactionState.value.copy(
-                            isProcessingPhoto = false,
-                            errorMessage = result.reason.toGermanMessage(),
-                        )
-                    }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (e: Exception) {
-                interactionState.value = interactionState.value.copy(
-                    isProcessingPhoto = false,
-                    errorMessage = e.message ?: "Beim Laden des Fotos ist ein Fehler aufgetreten.",
-                )
-            } finally {
-                imageProcessor.deleteTemporaryCapture(captureFile)
-            }
-        }
     }
 
     fun onPhotoPicked(uri: Uri?) {
         if (uri == null) return
         if (interactionState.value.editDraft == null) return
 
-        interactionState.value = interactionState.value.copy(
-            isProcessingPhoto = true,
-            errorMessage = null,
+        processReplacementPhotoAsync(
+            rawCameraFile = null,
+            processorCall = { imageProcessor.processImageUri(uri) },
         )
+    }
+
+    private fun processReplacementPhotoAsync(
+        rawCameraFile: File?,
+        processorCall: suspend () -> ImageProcessingResult,
+    ) {
+        interactionState.update {
+            it.copy(
+                isProcessingPhoto = true,
+                errorMessage = null,
+            )
+        }
 
         viewModelScope.launch(ioDispatcher) {
             try {
-                when (val result = imageProcessor.processImageUri(uri)) {
+                when (val result = processorCall()) {
                     is ImageProcessingResult.Success -> {
-                        val latestDraft = interactionState.value.editDraft
-                        interactionState.value = interactionState.value.copy(
-                            editDraft = latestDraft?.copy(
-                                photoState = DraftPhotoState.Replace(
-                                    previewBytes = result.jpegBytes,
-                                    width = result.width,
-                                    height = result.height,
-                                ),
-                            ),
-                            isProcessingPhoto = false,
-                        )
+                        val replacementTempFile = run {
+                            val file = imageProcessor.createTemporaryCameraCaptureFile()
+                            try {
+                                file.writeBytes(result.jpegBytes)
+                                file
+                            } catch (e: IOException) {
+                                imageProcessor.deleteTemporaryCapture(file)
+                                throw e
+                            }
+                        }
+
+                        var previousReplacePath: String? = null
+                        var updatedDraft: SpottingEditDraft? = null
+                        interactionState.update { current ->
+                            val latestDraft = current.editDraft
+                            if (latestDraft != null) {
+                                previousReplacePath = (latestDraft.photoState as? DraftPhotoState.Replace)?.tempFilePath
+                                val next = latestDraft.copy(
+                                    photoState = DraftPhotoState.Replace(
+                                        tempFilePath = replacementTempFile.absolutePath,
+                                        width = result.width,
+                                        height = result.height,
+                                    ),
+                                )
+                                updatedDraft = next
+                                current.copy(
+                                    editDraft = next,
+                                    isProcessingPhoto = false,
+                                )
+                            } else {
+                                current.copy(isProcessingPhoto = false)
+                            }
+                        }
+
+                        val committedDraft = updatedDraft
+                        if (committedDraft != null) {
+                            persistEditDraftToSavedState(committedDraft)
+                            if (previousReplacePath != null && previousReplacePath != replacementTempFile.absolutePath) {
+                                imageProcessor.deleteTemporaryCapture(File(previousReplacePath!!))
+                            }
+                        } else {
+                            imageProcessor.deleteTemporaryCapture(replacementTempFile)
+                        }
                     }
 
                     is ImageProcessingResult.Failure -> {
-                        interactionState.value = interactionState.value.copy(
-                            isProcessingPhoto = false,
-                            errorMessage = result.reason.toGermanMessage(),
-                        )
+                        interactionState.update {
+                            it.copy(
+                                isProcessingPhoto = false,
+                                errorMessage = result.reason.toGermanMessage(),
+                            )
+                        }
                     }
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                interactionState.value = interactionState.value.copy(
-                    isProcessingPhoto = false,
-                    errorMessage = e.message ?: "Beim Laden des Fotos ist ein Fehler aufgetreten.",
-                )
+                interactionState.update {
+                    it.copy(
+                        isProcessingPhoto = false,
+                        errorMessage = e.message ?: "Beim Laden des Fotos ist ein Fehler aufgetreten.",
+                    )
+                }
+            } finally {
+                if (rawCameraFile != null) {
+                    val activeReplacePath = (interactionState.value.editDraft?.photoState as? DraftPhotoState.Replace)
+                        ?.tempFilePath
+                    if (rawCameraFile.absolutePath != activeReplacePath) {
+                        imageProcessor.deleteTemporaryCapture(rawCameraFile)
+                    }
+                }
             }
         }
     }
 
     fun removeDraftPhoto() {
-        val draft = interactionState.value.editDraft ?: return
-        interactionState.value = interactionState.value.copy(
-            editDraft = draft.copy(photoState = DraftPhotoState.Remove),
-        )
+        var previousReplacePath: String? = null
+        var updatedDraft: SpottingEditDraft? = null
+        interactionState.update { current ->
+            val draft = current.editDraft ?: return@update current
+            previousReplacePath = (draft.photoState as? DraftPhotoState.Replace)?.tempFilePath
+            val next = draft.copy(photoState = DraftPhotoState.Remove)
+            updatedDraft = next
+            current.copy(editDraft = next)
+        }
+        updatedDraft?.let(::persistEditDraftToSavedState)
+        if (previousReplacePath != null) {
+            viewModelScope.launch(ioDispatcher) {
+                imageProcessor.deleteTemporaryCapture(File(previousReplacePath!!))
+            }
+        }
     }
 
     fun saveChanges() {
@@ -504,15 +652,17 @@ class SpottingDetailViewModel(
         val unchangedLegacy = targetIsLegacy && targetCatalogId == original.trainCatalogId
         if (targetIsLegacy && !unchangedLegacy) {
             saveInFlight.set(false)
-            interactionState.value = interactionState.value.copy(
-                errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht neu ausgewählt werden.",
-            )
+            interactionState.update {
+                it.copy(
+                    errorMessage = "Der Altbestand-Platzhalter (BR 423 / 430) kann nicht neu ausgewählt werden.",
+                )
+            }
             return
         }
 
         val cleanedStation = TzNormalizer.normalizeOptionalText(draft.stationOrLocationName)
         val cleanedNotes = TzNormalizer.normalizeOptionalText(draft.notes)
-        val cleanedTz = if (targetCatalogId != null) {
+        val cleanedTz = if (targetCatalogId != null || original.isLegacyUnlinked) {
             TzNormalizer.normalizeOptionalText(draft.tzNumber)
         } else {
             null
@@ -526,9 +676,11 @@ class SpottingDetailViewModel(
         }
         if (resultingIsPendingUnidentified && !resultingHasValidPhoto && cleanedNotes == null) {
             saveInFlight.set(false)
-            interactionState.value = interactionState.value.copy(
-                errorMessage = "Für eine unbestimmte Sichtung wird ein Foto oder eine aussagekräftige Notiz benötigt.",
-            )
+            interactionState.update {
+                it.copy(
+                    errorMessage = "Für eine unbestimmte Sichtung wird ein Foto oder eine aussagekräftige Notiz benötigt.",
+                )
+            }
             return
         }
 
@@ -544,20 +696,49 @@ class SpottingDetailViewModel(
             draft.spottedAtEpochMs == original.spottedAtEpochMs &&
             !clearedAnyField
 
-        val photoUpdate = when (val photo = draft.photoState) {
-            DraftPhotoState.Keep -> PhotoUpdate.Keep
-            DraftPhotoState.Remove -> PhotoUpdate.Remove
-            is DraftPhotoState.Replace -> PhotoUpdate.Replace(photo.previewBytes)
+        interactionState.update {
+            it.copy(
+                isSaving = true,
+                errorMessage = null,
+                feedbackMessage = null,
+            )
         }
-
-        interactionState.value = interactionState.value.copy(
-            isSaving = true,
-            errorMessage = null,
-            feedbackMessage = null,
-        )
 
         viewModelScope.launch(ioDispatcher) {
             try {
+                val replaceTempPath: String?
+                val photoUpdate: PhotoUpdate = when (val photo = draft.photoState) {
+                    DraftPhotoState.Keep -> {
+                        replaceTempPath = null
+                        PhotoUpdate.Keep
+                    }
+                    DraftPhotoState.Remove -> {
+                        replaceTempPath = null
+                        PhotoUpdate.Remove
+                    }
+                    is DraftPhotoState.Replace -> {
+                        replaceTempPath = photo.tempFilePath
+                        val loadedBytes = runCatching {
+                            val file = File(photo.tempFilePath)
+                            if (file.isFile && file.canRead()) {
+                                file.readBytes().takeIf { PhotoFileStore.hasValidJpegHeader(it) }
+                            } else {
+                                null
+                            }
+                        }.getOrNull()
+                        if (loadedBytes == null) {
+                            interactionState.update {
+                                it.copy(
+                                    isSaving = false,
+                                    errorMessage = "Das ausgewählte Foto ist nicht mehr verfügbar oder konnte nicht gelesen werden. Bitte nimm es erneut auf oder entferne das Foto bewusst.",
+                                )
+                            }
+                            return@launch
+                        }
+                        PhotoUpdate.Replace(loadedBytes)
+                    }
+                }
+
                 val feedback = if (canUseIdentifyOnly) {
                     val reward = spottingRepository.identifySpotting(
                         IdentifySpottingRequest(
@@ -592,26 +773,35 @@ class SpottingDetailViewModel(
                     "Änderungen gespeichert."
                 }
 
-                interactionState.value = interactionState.value.copy(
-                    editDraft = null,
-                    isSaving = false,
-                    isTrainPickerVisible = false,
-                    isUnsavedChangesDialogVisible = false,
-                    feedbackMessage = feedback,
-                    errorMessage = null,
-                )
+                replaceTempPath?.let { imageProcessor.deleteTemporaryCapture(File(it)) }
+                cleanupPendingCameraCapture()
+                persistEditDraftToSavedState(null)
+                interactionState.update {
+                    it.copy(
+                        editDraft = null,
+                        isSaving = false,
+                        isTrainPickerVisible = false,
+                        isUnsavedChangesDialogVisible = false,
+                        feedbackMessage = feedback,
+                        errorMessage = null,
+                    )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (error: SpottingError) {
-                interactionState.value = interactionState.value.copy(
-                    isSaving = false,
-                    errorMessage = error.message,
-                )
+                interactionState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message,
+                    )
+                }
             } catch (error: Exception) {
-                interactionState.value = interactionState.value.copy(
-                    isSaving = false,
-                    errorMessage = error.message ?: "Änderungen konnten nicht gespeichert werden.",
-                )
+                interactionState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "Änderungen konnten nicht gespeichert werden.",
+                    )
+                }
             } finally {
                 saveInFlight.set(false)
             }
@@ -623,12 +813,14 @@ class SpottingDetailViewModel(
         if (!(current.isUnidentified || current.isLegacyEntry)) return
         if (!saveInFlight.compareAndSet(false, true)) return
 
-        interactionState.value = interactionState.value.copy(
-            isSaving = true,
-            isTrainPickerVisible = false,
-            errorMessage = null,
-            feedbackMessage = null,
-        )
+        interactionState.update {
+            it.copy(
+                isSaving = true,
+                isTrainPickerVisible = false,
+                errorMessage = null,
+                feedbackMessage = null,
+            )
+        }
 
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -643,22 +835,28 @@ class SpottingDetailViewModel(
                 } else {
                     "Zugeordnet zu ${targetTrain.seriesCode}: +${reward.earnedPoints} XP."
                 }
-                interactionState.value = interactionState.value.copy(
-                    isSaving = false,
-                    feedbackMessage = feedback,
-                )
+                interactionState.update {
+                    it.copy(
+                        isSaving = false,
+                        feedbackMessage = feedback,
+                    )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (error: SpottingError) {
-                interactionState.value = interactionState.value.copy(
-                    isSaving = false,
-                    errorMessage = error.message,
-                )
+                interactionState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message,
+                    )
+                }
             } catch (error: Exception) {
-                interactionState.value = interactionState.value.copy(
-                    isSaving = false,
-                    errorMessage = error.message ?: "Die Sichtung konnte nicht zugeordnet werden.",
-                )
+                interactionState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "Die Sichtung konnte nicht zugeordnet werden.",
+                    )
+                }
             } finally {
                 saveInFlight.set(false)
             }
@@ -673,39 +871,49 @@ class SpottingDetailViewModel(
         if (!coverInFlight.compareAndSet(false, true)) return
 
         val shouldClear = current.isCustomCover || current.isCustomCoverReferenceOnTrain
-        interactionState.value = interactionState.value.copy(
-            isUpdatingCover = true,
-            errorMessage = null,
-            feedbackMessage = null,
-        )
+        interactionState.update {
+            it.copy(
+                isUpdatingCover = true,
+                errorMessage = null,
+                feedbackMessage = null,
+            )
+        }
 
         viewModelScope.launch(ioDispatcher) {
             try {
                 if (shouldClear) {
                     spottingRepository.clearCustomCover(train.catalogId)
-                    interactionState.value = interactionState.value.copy(
-                        isUpdatingCover = false,
-                        feedbackMessage = "Titelbild auf Katalogfoto zurückgesetzt.",
-                    )
+                    interactionState.update {
+                        it.copy(
+                            isUpdatingCover = false,
+                            feedbackMessage = "Titelbild auf Katalogfoto zurückgesetzt.",
+                        )
+                    }
                 } else {
                     spottingRepository.setCustomCover(train.catalogId, current.spotting.id)
-                    interactionState.value = interactionState.value.copy(
-                        isUpdatingCover = false,
-                        feedbackMessage = "Als Titelbild festgelegt.",
-                    )
+                    interactionState.update {
+                        it.copy(
+                            isUpdatingCover = false,
+                            feedbackMessage = "Als Titelbild festgelegt.",
+                        )
+                    }
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (error: SpottingError) {
-                interactionState.value = interactionState.value.copy(
-                    isUpdatingCover = false,
-                    errorMessage = error.message,
-                )
+                interactionState.update {
+                    it.copy(
+                        isUpdatingCover = false,
+                        errorMessage = error.message,
+                    )
+                }
             } catch (error: Exception) {
-                interactionState.value = interactionState.value.copy(
-                    isUpdatingCover = false,
-                    errorMessage = error.message ?: "Das Titelbild konnte nicht aktualisiert werden.",
-                )
+                interactionState.update {
+                    it.copy(
+                        isUpdatingCover = false,
+                        errorMessage = error.message ?: "Das Titelbild konnte nicht aktualisiert werden.",
+                    )
+                }
             } finally {
                 coverInFlight.set(false)
             }
@@ -715,15 +923,17 @@ class SpottingDetailViewModel(
     fun requestDelete() {
         val current = _uiState.value as? SpottingDetailUiState.Ready ?: return
         if (current.isBusy || current.isDeleted) return
-        interactionState.value = interactionState.value.copy(
-            isDeleteDialogVisible = true,
-            errorMessage = null,
-        )
+        interactionState.update {
+            it.copy(
+                isDeleteDialogVisible = true,
+                errorMessage = null,
+            )
+        }
     }
 
     fun dismissDeleteDialog() {
         if (interactionState.value.isDeleting) return
-        interactionState.value = interactionState.value.copy(isDeleteDialogVisible = false)
+        interactionState.update { it.copy(isDeleteDialogVisible = false) }
     }
 
     fun confirmDelete() {
@@ -731,34 +941,44 @@ class SpottingDetailViewModel(
         if (current.isSaving || current.isProcessingPhoto) return
         if (!deleteInFlight.compareAndSet(false, true)) return
 
-        interactionState.value = interactionState.value.copy(
-            isDeleting = true,
-            errorMessage = null,
-        )
+        interactionState.update {
+            it.copy(
+                isDeleting = true,
+                errorMessage = null,
+            )
+        }
 
         viewModelScope.launch(ioDispatcher) {
             try {
                 spottingRepository.deleteSpotting(current.spotting.id)
-                cleanupActiveCameraCapture()
-                interactionState.value = interactionState.value.copy(
-                    isDeleting = false,
-                    isDeleteDialogVisible = false,
-                    isDeleted = true,
-                )
+                cleanupAllDraftTemporaryFiles()
+                persistEditDraftToSavedState(null)
+                interactionState.update {
+                    it.copy(
+                        editDraft = null,
+                        isDeleting = false,
+                        isDeleteDialogVisible = false,
+                        isDeleted = true,
+                    )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (error: SpottingError) {
-                interactionState.value = interactionState.value.copy(
-                    isDeleting = false,
-                    isDeleteDialogVisible = false,
-                    errorMessage = error.message,
-                )
+                interactionState.update {
+                    it.copy(
+                        isDeleting = false,
+                        isDeleteDialogVisible = false,
+                        errorMessage = error.message,
+                    )
+                }
             } catch (error: Exception) {
-                interactionState.value = interactionState.value.copy(
-                    isDeleting = false,
-                    isDeleteDialogVisible = false,
-                    errorMessage = error.message ?: "Die Sichtung konnte nicht gelöscht werden.",
-                )
+                interactionState.update {
+                    it.copy(
+                        isDeleting = false,
+                        isDeleteDialogVisible = false,
+                        errorMessage = error.message ?: "Die Sichtung konnte nicht gelöscht werden.",
+                    )
+                }
             } finally {
                 deleteInFlight.set(false)
             }
@@ -766,18 +986,28 @@ class SpottingDetailViewModel(
     }
 
     fun dismissFeedback() {
-        interactionState.value = interactionState.value.copy(feedbackMessage = null)
+        interactionState.update { it.copy(feedbackMessage = null) }
     }
 
     fun dismissError() {
-        interactionState.value = interactionState.value.copy(errorMessage = null)
+        interactionState.update { it.copy(errorMessage = null) }
     }
 
-    private fun cleanupActiveCameraCapture() {
-        val file = activeCameraCaptureFile
-        activeCameraCaptureFile = null
-        if (file != null) {
-            imageProcessor.deleteTemporaryCapture(file)
+    private fun cleanupPendingCameraCapture() {
+        val pendingPath = savedStateHandle.get<String>(KEY_PENDING_CAMERA_CAPTURE_PATH)
+        savedStateHandle[KEY_PENDING_CAMERA_CAPTURE_PATH] = null
+        if (!pendingPath.isNullOrBlank()) {
+            runCatching { imageProcessor.deleteTemporaryCapture(File(pendingPath)) }
+        }
+    }
+
+    private fun cleanupAllDraftTemporaryFiles() {
+        cleanupPendingCameraCapture()
+        val replacePath = savedStateHandle.get<String>(KEY_EDIT_REPLACE_PHOTO_PATH)
+            ?: (interactionState.value.editDraft?.photoState as? DraftPhotoState.Replace)?.tempFilePath
+        savedStateHandle[KEY_EDIT_REPLACE_PHOTO_PATH] = null
+        if (!replacePath.isNullOrBlank()) {
+            runCatching { imageProcessor.deleteTemporaryCapture(File(replacePath)) }
         }
     }
 
@@ -993,6 +1223,22 @@ class SpottingDetailViewModel(
         UuidNormalizer.normalizeOrNull(id) ?: id.trim().lowercase(Locale.ROOT)
 
     companion object {
+        private const val KEY_EDIT_ACTIVE = "spotting_detail_edit_active"
+        private const val KEY_EDIT_SELECTED_CATALOG_ID = "spotting_detail_edit_selected_catalog_id"
+        private const val KEY_EDIT_SPOTTED_AT_EPOCH_MS = "spotting_detail_edit_spotted_at_epoch_ms"
+        private const val KEY_EDIT_STATION = "spotting_detail_edit_station"
+        private const val KEY_EDIT_TZ = "spotting_detail_edit_tz"
+        private const val KEY_EDIT_NOTES = "spotting_detail_edit_notes"
+        private const val KEY_EDIT_PHOTO_MODE = "spotting_detail_edit_photo_mode"
+        private const val KEY_EDIT_REPLACE_PHOTO_PATH = "spotting_detail_edit_replace_photo_path"
+        private const val KEY_EDIT_REPLACE_WIDTH = "spotting_detail_edit_replace_width"
+        private const val KEY_EDIT_REPLACE_HEIGHT = "spotting_detail_edit_replace_height"
+        private const val KEY_PENDING_CAMERA_CAPTURE_PATH = "spotting_detail_pending_camera_capture_path"
+
+        private const val PHOTO_MODE_KEEP = "KEEP"
+        private const val PHOTO_MODE_REMOVE = "REMOVE"
+        private const val PHOTO_MODE_REPLACE = "REPLACE"
+
         fun factory(
             spottingId: String,
             catalogRepository: SharedCatalogRepository,
@@ -1016,6 +1262,7 @@ class SpottingDetailViewModel(
                     photoFileStore = photoFileStore,
                     imageProcessor = imageProcessor,
                     gamificationRulesProvider = gamificationRulesProvider,
+                    savedStateHandle = extras.createSavedStateHandle(),
                 ) as T
             }
         }
